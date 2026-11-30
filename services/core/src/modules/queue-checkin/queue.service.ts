@@ -267,6 +267,11 @@ export class QueueService {
         where: { bookedAppointmentId: appointmentId },
         data: { bookedAppointmentId: null },
       });
+      // A referral booked into it is waiting to be booked again too (KAN-58).
+      await tx.referral.updateMany({
+        where: { bookedAppointmentId: appointmentId },
+        data: { bookedAppointmentId: null },
+      });
     });
     return this.appointments.view(appointmentId);
   }

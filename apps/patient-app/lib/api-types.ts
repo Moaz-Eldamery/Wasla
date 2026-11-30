@@ -856,6 +856,99 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/{appointmentId}/referrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A visit's referrals
+         * @description For the visit's own doctor (KAN-58): the referrals made in this visit, and the referral this
+         *     visit was booked for (with the referring doctor's reason), if any.
+         */
+        get: operations["getVisitReferrals"];
+        put?: never;
+        /**
+         * Refer the patient to another department
+         * @description Only the visit's own doctor, once the visit is `IN_CONSULTATION` or `COMPLETED`. The department must be
+         *     another active clinical one. Pending until a receptionist of that department books a visit for it.
+         */
+        post: operations["createReferral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/referrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Referrals to book
+         * @description Pending referrals to the departments of the calling receptionist's clinics, oldest first.
+         *     `reason` is always null here: receptionists see no medical details.
+         */
+        get: operations["listPendingReferrals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/referrals/{referralId}/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referralId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book the referred patient a visit
+         * @description A receptionist of the slot's clinic books one of the referred department's free future slots for the
+         *     patient. The referral becomes `BOOKED`. If staff later cancel that slot, or the patient is a no-show,
+         *     the referral is pending again. `409 SLOT_TAKEN` when someone else booked the slot first.
+         */
+        post: operations["bookReferral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/referrals/{referralId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referralId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a referral
+         * @description Only the referring doctor, while nothing is booked for it.
+         */
+        post: operations["cancelReferral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/doctors/me/to-do": {
         parameters: {
             query?: never;
@@ -1575,6 +1668,63 @@ export interface components {
             queueNumber: number;
             peopleAhead: number;
         };
+        ReferralRequest: {
+            /**
+             * Format: uuid
+             * @description Another active clinical department
+             */
+            departmentId: string;
+            /** @description For the receiving doctor; receptionists never see it */
+            reason: string;
+        };
+        /**
+         * @description Worked out from the referral and the visit booked for it
+         * @enum {string}
+         */
+        ReferralStatus: "PENDING" | "BOOKED" | "COMPLETED" | "CANCELLED";
+        Referral: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The visit the referral was made in
+             */
+            appointmentId: string;
+            patient: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            fromDoctor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            fromDepartment: components["schemas"]["LocalizedText"];
+            toDepartment: {
+                /** Format: uuid */
+                id: string;
+                name: components["schemas"]["LocalizedText"];
+            };
+            /** @description Null for receptionists */
+            reason: string | null;
+            status: components["schemas"]["ReferralStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The visit booked for it; null while pending or cancelled */
+            bookedAppointment: null | {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                startsAt: string;
+                doctorName: string;
+            };
+        };
+        VisitReferrals: {
+            made: components["schemas"]["Referral"][];
+            /** @description The referral this visit was booked for, with its reason */
+            bookedFor: null | components["schemas"]["Referral"];
+        };
         /** @enum {string} */
         DocumentKind: "PRESCRIPTION" | "MEDICAL_REPORT" | "SICK_NOTE";
         DocumentTemplateRequest: {
@@ -1964,7 +2114,7 @@ export interface components {
          * @description What happened, grouped from the dotted names the services store (`auth.login`, `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record (appointment, queue, journey, test). `OTHER` is a stored name the core does not group yet. The mapping is in `services/core/src/modules/admin-reporting/audit-actions.ts`.
          * @enum {string}
          */
-        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "QUEUE_MOVED" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "DOCUMENT_ISSUED" | "TEMPLATE_CHANGED" | "OTHER";
+        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "QUEUE_MOVED" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "DOCUMENT_ISSUED" | "TEMPLATE_CHANGED" | "REFERRAL_CHANGED" | "OTHER";
         /** @enum {string} */
         AuditEntityType: "ACCOUNT" | "APPOINTMENT" | "SLOT" | "TEST_ORDER" | "DEPARTMENT" | "CLINIC";
         AuditEntry: {
@@ -3570,6 +3720,144 @@ export interface operations {
                 };
             };
             400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    getVisitReferrals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The visit's referrals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitReferrals"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createReferral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferralRequest"];
+            };
+        };
+        responses: {
+            /** @description Referred */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Referral"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    listPendingReferrals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending referrals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Referral"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    bookReferral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referralId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    slotId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Booked */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    cancelReferral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referralId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Referral"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

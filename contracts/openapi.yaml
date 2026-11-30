@@ -52,6 +52,7 @@ tags:
   - name: Walk-ins
   - name: Follow-ups
   - name: Documents
+  - name: Referrals
   - name: Queue
   - name: Journey
   - name: Visit notes
@@ -1601,6 +1602,168 @@ paths:
                 $ref: '#/components/schemas/IssuedDocument'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /appointments/{appointmentId}/referrals:
+    get:
+      tags: [Referrals]
+      summary: A visit's referrals
+      description: |
+        For the visit's own doctor (KAN-58): the referrals made in this visit, and the referral this
+        visit was booked for (with the referring doctor's reason), if any.
+      operationId: getVisitReferrals
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: The visit's referrals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitReferrals'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Referrals]
+      summary: Refer the patient to another department
+      description: |
+        Only the visit's own doctor, once the visit is `IN_CONSULTATION` or `COMPLETED`. The department must be
+        another active clinical one. Pending until a receptionist of that department books a visit for it.
+      operationId: createReferral
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReferralRequest'
+      responses:
+        '201':
+          description: Referred
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Referral'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /referrals:
+    get:
+      tags: [Referrals]
+      summary: Referrals to book
+      description: |
+        Pending referrals to the departments of the calling receptionist's clinics, oldest first.
+        `reason` is always null here: receptionists see no medical details.
+      operationId: listPendingReferrals
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      responses:
+        '200':
+          description: Pending referrals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Referral'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /referrals/{referralId}/book:
+    parameters:
+      - name: referralId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Referrals]
+      summary: Book the referred patient a visit
+      description: |
+        A receptionist of the slot's clinic books one of the referred department's free future slots for the
+        patient. The referral becomes `BOOKED`. If staff later cancel that slot, or the patient is a no-show,
+        the referral is pending again. `409 SLOT_TAKEN` when someone else booked the slot first.
+      operationId: bookReferral
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slotId]
+              properties:
+                slotId:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Booked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /referrals/{referralId}/cancel:
+    parameters:
+      - name: referralId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Referrals]
+      summary: Cancel a referral
+      description: Only the referring doctor, while nothing is booked for it.
+      operationId: cancelReferral
+      x-service: core
+      x-roles: [DOCTOR]
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Referral'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3546,6 +3709,101 @@ components:
         peopleAhead:
           type: integer
 
+    # ---- referrals (KAN-58)
+    ReferralRequest:
+      type: object
+      required: [departmentId, reason]
+      properties:
+        departmentId:
+          type: string
+          format: uuid
+          description: Another active clinical department
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: For the receiving doctor; receptionists never see it
+    ReferralStatus:
+      type: string
+      enum: [PENDING, BOOKED, COMPLETED, CANCELLED]
+      description: Worked out from the referral and the visit booked for it
+    Referral:
+      type: object
+      required: [id, appointmentId, patient, fromDoctor, fromDepartment, toDepartment, reason, status, createdAt, bookedAppointment]
+      properties:
+        id:
+          type: string
+          format: uuid
+        appointmentId:
+          type: string
+          format: uuid
+          description: The visit the referral was made in
+        patient:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        fromDoctor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        fromDepartment:
+          $ref: '#/components/schemas/LocalizedText'
+        toDepartment:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              $ref: '#/components/schemas/LocalizedText'
+        reason:
+          type: [string, 'null']
+          description: Null for receptionists
+        status:
+          $ref: '#/components/schemas/ReferralStatus'
+        createdAt:
+          type: string
+          format: date-time
+        bookedAppointment:
+          description: The visit booked for it; null while pending or cancelled
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, startsAt, doctorName]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                startsAt:
+                  type: string
+                  format: date-time
+                doctorName:
+                  type: string
+    VisitReferrals:
+      type: object
+      required: [made, bookedFor]
+      properties:
+        made:
+          type: array
+          items:
+            $ref: '#/components/schemas/Referral'
+        bookedFor:
+          description: The referral this visit was booked for, with its reason
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Referral'
+
     # ---- documents (KAN-57)
     DocumentKind:
       type: string
@@ -4381,6 +4639,7 @@ components:
         - FOLLOW_UP_REQUESTED
         - DOCUMENT_ISSUED
         - TEMPLATE_CHANGED
+        - REFERRAL_CHANGED
         - OTHER
       description: What happened, grouped from the dotted names the services store (`auth.login`,
         `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record

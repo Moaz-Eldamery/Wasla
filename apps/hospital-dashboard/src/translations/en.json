@@ -57,7 +57,8 @@
     "tabs": {
       "label": "Reception screens",
       "today": "Today",
-      "schedule": "Doctor schedules"
+      "schedule": "Doctor schedules",
+      "referrals": "Referrals"
     }
   },
   "daybook": {
@@ -174,7 +175,8 @@
     "cancel": "Cancel",
     "close": "Close visit",
     "tabFollowUp": "Follow-up",
-    "tabDocuments": "Documents"
+    "tabDocuments": "Documents",
+    "tabReferrals": "Referrals"
   },
   "notes": {
     "clinical": "Clinical notes",
@@ -598,7 +600,8 @@
       "CLINIC_STAFF_CHANGED": "Clinic staff changed",
       "OTHER": "Other",
       "DOCUMENT_ISSUED": "Document issued",
-      "TEMPLATE_CHANGED": "Document template changed"
+      "TEMPLATE_CHANGED": "Document template changed",
+      "REFERRAL_CHANGED": "Referral made, booked or cancelled"
     }
   },
   "walkIn": {
@@ -751,5 +754,41 @@
     "printDate": "Issued",
     "printDoctor": "Doctor",
     "printSignature": "Signature and stamp"
+  },
+  "referrals": {
+    "status": {
+      "PENDING": "Waiting to be booked",
+      "BOOKED": "Booked",
+      "COMPLETED": "Seen",
+      "CANCELLED": "Cancelled"
+    },
+    "notYet": "You can refer the patient once they are with you.",
+    "referTitle": "Refer to another department",
+    "intro": "The department’s receptionists book the patient a visit there. The receiving doctor sees your reason, not your notes.",
+    "department": "Department",
+    "chooseDepartment": "Choose a department.",
+    "reason": "Reason for the referral",
+    "reasonHint": "For the receiving doctor. Receptionists don’t see it.",
+    "refer": "Refer",
+    "referred": "{{name}} referred to {{department}}.",
+    "madeTitle": "Referrals from this visit",
+    "none": "No referrals from this visit.",
+    "bookedFor": "Visit: {{when}}",
+    "cancel": "Cancel referral",
+    "cancelNamed": "Cancel the referral to {{department}}",
+    "cancelled": "Referral cancelled.",
+    "referredBy": "Referred by {{doctor}} ({{department}}):",
+    "toBookTitle": "Referrals to book",
+    "toBookIntro": "Patients other departments referred to yours. Book each one a visit; the oldest are first.",
+    "noneToBook": "No referrals are waiting.",
+    "from": "From {{doctor}}, {{department}}",
+    "book": "Book",
+    "bookNamed": "Book a visit for {{name}}",
+    "bookTitle": "Book a visit for {{name}}",
+    "noClinicHere": "You aren’t assigned to a clinic in this department.",
+    "noFreeSlots": "No free slots in the next {{count}} days. Add slots on Doctor schedules first.",
+    "chooseSlot": "Free slots",
+    "confirmBook": "Book this time",
+    "booked": "{{name}} is booked for {{when}}."
   }
 }

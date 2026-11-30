@@ -37,6 +37,10 @@ export type DocumentTemplate = Schemas['DocumentTemplate']
 export type DocumentTemplateRequest = Schemas['DocumentTemplateRequest']
 export type IssuedDocument = Schemas['IssuedDocument']
 export type IssueDocumentRequest = Schemas['IssueDocumentRequest']
+export type Referral = Schemas['Referral']
+export type ReferralStatus = Schemas['ReferralStatus']
+export type VisitReferrals = Schemas['VisitReferrals']
+export type ReferralRequest = Schemas['ReferralRequest']
 
 // Admin screens: staff (auth service), hospital setup, statistics and the audit log (core).
 export type StaffMember = Schemas['StaffMember']
@@ -294,6 +298,30 @@ export async function getFollowUp(appointmentId: string): Promise<FollowUp | nul
 /** Asks the patient to come back in about `weeks` weeks; changes the request while it is still pending. */
 export function requestFollowUp(appointmentId: string, body: FollowUpRequest): Promise<FollowUp> {
   return request(`/appointments/${encodeURIComponent(appointmentId)}/follow-up`, { method: 'PUT', body })
+}
+
+// ---- referrals (KAN-58)
+
+/** For the visit's own doctor: referrals made in it, and the one it was booked for. */
+export function getVisitReferrals(appointmentId: string): Promise<VisitReferrals> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/referrals`)
+}
+
+export function createReferral(appointmentId: string, body: ReferralRequest): Promise<Referral> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/referrals`, { method: 'POST', body })
+}
+
+export function cancelReferral(referralId: string): Promise<Referral> {
+  return request(`/referrals/${encodeURIComponent(referralId)}/cancel`, { method: 'POST' })
+}
+
+/** Pending referrals to the receptionist's departments, without the reason. */
+export function listPendingReferrals(): Promise<Referral[]> {
+  return request('/referrals')
+}
+
+export function bookReferral(referralId: string, slotId: string): Promise<Appointment> {
+  return request(`/referrals/${encodeURIComponent(referralId)}/book`, { method: 'POST', body: { slotId } })
 }
 
 // ---- documents (KAN-57)

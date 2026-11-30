@@ -57,7 +57,8 @@
     "tabs": {
       "label": "شاشات الاستقبال",
       "today": "اليوم",
-      "schedule": "جداول الأطباء"
+      "schedule": "جداول الأطباء",
+      "referrals": "التحويلات"
     }
   },
   "daybook": {
@@ -174,7 +175,8 @@
     "cancel": "إلغاء",
     "close": "إغلاق الزيارة",
     "tabFollowUp": "المتابعة",
-    "tabDocuments": "المستندات"
+    "tabDocuments": "المستندات",
+    "tabReferrals": "التحويلات"
   },
   "notes": {
     "clinical": "الملاحظات الطبية",
@@ -598,7 +600,8 @@
       "CLINIC_STAFF_CHANGED": "تغيير فريق عيادة",
       "OTHER": "أخرى",
       "DOCUMENT_ISSUED": "إصدار مستند",
-      "TEMPLATE_CHANGED": "تغيير قالب مستند"
+      "TEMPLATE_CHANGED": "تغيير قالب مستند",
+      "REFERRAL_CHANGED": "تحويل (إنشاء أو حجز أو إلغاء)"
     }
   },
   "walkIn": {
@@ -751,5 +754,41 @@
     "printDate": "تاريخ الإصدار",
     "printDoctor": "الطبيب",
     "printSignature": "التوقيع والختم"
+  },
+  "referrals": {
+    "status": {
+      "PENDING": "بانتظار الحجز",
+      "BOOKED": "محجوز",
+      "COMPLETED": "تم الكشف",
+      "CANCELLED": "ملغاة"
+    },
+    "notYet": "يمكنك تحويل المريض بعد دخوله إليك.",
+    "referTitle": "تحويل إلى قسم آخر",
+    "intro": "يحجز موظفو الاستقبال في القسم زيارة للمريض. يرى الطبيب المستقبِل سبب التحويل ولا يرى ملاحظاتك.",
+    "department": "القسم",
+    "chooseDepartment": "اختر قسمًا.",
+    "reason": "سبب التحويل",
+    "reasonHint": "للطبيب المستقبِل. لا يراه موظفو الاستقبال.",
+    "refer": "تحويل",
+    "referred": "تم تحويل {{name}} إلى {{department}}.",
+    "madeTitle": "التحويلات من هذه الزيارة",
+    "none": "لا توجد تحويلات من هذه الزيارة.",
+    "bookedFor": "الزيارة: {{when}}",
+    "cancel": "إلغاء التحويل",
+    "cancelNamed": "إلغاء التحويل إلى {{department}}",
+    "cancelled": "تم إلغاء التحويل.",
+    "referredBy": "محوَّل من {{doctor}} ({{department}}):",
+    "toBookTitle": "تحويلات بانتظار الحجز",
+    "toBookIntro": "مرضى حوّلهم أطباء أقسام أخرى إلى قسمك. احجز لكل منهم زيارة؛ الأقدم أولًا.",
+    "noneToBook": "لا توجد تحويلات بانتظار الحجز.",
+    "from": "من {{doctor}}، {{department}}",
+    "book": "حجز",
+    "bookNamed": "حجز زيارة لـ {{name}}",
+    "bookTitle": "حجز زيارة لـ {{name}}",
+    "noClinicHere": "لست معيَّنًا في عيادة بهذا القسم.",
+    "noFreeSlots": "لا توجد مواعيد متاحة خلال {{count}} يومًا. أضف مواعيد من جداول الأطباء أولًا.",
+    "chooseSlot": "المواعيد المتاحة",
+    "confirmBook": "حجز هذا الموعد",
+    "booked": "تم حجز {{name}} في {{when}}."
   }
 }

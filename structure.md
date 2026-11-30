@@ -98,7 +98,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │       └── src/                 App.tsx (routes), LoginPage, session, theme, time helpers
 │           ├── pages/           one folder per role: receptionist/ physician/ lab/ admin/
 │           │                    (receptionist: today, walk-ins and doctor schedules;
-│           │                    physician: the day, the visit, follow-ups, documents and the to-do list)
+│           │                    physician: the day, the visit, follow-ups, referrals, documents and the to-do list;
+│           │                    receptionist also: referrals to book)
 │           ├── components/      UI pieces several roles share: AppShell, DayBook, QueuePanel, StatusChip, NotAllowed
 │           ├── lib/             api.ts, socket.ts, api-types.ts: the ONLY backend calls
 │           └── translations/    ar.json, en.json, i18n.ts
@@ -118,7 +119,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       │                    appointments: also schedule.controller.ts, schedule.service.ts,
     │       │                    schedule.views.ts (KAN-28) and follow-ups.controller.ts,
     │       │                    follow-ups.service.ts (KAN-43), with their dto/ files and tests;
-    │       │                    bookWalkIn() for walk-ins (KAN-42)
+    │       │                    bookWalkIn() for walk-ins (KAN-42); referrals.controller.ts,
+    │       │                    referrals.service.ts and dto/referral.dto.ts with their test (KAN-58)
     │       │                    queue-checkin: the walk-in endpoint and its ticket (KAN-42)
     │       │                    clinical-care: clinical.module.ts, clinical.controller.ts,
     │       │                    clinical.service.ts, clinical.dto.ts, clinical.views.ts,

@@ -81,6 +81,8 @@ model Account {
   auditEntries       AuditLog[]
   documentTemplates  DocumentTemplate[]
   documentsIssued    IssuedDocument[]
+  referralsAsPatient Referral[]         @relation("ReferralPatient")
+  referralsMade      Referral[]         @relation("ReferralDoctor")
 
   @@map("accounts")
   @@schema("auth")
@@ -194,7 +196,8 @@ model Department {
   active    Boolean        @default(true)
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  clinics Clinic[]
+  clinics   Clinic[]
+  referrals Referral[]
 
   @@map("departments")
   @@schema("core")
@@ -282,6 +285,8 @@ model Appointment {
   followUpRequested FollowUpRequest?   @relation("FollowUpFrom")
   followUpBooking   FollowUpRequest?   @relation("FollowUpBooked")
   documents         IssuedDocument[]
+  referralsMade     Referral[]         @relation("ReferralFrom")
+  referralBooking   Referral?          @relation("ReferralBooked")
 
   @@index([patientId])
   @@index([slotId])
@@ -472,5 +477,33 @@ model IssuedDocument {
 
   @@index([appointmentId, issuedAt])
   @@map("issued_documents")
+  @@schema("core")
+}
+
+// KAN-58: a doctor refers the patient from a visit to another clinical
+// department. Pending until a receptionist of that department books a visit
+// for it (booked_appointment_id); Booked, then Completed with that visit;
+// Cancelled by the referring doctor while pending. Status is worked out, not stored.
+model Referral {
+  id                  String    @id @default(uuid()) @db.Uuid
+  appointmentId       String    @map("appointment_id") @db.Uuid
+  patientId           String    @map("patient_id") @db.Uuid
+  doctorId            String    @map("doctor_id") @db.Uuid
+  departmentId        String    @map("department_id") @db.Uuid
+  reason              String
+  bookedAppointmentId String?   @unique @map("booked_appointment_id") @db.Uuid
+  cancelledAt         DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  appointment       Appointment  @relation("ReferralFrom", fields: [appointmentId], references: [id])
+  bookedAppointment Appointment? @relation("ReferralBooked", fields: [bookedAppointmentId], references: [id], onDelete: SetNull)
+  patient           Account      @relation("ReferralPatient", fields: [patientId], references: [id])
+  doctor            Account      @relation("ReferralDoctor", fields: [doctorId], references: [id])
+  department        Department   @relation(fields: [departmentId], references: [id])
+
+  @@index([departmentId, cancelledAt, bookedAppointmentId])
+  @@index([appointmentId])
+  @@map("referrals")
   @@schema("core")
 }

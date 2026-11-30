@@ -331,4 +331,56 @@ describe('Doctor: to-do list and follow-ups', () => {
     expect(JSON.parse(String(post!.init.body))).toEqual({ kind: 'PRESCRIPTION', title: 'Paracetamol', body: 'Paracetamol 500 mg, every 8 hours.' })
     expect(await within(dialog).findByRole('button', { name: 'Edit Paracetamol' })).toBeInTheDocument()
   })
+
+  it('refers the patient to another department, and the receiving doctor sees why (KAN-58)', async () => {
+    const mona = appointment('10:00', 'Mona Adel', 'IN_CONSULTATION')
+    const cardiology = { id: 'cardio', kind: 'CLINICAL', name: { en: 'Cardiology', ar: 'القلب' }, clinics: [] }
+    const own = { id: clinic.departmentId, kind: 'CLINICAL', name: { en: 'Internal Medicine', ar: 'الباطنة' }, clinics: [clinic] }
+    const made: unknown[] = []
+    const calls = doctorGateway([mona], {
+      'GET /departments': () => ({ body: [...departments, own, cardiology] }),
+      [`GET /appointments/${mona.id}/referrals`]: () => ({
+        body: {
+          made,
+          bookedFor: {
+            id: 'ref-in', appointmentId: 'earlier', patient: { id: 'p1', name: 'Mona Adel' },
+            fromDoctor: { id: 'd9', name: 'Dr. Omar Said' }, fromDepartment: { en: 'Neurology', ar: 'الأعصاب' },
+            toDepartment: { id: own.id, name: own.name }, reason: 'Recurring headaches', status: 'BOOKED',
+            createdAt: NOW.toISOString(), bookedAppointment: { id: mona.id, startsAt: mona.startsAt, doctorName: doctor.name },
+          },
+        },
+      }),
+      [`POST /appointments/${mona.id}/referrals`]: (_url, init) => {
+        const body = JSON.parse(String(init.body)) as { departmentId: string; reason: string }
+        const r = {
+          id: 'ref-out', appointmentId: mona.id, patient: { id: 'p1', name: 'Mona Adel' }, fromDoctor: { id: doctor.id, name: doctor.name },
+          fromDepartment: own.name, toDepartment: { id: body.departmentId, name: cardiology.name }, reason: body.reason,
+          status: 'PENDING', createdAt: NOW.toISOString(), bookedAppointment: null,
+        }
+        made.unshift(r)
+        return { status: 201, body: r }
+      },
+    })
+    renderDoctor()
+    const user = userEvent.setup()
+
+    // This visit was booked for a referral: the banner says who referred and why.
+    expect(await screen.findByText('Referred by Dr. Omar Said (Neurology):')).toBeInTheDocument()
+    expect(screen.getByText('Recurring headaches')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Referrals' }))
+    await user.click(await screen.findByRole('combobox', { name: /Department/ }))
+    // Only other clinical departments are offered.
+    expect(screen.queryByRole('option', { name: 'Internal Medicine' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Laboratory' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('option', { name: 'Cardiology' }))
+    await user.type(screen.getByRole('textbox', { name: /Reason for the referral/ }), 'Irregular heartbeat')
+    await user.click(screen.getByRole('button', { name: 'Refer' }))
+
+    expect(await screen.findByText('Mona Adel referred to Cardiology.')).toBeInTheDocument()
+    const post = calls.find((c) => c.method === 'POST' && c.path === `/appointments/${mona.id}/referrals`)
+    expect(JSON.parse(String(post!.init.body))).toEqual({ departmentId: 'cardio', reason: 'Irregular heartbeat' })
+    expect(await screen.findByText('Waiting to be booked')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel the referral to Cardiology' })).toBeInTheDocument()
+  })
 })

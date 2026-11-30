@@ -216,6 +216,11 @@ export class ScheduleService {
           where: { bookedAppointmentId: holder.id },
           data: { bookedAppointmentId: null },
         });
+        // So is a referral booked into it (KAN-58).
+        await tx.referral.updateMany({
+          where: { bookedAppointmentId: holder.id },
+          data: { bookedAppointmentId: null },
+        });
         await publishEvent(tx, { type: 'appointment.changed', appointmentId: holder.id });
         await this.audit.record(
           {

@@ -16,6 +16,7 @@ import { StaffPage } from './pages/admin/StaffPage.tsx'
 import { StatisticsPage } from './pages/admin/StatisticsPage.tsx'
 import { LabPage } from './pages/lab/LabPage.tsx'
 import { DoctorPage } from './pages/physician/DoctorPage.tsx'
+import { ReferralsPage } from './pages/receptionist/ReferralsPage.tsx'
 import { SchedulePage } from './pages/receptionist/SchedulePage.tsx'
 import { TodayPage } from './pages/receptionist/TodayPage.tsx'
 import { AdminPage } from './pages/admin/AdminPage.tsx'
@@ -82,6 +83,14 @@ export default function App() {
         element={
           <RequireRole role="RECEPTIONIST">
             <SchedulePage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/reception/referrals"
+        element={
+          <RequireRole role="RECEPTIONIST">
+            <ReferralsPage />
           </RequireRole>
         }
       />

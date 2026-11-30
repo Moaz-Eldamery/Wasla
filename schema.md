@@ -269,6 +269,24 @@ What the patient sees at each stage of a visit. Data, not code: change the text 
 | next_step_en | text | no | |
 | location | JourneyLocation | no | where the "go here" location comes from |
 
+### core.referrals
+A doctor refers a patient from a visit to another clinical department (KAN-58). Its status isn't stored: pending while `booked_appointment_id` is null, booked once a visit is linked, completed when that visit is `COMPLETED`, cancelled once `cancelled_at` is set.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| appointment_id | uuid | no | → `core.appointments.id`, the visit it was made in |
+| patient_id | uuid | no | → `auth.accounts.id` |
+| doctor_id | uuid | no | → `auth.accounts.id`, the referring doctor |
+| department_id | uuid | no | → `core.departments.id`, the clinical department referred to |
+| reason | text | no | 1 to 500 characters (checked by the API). Shown to the receiving doctor, never to receptionists |
+| booked_appointment_id | uuid | yes | → `core.appointments.id` (`ON DELETE SET NULL`), **unique**: the visit booked for it; null while pending |
+| cancelled_at | timestamptz | yes | set when the referring doctor cancels it |
+| created_at | timestamptz | no | default now |
+| updated_at | timestamptz | no | |
+
+Indexes: (`department_id`, `cancelled_at`, `booked_appointment_id`); `appointment_id`.
+
 ### core.document_templates
 A doctor's own reusable text (KAN-57). Only that doctor sees or uses it.
 

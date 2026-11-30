@@ -15,6 +15,9 @@ Slots, booking, cancel and reschedule, walk-ins, follow-ups.
 - `schedule.service.ts`: the clinic's schedule with each slot's booking; creating a run of slots (Cairo wall-clock times, past and overlapping times skipped, a per-doctor lock); block, unblock and cancel with a reason. Cancelling a booked slot cancels its appointment with the same reason. Every change is audited (`slot.*`). Test: `schedule.service.spec.ts`.
 - `schedule.views.ts`: the `ScheduleSlot` and `CreateSlotsResult` shapes, and the select that loads a slot with its booking.
 - `follow-ups.controller.ts`: `GET` and `PUT /appointments/{id}/follow-up` (KAN-43), the visit's own doctor only.
+- `referrals.controller.ts`: internal referrals (KAN-58). Doctors: `POST` and `GET /appointments/{id}/referrals`, `POST /referrals/{id}/cancel`. Receptionists: `GET /referrals`, `POST /referrals/{id}/book`.
+- `referrals.service.ts`: makes a referral (the visit's own doctor, an `IN_CONSULTATION` or `COMPLETED` visit, another active clinical department), lists a visit's referrals and the one it was booked for, cancels a pending one, lists pending referrals to a receptionist's departments without the reason, and books one: a free future slot of that department in one of the receptionist's clinics, created and linked in one transaction (also links a follow-up and publishes a live event). Status is worked out by `referralStatus()`. Test: `referrals.service.spec.ts`.
+- `dto/referral.dto.ts`: the referral (department, reason 1–500) and booking (slot) bodies.
 - `follow-ups.service.ts`: a visit's follow-up request (create, or change while pending), the doctor's pending list, and `linkFollowUp()`, which booking calls inside its transaction. Test: `follow-ups.service.spec.ts`.
 - `dto/booking.dto.ts`: request bodies and query parameters, validated with class-validator.
 - `dto/schedule.dto.ts`: the schedule query, the create-slots body and the block/cancel reason.

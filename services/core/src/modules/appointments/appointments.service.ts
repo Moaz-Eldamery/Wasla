@@ -38,7 +38,7 @@ const DEFAULT_SLOT_DAYS = 14;
 const MAX_SLOT_DAYS = 31;
 
 /** An appointment holds its slot unless it was cancelled. */
-const HOLDS_SLOT = { status: { not: 'CANCELLED' } } satisfies Prisma.AppointmentWhereInput;
+export const HOLDS_SLOT = { status: { not: 'CANCELLED' } } satisfies Prisma.AppointmentWhereInput;
 
 /** Upcoming = still booked and not over yet, or the patient is at the hospital now. */
 function upcoming(now: Date): Prisma.AppointmentWhereInput {
@@ -495,7 +495,7 @@ export class AppointmentsService {
   }
 }
 
-function isUniqueViolation(error: unknown): boolean {
+export function isUniqueViolation(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'
   );

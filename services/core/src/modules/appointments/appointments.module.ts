@@ -4,12 +4,14 @@ import { AppointmentsService } from './appointments.service.js';
 import { CatalogController } from './catalog.controller.js';
 import { FollowUpsController } from './follow-ups.controller.js';
 import { FollowUpsService } from './follow-ups.service.js';
+import { ReferralsController } from './referrals.controller.js';
+import { ReferralsService } from './referrals.service.js';
 import { ScheduleController } from './schedule.controller.js';
 import { ScheduleService } from './schedule.service.js';
 
 @Module({
-  controllers: [CatalogController, AppointmentsController, ScheduleController, FollowUpsController],
-  providers: [AppointmentsService, ScheduleService, FollowUpsService],
+  controllers: [CatalogController, AppointmentsController, ScheduleController, FollowUpsController, ReferralsController],
+  providers: [AppointmentsService, ScheduleService, FollowUpsService, ReferralsService],
   exports: [AppointmentsService, FollowUpsService],
 })
 export class AppointmentsModule {}

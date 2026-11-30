@@ -18,8 +18,10 @@ Screens for receptionists: today's appointments, check-in and the queue board, w
 - `SlotReasonDialog.tsx`: the reason for blocking or cancelling; warns that a booked patient's appointment is cancelled too and that they see the reason.
 - `PatientReasonDialog.tsx`: the reason for an action on a waiting patient (a no-show, or moving them to the front), kept in the audit log; shows the server's refusal inside the dialog.
 - `WalkInDialog.tsx`: the walk-in in three steps: the patient (name and Egyptian mobile; an existing patient is reused), one of today's free times, then the printable ticket (queue number, people ahead, doctor, time, where to go). Printing shows only the ticket.
-- `ReceptionFrame.tsx`: what both screens share: the clinic from the URL or this browser (`useReceptionClinic`), the clinic's doctors (`useClinicDoctors`), and the Today / Doctor schedules tabs.
+- `ReceptionFrame.tsx`: what both screens share: the clinic from the URL or this browser (`useReceptionClinic`), the clinic's doctors (`useClinicDoctors`), and the Today / Doctor schedules / Referrals tabs.
 - `schedule.ts`: pure helpers: moving between days, how many slots a run of times makes, writing a mobile number as `+20…`, and which slots a walk-in can take. Test: `schedule.test.ts`.
 - `TodayPage.test.tsx`: the whole page against a fake gateway:
   - the now line, check-in, a refused check-in, a no-show with its reason, moving a patient to the front, the queue board updating live and reloading after a reconnect (KAN-27), no clinic, Arabic, and signed out
+- `ReferralsPage.tsx`: `/reception/referrals` (KAN-58). Referrals to the departments of the receptionist's clinics, oldest first, with the patient and who referred them (never the reason). **Book** opens a dialog with the department's free slots for the next 14 days in the receptionist's clinics there.
+- `ReferralsPage.test.tsx`: booking a referral into the only free future slot, and the Referrals tab.
 - `SchedulePage.test.tsx`: against a fake gateway: the week with a booked and a blocked slot, cancelling a booked slot with a reason, adding slots, and a whole walk-in up to printing the ticket.

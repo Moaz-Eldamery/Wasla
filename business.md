@@ -106,7 +106,7 @@ Only these moves are allowed. For example, a visit can't be completed before it 
   - Only the appointment's own doctor completes the visit.
   - The patient sees how many people are ahead of them in the same doctor's line, and an estimated wait. The estimate is always labelled as an estimate.
   - **Wait estimate (KAN-26):** people ahead × the doctor's average visit length. The average is from calling the patient in to completing the visit, over that doctor's visits completed in the last 30 days, rounded up to whole minutes. With fewer than 5 such visits a visit counts as 15 minutes. "You are next" shows no estimate.
-- **No-show (KAN-26):** a receptionist of the appointment's clinic marks a checked-in patient who isn't there when called as a no-show, with a reason (kept on the appointment and in the audit log). They leave their doctor's line. A follow-up booked into that visit is pending again, as when staff cancel its slot.
+- **No-show (KAN-26):** a receptionist of the appointment's clinic marks a checked-in patient who isn't there when called as a no-show, with a reason (kept on the appointment and in the audit log). They leave their doctor's line. A follow-up or referral booked into that visit is pending again, as when staff cancel its slot.
   - The clinic's queue board shows every doctor's waiting and in-consultation patients, each with their doctor. Receptionists and doctors assigned to the clinic can see it. No medical details.
 - **Journey:** at every step the patient sees their current stage, what to do next and where to go (building, floor, directions). Stages and messages are stored as data in `core.journey_stages`, in Arabic and English:
   - `BOOKED` → appointment clinic
@@ -136,6 +136,15 @@ Only these moves are allowed. For example, a visit can't be completed before it 
 - **Urgent results (KAN-56):** when uploading, the lab can tick "Urgent result" for a critical finding, with a required reason (1 to 300 characters). The doctor's to-do list puts urgent results first, with an "Urgent" label and the reason, and the visit's test shows it too. Uploading again replaces the flag. The patient never sees the flag or the reason.
 - **The patient only sees a result after the doctor releases it.** Before that they see "waiting for review", with no content.
 - On the phone, a released result is downloaded with the patient's session and saved only in the app's private cache. The patient can open it or share the file themselves. Saved results are deleted from the phone when the session ends (logout or expired session).
+
+### Internal referrals (KAN-58)
+- During or after a visit (`IN_CONSULTATION` or `COMPLETED`), the visit's own doctor can refer the patient to **another active clinical department**, with a reason (1 to 500 characters). Several referrals per visit are allowed.
+- **Receptionists of that department** (assigned to any of its clinics) see it under **Referrals to book**, oldest first, with the patient, the referring doctor and their department, but **not the reason** (no medical details at the desk). They book one of the department's free future slots in a clinic they work in; that visit is linked to the referral.
+- **Status** is worked out, not stored: *waiting to be booked* (pending) → *booked* (a visit is linked) → *seen* (that visit is `COMPLETED`), or *cancelled*. The referring doctor sees it on the visit's Referrals tab, and can cancel a referral only while it is pending.
+- If staff cancel the booked slot, or the patient is marked a no-show for it, the referral is pending again, as with follow-ups.
+- The **receiving doctor** sees who referred the patient, from which department and why, on the booked visit. They never see the referring doctor's notes.
+- Creating, booking and cancelling a referral are audited (the reason is not copied into the log).
+- Patients don't see referrals in the app yet; that comes later.
 
 ## Documents: prescriptions, medical reports and sick notes (KAN-57)
 - Each doctor keeps their **own templates** (kind, title and text, up to 10,000 characters). Only that doctor sees, changes or deletes them; another doctor's template is "not found".
