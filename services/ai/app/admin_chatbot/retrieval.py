@@ -29,8 +29,11 @@ def search_knowledge_base(
     language: str,
     provider: QueryEmbeddingProvider,
     limit: int = 5,
+    category: str | None = None,
 ) -> list[KnowledgeBaseMatch]:
     """Return the nearest active entries for a question in ``en`` or ``ar``.
+
+    ``category`` limits the search to one category (the symptom checker uses ``referrals``).
 
     User-provided values are bound parameters. The embedding model and vector
     dimension are fixed by the configured Gemini adapter and database schema.
@@ -59,10 +62,11 @@ def search_knowledge_base(
             WHERE entry."is_active" = true
               AND embedding."language" = %s
               AND embedding."model" = %s
+              AND (%s::text IS NULL OR entry."category" = %s)
             ORDER BY embedding."embedding" <=> %s::vector
             LIMIT %s
             """,
-            (vector, language, EMBEDDING_MODEL, vector, limit),
+            (vector, language, EMBEDDING_MODEL, category, category, vector, limit),
         )
         rows = cursor.fetchall()
 

@@ -6,4 +6,6 @@ Suggests which department to book from the patient's symptoms. Urgent symptoms a
 
 ## Files
 
-_None yet._ Filled by KAN-49.
+- `schemas.py`: the request (symptoms + the hospital's clinical departments, nothing about the patient) and the result (outcome + department ID).
+- `service.py`: redacts identifiers, retrieves the `referrals` knowledge-base entries (reusing the admin chatbot's retrieval and embeddings), and asks Claude, through `app/llm.py`, to pick one listed department, say unsure, or flag an emergency. Returns only an outcome and an ID; the core writes what the patient sees.
+- `router.py`: internal `POST /internal/patient/symptom-check` (core → AI only). Errors become 503 without details.

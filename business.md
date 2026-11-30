@@ -117,6 +117,10 @@ The AI is a helper, never a decision-maker, and the rest of the system must work
   - The symptom checker uses the same referral entries when it picks a department. The fixed urgent list still runs first.
   - The entries are made up for the prototype and marked `synthetic_demo_pending_clinical_review` until a doctor reviews them (the KAN-50 reviewer).
 - **Symptom checker:** suggests a department. Urgent symptoms are caught by a fixed list first and the patient is told to get help now, without asking the AI. If the AI is unsure, it says so.
+  - The urgent list (English, Arabic and Egyptian Arabic) runs in the core, so an emergency is answered "call 123 now" even when the AI service is down. Claude can also flag an emergency the list missed.
+  - Only the symptom text (with identifiers removed) and the bookable clinical departments go to the AI. It picks one of those departments, or says it is unsure (the patient is told to ask reception: adults usually start with Internal Medicine, children under 18 with Pediatrics).
+  - The patient sees fixed bilingual messages, never AI-written text, always "this is not a diagnosis" and the emergency number. The suggestion links to booking that department.
+  - Symptoms are not stored or logged.
   - Until it is built, the patient app's Assistant tab is a placeholder. It shows a greeting saying the assistant is coming soon, the input is disabled, and nothing is sent anywhere. A fixed banner gives the emergency number (123).
 - **Result explanations:** the AI drafts a plain-language explanation. A doctor must approve it before the patient sees it. Every number and unit must match the original result.
 - **Wait-time estimate:** uses a learned model only if it beats the simple estimate (people ahead × average visit length) by at least 10%. Otherwise it uses the simple estimate.

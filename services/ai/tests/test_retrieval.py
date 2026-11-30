@@ -70,6 +70,8 @@ def test_search_embeds_question_and_queries_active_matching_language() -> None:
     assert connection.fake_cursor.params[1:] == (
         "en",
         EMBEDDING_MODEL,
+        None,
+        None,
         connection.fake_cursor.params[0],
         3,
     )

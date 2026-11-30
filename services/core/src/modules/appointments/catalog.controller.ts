@@ -1,13 +1,24 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { IdPipe } from '../../shared/api-error.js';
 import { Roles } from '../../shared/roles.guard.js';
 import { AppointmentsService } from './appointments.service.js';
-import { DepartmentsQuery, FreeSlotsQuery } from './dto/booking.dto.js';
+import { DepartmentsQuery, FreeSlotsQuery, SymptomCheckDto } from './dto/booking.dto.js';
+import { SymptomCheckerService } from './symptom-checker.service.js';
 
-/** Browsing before booking: departments → doctors → free slots. */
+/** Browsing before booking: departments → doctors → free slots, and the symptom checker. */
 @Controller()
 export class CatalogController {
-  constructor(private readonly appointments: AppointmentsService) {}
+  constructor(
+    private readonly appointments: AppointmentsService,
+    private readonly symptomChecker: SymptomCheckerService,
+  ) {}
+
+  @Post('assistant/symptom-check')
+  @HttpCode(200)
+  @Roles('PATIENT')
+  checkSymptoms(@Body() body: SymptomCheckDto) {
+    return this.symptomChecker.check(body.symptoms);
+  }
 
   @Get('departments')
   @Roles('PATIENT', 'RECEPTIONIST', 'DOCTOR', 'LAB', 'ADMIN')

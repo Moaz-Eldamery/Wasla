@@ -787,6 +787,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/assistant/symptom-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Which department to book for these symptoms
+         * @description The patient describes symptoms in Arabic or English. Urgent symptoms are caught first by a fixed list in the core, without the AI, and answered `URGENT` (call 123), even when the AI is down. Otherwise only the symptom text and the bookable clinical departments go to the AI service, which suggests one department or says it is unsure. The messages are fixed bilingual text, never AI-written, and never a diagnosis. Nothing is stored.
+         */
+        post: operations["checkSymptoms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/departments": {
         parameters: {
             query?: never;
@@ -1312,6 +1332,18 @@ export interface components {
              * @enum {string}
              */
             refusalReason?: "MEDICAL" | "PATIENT_DATA";
+        };
+        SymptomCheck: {
+            /**
+             * @description `URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask reception.
+             * @enum {string}
+             */
+            outcome: "URGENT" | "SUGGESTED" | "UNSURE";
+            message: components["schemas"]["LocalizedText"];
+            /** @description The department to book, only when `SUGGESTED`. */
+            department: components["schemas"]["Department"] | null;
+            /** @example 123 */
+            emergencyNumber: string;
         };
         StaffMember: {
             /** Format: uuid */
@@ -2919,6 +2951,44 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description `AI_UNAVAILABLE`: the AI service is down. Nothing else is affected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkSymptoms: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    symptoms: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The suggestion */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SymptomCheck"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `AI_UNAVAILABLE`: the AI service is down and the description was not urgent. Booking still works. */
             503: {
                 headers: {
                     [name: string]: unknown;

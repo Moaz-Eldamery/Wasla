@@ -1,8 +1,11 @@
+import { Transform } from 'class-transformer';
 import {
   IsEnum,
   IsIn,
   IsOptional,
+  IsString,
   IsUUID,
+  Length,
   Validate,
 } from 'class-validator';
 import { DepartmentKind } from '../../../generated/prisma/enums.js';
@@ -44,4 +47,12 @@ export class DayQuery {
   @IsOptional()
   @Validate(IsCairoDay)
   date?: string;
+}
+
+/** Body of `POST /assistant/symptom-check`. */
+export class SymptomCheckDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(1, 1000)
+  symptoms: string;
 }

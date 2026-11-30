@@ -53,6 +53,7 @@ tags:
   - name: Visit notes
   - name: Tests and results
   - name: Chatbot
+  - name: Assistant
   - name: Staff
   - name: Hospital setup
   - name: Statistics
@@ -1439,6 +1440,52 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '503':
           description: '`AI_UNAVAILABLE`: the AI service is down. Nothing else is affected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ---------------------------------------------------------------- patient assistant (core → ai)
+  /assistant/symptom-check:
+    post:
+      tags: [Assistant]
+      summary: Which department to book for these symptoms
+      description: >-
+        The patient describes symptoms in Arabic or English. Urgent symptoms are caught first by a
+        fixed list in the core, without the AI, and answered `URGENT` (call 123), even when the AI
+        is down. Otherwise only the symptom text and the bookable clinical departments go to the AI
+        service, which suggests one department or says it is unsure. The messages are fixed
+        bilingual text, never AI-written, and never a diagnosis. Nothing is stored.
+      operationId: checkSymptoms
+      x-service: core
+      x-roles: [PATIENT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [symptoms]
+              properties:
+                symptoms:
+                  type: string
+                  minLength: 1
+                  maxLength: 1000
+      responses:
+        '200':
+          description: The suggestion
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SymptomCheck'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: '`AI_UNAVAILABLE`: the AI service is down and the description was not urgent. Booking still works.'
           content:
             application/json:
               schema:
@@ -3020,6 +3067,26 @@ components:
           type: string
           enum: [MEDICAL, PATIENT_DATA]
           description: Only when `status` is `REFUSED`.
+
+    # ---- patient assistant
+    SymptomCheck:
+      type: object
+      required: [outcome, message, department, emergencyNumber]
+      properties:
+        outcome:
+          type: string
+          enum: [URGENT, SUGGESTED, UNSURE]
+          description: '`URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask reception.'
+        message:
+          $ref: '#/components/schemas/LocalizedText'
+        department:
+          description: The department to book, only when `SUGGESTED`.
+          oneOf:
+            - $ref: '#/components/schemas/Department'
+            - type: 'null'
+        emergencyNumber:
+          type: string
+          example: '123'
 
     # ---- admin
     StaffMember:
