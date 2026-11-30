@@ -1,3 +1,28 @@
+## 2026-11-30 15:19 +0200 · NourElghaly
+Changes: (pending)
+
+> can you just do all of the ai tasks from my jira kan ban board? i want the entire ai system to work end to end, do you think you might require multiple agents to solve a task like this?
+
+## 2026-11-30 13:56 +0200 · NourElghaly
+Changes: none
+
+> now does it make sense that the knowledger base is in a .csv file and not a database? this all should be production ready.
+
+## 2026-11-30 13:50 +0200 · NourElghaly
+Changes: 2026-11-30 13:54
+
+> ok, now i want some assitence of the chat bot to be able to know which diaganosis sends to which departmet, and which conditions can lead you to which specialist
+
+## 2026-11-30 13:47 +0200 · NourElghaly
+Changes: none
+
+> how is the knowledge base bult then? how can the bot assist with diagnosis and such
+
+## 2026-11-30 13:41 +0200 · NourElghaly
+Changes: none
+
+> i want to see how to set up the whole ai system. from vdb to the indexing to the chunking to the rag to the tools to the mcp server for the tools to having markdown inputs and outputs to image uploading, has any of this been decided yet and has any of this been atleast pointed to in jira?
+
 ## 2026-11-30 13:39 +0200 · NourElghaly
 Changes: none
 

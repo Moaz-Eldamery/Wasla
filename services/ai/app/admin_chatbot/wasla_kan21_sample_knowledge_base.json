@@ -1,7 +1,7 @@
 {
   "dataset_name": "Wasla KAN-21 Synthetic Hospital Knowledge Base",
   "purpose": "Reviewable prototype sample data only; all hospital details are fictional.",
-  "entry_count": 36,
+  "entry_count": 44,
   "languages": [
     "en",
     "ar"
@@ -12,7 +12,8 @@
     "locations": 6,
     "booking-rules": 6,
     "what-to-bring": 6,
-    "visiting-hours": 6
+    "visiting-hours": 6,
+    "referrals": 8
   },
   "entries": [
     {
@@ -374,6 +375,86 @@
       "content_en": "Visitors who have fever, cough, or other contagious symptoms should postpone their visit and contact the hospital for guidance.",
       "content_ar": "يُفضل أن يؤجل الزوار الذين يعانون من الحمى أو السعال أو أعراض عدوى أخرى زيارتهم، وأن يتواصلوا مع المستشفى للحصول على الإرشادات.",
       "data_type": "synthetic_demo"
+    },
+    {
+      "id": "KB-037",
+      "slug": "internal-medicine-referrals",
+      "category": "referrals",
+      "title_en": "Internal Medicine: Conditions Treated",
+      "title_ar": "الباطنة: الحالات التي يتابعها القسم",
+      "content_en": "Internal Medicine handles adults with general and long-term medical conditions, including diabetes, high blood pressure, thyroid disorders, anemia, high cholesterol, kidney and liver conditions, stomach and digestive problems such as reflux, gastritis and irritable bowel syndrome, asthma and other chest conditions, and infections such as fever or urinary tract infection. It is also the starting point for adults who are not sure which specialist they need.",
+      "content_ar": "قسم الباطنة يتابع البالغين المصابين بالأمراض العامة والمزمنة، ومنها السكري وارتفاع ضغط الدم واضطرابات الغدة الدرقية والأنيميا وارتفاع الكوليسترول وأمراض الكلى والكبد، ومشكلات المعدة والجهاز الهضمي مثل الارتجاع والتهاب المعدة والقولون العصبي، والربو وأمراض الصدر الأخرى، والعدوى مثل الحمى والتهاب المسالك البولية. وهو أيضًا نقطة البداية للبالغين غير المتأكدين من التخصص الذي يحتاجونه.",
+      "data_type": "synthetic_demo_pending_clinical_review"
+    },
+    {
+      "id": "KB-038",
+      "slug": "pediatrics-referrals",
+      "category": "referrals",
+      "title_en": "Pediatrics: Conditions Treated",
+      "title_ar": "طب الأطفال: الحالات التي يتابعها القسم",
+      "content_en": "Pediatrics handles patients under 18 for most conditions, including fever, coughs and colds, ear infections, asthma, diarrhea and vomiting, childhood rashes such as chickenpox, growth and feeding concerns, and vaccination follow-up. Children are usually seen in Pediatrics first, even for conditions that another department treats in adults.",
+      "content_ar": "قسم طب الأطفال يتابع المرضى الأقل من 18 عامًا في معظم الحالات، ومنها الحمى والسعال ونزلات البرد والتهابات الأذن والربو والإسهال والقيء، والطفح الجلدي عند الأطفال مثل الجديري المائي، ومشكلات النمو والتغذية، ومتابعة التطعيمات. يُعرض الأطفال عادةً على طب الأطفال أولًا، حتى في الحالات التي يعالجها قسم آخر عند البالغين.",
+      "data_type": "synthetic_demo_pending_clinical_review"
+    },
+    {
+      "id": "KB-039",
+      "slug": "cardiology-referrals",
+      "category": "referrals",
+      "title_en": "Cardiology: Conditions Treated",
+      "title_ar": "أمراض القلب: الحالات التي يتابعها القسم",
+      "content_en": "Cardiology handles conditions of the heart and blood vessels, including coronary artery disease and angina follow-up, heart failure, irregular heartbeat such as atrial fibrillation or palpitations, heart valve disease, heart murmurs, and blood pressure that stays high despite treatment. Follow-up after a heart attack is booked in Cardiology; a heart attack happening now is an emergency.",
+      "content_ar": "قسم أمراض القلب يتابع أمراض القلب والأوعية الدموية، ومنها مرض الشرايين التاجية ومتابعة الذبحة الصدرية، وفشل القلب، واضطرابات نظم القلب مثل الرجفان الأذيني والخفقان، وأمراض صمامات القلب، ولغط القلب، وارتفاع ضغط الدم الذي يستمر رغم العلاج. تُحجز متابعة ما بعد الأزمة القلبية في قسم أمراض القلب، أما الأزمة القلبية التي تحدث الآن فهي حالة طارئة.",
+      "data_type": "synthetic_demo_pending_clinical_review"
+    },
+    {
+      "id": "KB-040",
+      "slug": "orthopedics-referrals",
+      "category": "referrals",
+      "title_en": "Orthopedics: Conditions Treated",
+      "title_ar": "العظام: الحالات التي يتابعها القسم",
+      "content_en": "Orthopedics handles bones, joints and muscles, including fractures and their follow-up, sprains and sports injuries, back and neck pain, knee, hip and shoulder pain, osteoarthritis, osteoporosis, tendon problems such as tendinitis, and carpal tunnel syndrome.",
+      "content_ar": "قسم العظام يتابع العظام والمفاصل والعضلات، ومنها الكسور ومتابعتها، والالتواءات والإصابات الرياضية، وآلام الظهر والرقبة، وآلام الركبة والورك والكتف، وخشونة المفاصل، وهشاشة العظام، ومشكلات الأوتار مثل التهاب الأوتار، ومتلازمة النفق الرسغي.",
+      "data_type": "synthetic_demo_pending_clinical_review"
+    },
+    {
+      "id": "KB-041",
+      "slug": "dermatology-referrals",
+      "category": "referrals",
+      "title_en": "Dermatology: Conditions Treated",
+      "title_ar": "الجلدية: الحالات التي يتابعها القسم",
+      "content_en": "Dermatology handles skin, hair and nail conditions, including acne, eczema, psoriasis, hives, fungal skin and nail infections, warts, hair loss, vitiligo, and moles or skin spots that have changed.",
+      "content_ar": "قسم الجلدية يتابع أمراض الجلد والشعر والأظافر، ومنها حب الشباب والإكزيما والصدفية والأرتيكاريا، والعدوى الفطرية في الجلد والأظافر، والثآليل، وتساقط الشعر، والبهاق، والشامات أو البقع الجلدية التي تغيّر شكلها.",
+      "data_type": "synthetic_demo_pending_clinical_review"
+    },
+    {
+      "id": "KB-042",
+      "slug": "ent-referrals",
+      "category": "referrals",
+      "title_en": "Ear, Nose and Throat: Conditions Treated",
+      "title_ar": "الأنف والأذن والحنجرة: الحالات التي يتابعها القسم",
+      "content_en": "The Ear, Nose and Throat (ENT) Department handles ear infections and ear wax, hearing loss, ringing in the ears (tinnitus), dizziness from inner-ear problems, sinusitis, nasal allergies and a blocked nose, nosebleeds that keep returning, tonsillitis, hoarseness, and snoring.",
+      "content_ar": "قسم الأنف والأذن والحنجرة يتابع التهابات الأذن وشمع الأذن، وضعف السمع، وطنين الأذن، والدوخة الناتجة عن مشكلات الأذن الداخلية، والتهاب الجيوب الأنفية، وحساسية الأنف وانسداده، والنزيف المتكرر من الأنف، والتهاب اللوزتين، وبحة الصوت، والشخير.",
+      "data_type": "synthetic_demo_pending_clinical_review"
+    },
+    {
+      "id": "KB-043",
+      "slug": "emergency-conditions",
+      "category": "referrals",
+      "title_en": "Conditions That Need Emergency Care",
+      "title_ar": "حالات تحتاج إلى رعاية طارئة",
+      "content_en": "Some conditions need emergency care, not a booked appointment: a heart attack or chest pain, signs of a stroke (face drooping, arm weakness, slurred speech), severe bleeding, severe difficulty breathing, a severe allergic reaction, loss of consciousness, or a serious injury. Call 123 or go to the nearest emergency department immediately.",
+      "content_ar": "بعض الحالات تحتاج إلى رعاية طارئة وليس إلى موعد محجوز: الأزمة القلبية أو ألم الصدر، وعلامات السكتة الدماغية (ميل الوجه أو ضعف الذراع أو تلعثم الكلام)، والنزيف الشديد، وصعوبة التنفس الشديدة، ورد الفعل التحسسي الشديد، وفقدان الوعي، والإصابات الخطيرة. اتصل بالرقم 123 أو توجّه إلى أقرب قسم طوارئ فورًا.",
+      "data_type": "synthetic_demo_pending_clinical_review"
+    },
+    {
+      "id": "KB-044",
+      "slug": "choosing-a-department",
+      "category": "referrals",
+      "title_en": "Choosing the Right Department",
+      "title_ar": "اختيار القسم المناسب",
+      "content_en": "Patients under 18 start in Pediatrics. Adults who are not sure which specialist they need start in Internal Medicine, which refers them on if needed. The reception desk can also help choose a department. The assistant names the department for a condition that is already known; it cannot tell anyone what condition they have.",
+      "content_ar": "المرضى الأقل من 18 عامًا يبدأون في قسم طب الأطفال. البالغون غير المتأكدين من التخصص الذي يحتاجونه يبدأون في قسم الباطنة، الذي يحوّلهم إلى تخصص آخر عند الحاجة. ويمكن لمكتب الاستقبال أيضًا المساعدة في اختيار القسم. يحدد المساعد القسم المناسب لحالة معروفة بالفعل، لكنه لا يستطيع أن يحدد الحالة التي يعاني منها أي شخص.",
+      "data_type": "synthetic_demo_pending_clinical_review"
     }
   ]
 }

@@ -104,7 +104,12 @@ Only these moves are allowed. For example, a visit can't be completed before it 
 ## AI features
 The AI is a helper, never a decision-maker, and the rest of the system must work with the AI turned off.
 
-- **Admin chatbot:** answers only from the approved hospital-information knowledge base, and always shows its sources. It says "I don't have that information" rather than guessing. It refuses medical questions and requests for patient data.
+- **Admin chatbot:** answers only from the approved hospital-information knowledge base, and always shows its sources. It says "I don't have that information" rather than guessing. It refuses medical questions and requests for patient data, with one exception: referrals (below).
+- **Referrals (condition → department):** the knowledge base has a `referrals` category saying which department handles which conditions, plus which conditions need emergency care and where to start when unsure (under 18 → Pediatrics, adults → Internal Medicine, or ask reception).
+  - The chatbot may name the department for a condition the person **already names** ("Which department treats diabetes?"), only when a referral entry lists it, with that entry as its source.
+  - It never says what condition someone has, never interprets symptoms ("What do I have?" is still refused) and never advises treatment. If the condition needs emergency care, it says so first and gives 123.
+  - The symptom checker uses the same referral entries when it picks a department. The fixed urgent list still runs first.
+  - The entries are made up for the prototype and marked `synthetic_demo_pending_clinical_review` until a doctor reviews them (the KAN-50 reviewer).
 - **Symptom checker:** suggests a department. Urgent symptoms are caught by a fixed list first and the patient is told to get help now, without asking the AI. If the AI is unsure, it says so.
   - Until it is built, the patient app's Assistant tab is a placeholder. It shows a greeting saying the assistant is coming soon, the input is disabled, and nothing is sent anywhere. A fixed banner gives the emergency number (123).
 - **Result explanations:** the AI drafts a plain-language explanation. A doctor must approve it before the patient sees it. Every number and unit must match the original result.
