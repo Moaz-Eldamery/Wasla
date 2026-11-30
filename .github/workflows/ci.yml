@@ -161,6 +161,8 @@ jobs:
         run: |
           docker compose stop ai
           node ops/verify-ai-off.mjs
+      - name: Attack the live gateway (header spoofing, CORS, body limit) (KAN-35)
+        run: node ops/verify-gateway-security.mjs
       - name: Load test 100 concurrent users under 2s latency (KAN-34)
         run: node ops/load-test.mjs
       - name: Logs

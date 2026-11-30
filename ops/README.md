@@ -8,6 +8,7 @@ Deployment, release verification, security auditing, and backup/restore scripts 
 - `verify-ai-off.mjs`: verifies main clinical flows continue working through the gateway when `services/ai` is stopped, and that AI endpoints return `503 AI_UNAVAILABLE` gracefully (KAN-34).
 - `load-test.mjs`: runs 100 concurrent virtual users against the gateway and enforces sub-2s latency (`p95 < 2000 ms`, >= 95% under 2s) (KAN-34).
 - `verify-security.mjs`: checks that no real `.env` files or secret patterns are tracked in git, that internal services (`postgres`, `minio`, `auth`, `core`, `ai`) expose no host ports, that `data`/`ai` networks are `internal: true`, and that production Compose enforces HTTPS-only TLS (KAN-35).
+- `verify-gateway-security.mjs`: runs live behavioral security attacks against the Traefik gateway (unauthenticated & authenticated `X-User-*` header spoofing, untrusted CORS origin rejection, and > 11 MB payload `413` body-limit enforcement) (KAN-35).
 - `backup-db.sh`: dumps `wasla_clinical` and `wasla_ai` in compressed custom format (`chmod 600`), verifies each archive with `pg_restore --list`, and prunes backups older than `RETENTION_DAYS` (default 14) (KAN-35).
 - `restore-db.sh`: restores a backup pair into temporary verification databases (`--verify-only`, comparing live vs. restored row counts) or live databases (`--apply TIMESTAMP`) (KAN-35).
 
