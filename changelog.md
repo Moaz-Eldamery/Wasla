@@ -1,3 +1,8 @@
+## 2026-11-30 23:45 +0200 · Youssef Salem
+Prompt: 2026-11-30 23:43 · Youssef Salem
+What: KAN-35. Hardened logging, security checks, and database backups: removed plaintext OTP codes from auth logs, redacted unexpected exception logs in auth and core with unit tests, set NODE_ENV=production in docker-compose.production.yml, added ops/verify-security.mjs (git secret scan + Compose port/network/TLS isolation check), added nightly PostgreSQL backup and restore-drill scripts (ops/backup-db.sh, ops/restore-db.sh) with Uptime Kuma Discord setup docs in ops/README.md, and wired both verify-security and the backup/restore drill into CI.
+Files: services/auth/src/authentication/otp.service.ts, services/auth/src/api-exception.filter.ts, services/auth/src/api-exception.filter.spec.ts, services/core/src/shared/api-exception.filter.ts, services/core/src/shared/api-exception.filter.spec.ts, docker-compose.production.yml, ops/verify-security.mjs, ops/backup-db.sh, ops/restore-db.sh, ops/README.md, .github/workflows/ci.yml, .github/workflows/README.md, services/auth/README.md, services/core/src/shared/README.md, business.md
+
 ## 2026-11-30 23:26 +0200 · Youssef Salem
 Prompt: 2026-11-30 23:19 · Youssef Salem
 What: KAN-34. Added automated pre-release verification gates: full role-permission matrix e2e tests covering all five roles (PATIENT, RECEPTIONIST, DOCTOR, LAB, ADMIN) and unauthenticated callers on every core route and role-protected auth route, an AI-disabled degradation verification script (ops/verify-ai-off.mjs), and a 100-user concurrent load test asserting sub-2s latency (ops/load-test.mjs). Wired the AI-off and 100-user load checks into the CI stack job alongside the existing real-DB concurrent booking test in services/core/test/booking.e2e-spec.ts.

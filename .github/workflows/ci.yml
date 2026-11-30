@@ -22,6 +22,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Security & Compose isolation check (KAN-35)
+        run: node ops/verify-security.mjs
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm test:e2e
@@ -82,6 +84,11 @@ jobs:
           MINIO_ACCESS_KEY: wasla-minio
           MINIO_SECRET_KEY: fake-minio-password
           MINIO_RESULTS_BUCKET: wasla-results
+      - name: Backup and restore drill against real Postgres (KAN-35)
+        run: |
+          chmod +x ops/backup-db.sh ops/restore-db.sh
+          BACKUP_DIR="$RUNNER_TEMP/wasla-backups" POSTGRES_CONTAINER=postgres ./ops/backup-db.sh
+          BACKUP_DIR="$RUNNER_TEMP/wasla-backups" POSTGRES_CONTAINER=postgres ./ops/restore-db.sh --verify-only
       - name: Postgres logs
         if: failure()
         run: docker logs postgres
