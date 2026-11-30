@@ -1,3 +1,8 @@
+## 2026-11-30 21:28 +0200 · Moaz Mohamed
+Changes: none
+
+> what other dashboard KAN are left
+
 ## 2026-11-30 15:36 +0200 · Moaz Mohamed
 Changes: 2026-11-30 15:36
 
