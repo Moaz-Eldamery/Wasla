@@ -90,3 +90,51 @@ describe('ChatbotService (through AiClientService)', () => {
     expect((error as ApiError).code).toBe('AI_UNAVAILABLE');
   });
 });
+
+describe('ChatbotService refusals (KAN-32)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const respondWith = (body: unknown) =>
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 })),
+    );
+
+  it('passes a refusal with its reason through', async () => {
+    const refusal = {
+      status: 'REFUSED',
+      answer: "I can't help with medical questions. In an emergency, call 123.",
+      language: 'en',
+      sources: [],
+      refusalReason: 'MEDICAL',
+    };
+    respondWith(refusal);
+
+    await expect(newService().ask('What is the treatment for diabetes?')).resolves.toEqual(refusal);
+  });
+
+  it('rejects a refusal without a reason or with sources', async () => {
+    respondWith({ status: 'REFUSED', answer: 'No.', language: 'en', sources: [] });
+    await expect(newService().ask('Q')).rejects.toBeInstanceOf(ApiError);
+
+    respondWith({
+      status: 'REFUSED',
+      answer: 'No.',
+      language: 'en',
+      refusalReason: 'PATIENT_DATA',
+      sources: [{ entryId: 'KB-001', title: { en: 'x', ar: 'y' } }],
+    });
+    await expect(newService().ask('Q')).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('rejects a refusal reason on an answer that is not a refusal', async () => {
+    respondWith({
+      status: 'NO_INFORMATION',
+      answer: "I don't have that information",
+      language: 'en',
+      sources: [],
+      refusalReason: 'MEDICAL',
+    });
+    await expect(newService().ask('Q')).rejects.toBeInstanceOf(ApiError);
+  });
+});

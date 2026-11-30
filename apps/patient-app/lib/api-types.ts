@@ -1295,18 +1295,23 @@ export interface components {
         };
         ChatbotAnswer: {
             /**
-             * @description `NO_INFORMATION` means the assistant said "I don't have that information"
+             * @description `NO_INFORMATION` means the assistant said "I don't have that information". `REFUSED` means the question was a medical question or a request for patient data; `answer` is a fixed bilingual refusal and `refusalReason` says which.
              * @enum {string}
              */
-            status: "ANSWERED" | "NO_INFORMATION";
+            status: "ANSWERED" | "NO_INFORMATION" | "REFUSED";
             answer: string;
             /** @enum {string} */
             language: "ar" | "en";
-            /** @description The knowledge-base entries the answer used. Empty when `NO_INFORMATION`. */
+            /** @description The knowledge-base entries the answer used. Empty when `NO_INFORMATION` or `REFUSED`. */
             sources: {
                 entryId: string;
                 title: components["schemas"]["LocalizedText"];
             }[];
+            /**
+             * @description Only when `status` is `REFUSED`.
+             * @enum {string}
+             */
+            refusalReason?: "MEDICAL" | "PATIENT_DATA";
         };
         StaffMember: {
             /** Format: uuid */

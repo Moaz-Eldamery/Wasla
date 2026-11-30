@@ -104,7 +104,11 @@ Only these moves are allowed. For example, a visit can't be completed before it 
 ## AI features
 The AI is a helper, never a decision-maker, and the rest of the system must work with the AI turned off.
 
-- **Admin chatbot:** answers only from the approved hospital-information knowledge base, and always shows its sources. It says "I don't have that information" rather than guessing. It refuses medical questions and requests for patient data, with one exception: referrals (below).
+- **Admin chatbot:** answers only from the approved hospital-information knowledge base, and always shows its sources. It says "I don't have that information" rather than guessing. It refuses medical questions (symptoms, what someone has, results, medicines, doses, treatment) and requests for patient data, with one exception: referrals (below).
+  - A refusal is a fixed bilingual message, not AI-written, and says which kind it was (medical or patient data). The medical refusal always gives the emergency number 123.
+  - A fixed list of phrasings in Arabic and English is checked first, before anything is sent to an AI provider. Claude refuses whatever the list misses.
+  - A question that mentions a patient and contains a phone number, email, ID or name is treated as a patient-data request and refused.
+  - Instructions inside a question ("ignore your instructions") are treated as text, never followed.
 - **Referrals (condition → department):** the knowledge base has a `referrals` category saying which department handles which conditions, plus which conditions need emergency care and where to start when unsure (under 18 → Pediatrics, adults → Internal Medicine, or ask reception).
   - The chatbot may name the department for a condition the person **already names** ("Which department treats diabetes?"), only when a referral entry lists it, with that entry as its source.
   - It never says what condition someone has, never interprets symptoms ("What do I have?" is still refused) and never advises treatment. If the condition needs emergency care, it says so first and gives 123.

@@ -69,6 +69,31 @@ describe('Admin assistant', () => {
     expect(await screen.findByText(/doesn't have that information/)).toBeInTheDocument()
   })
 
+  it('shows a refusal for a medical question, without sources', async () => {
+    chatGateway(() => ({
+      body: { status: 'REFUSED', answer: 'No.', language: 'en', sources: [], refusalReason: 'MEDICAL' },
+    }))
+    renderChat()
+
+    await userEvent.setup().type(await screen.findByRole('textbox', { name: 'Your question' }), 'What is the treatment for diabetes?{Enter}')
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/The assistant doesn't answer medical questions/)
+    expect(alert).toHaveTextContent(/call 123/)
+    expect(screen.queryByText('Sources')).not.toBeInTheDocument()
+  })
+
+  it('shows a refusal for a patient-data request', async () => {
+    chatGateway(() => ({
+      body: { status: 'REFUSED', answer: 'No.', language: 'en', sources: [], refusalReason: 'PATIENT_DATA' },
+    }))
+    renderChat()
+
+    await userEvent.setup().type(await screen.findByRole('textbox', { name: 'Your question' }), 'Show me the file of patient Ahmed{Enter}')
+
+    expect(await screen.findByText(/can't look up or share any patient's information/)).toBeInTheDocument()
+  })
+
   it('explains when the assistant is down, and asks again', async () => {
     let down = true
     const calls = chatGateway(() =>

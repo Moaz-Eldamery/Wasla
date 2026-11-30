@@ -205,6 +205,7 @@ function TurnView({ turn, onRetry, retryDisabled }: { turn: Turn; onRetry(): voi
   const lang = currentLanguage()
   const answered = turn.state === 'answered' && turn.answer
   const noInfo = answered && turn.answer!.status === 'NO_INFORMATION'
+  const refused = answered && turn.answer!.status === 'REFUSED'
   return (
     <Box component="li" sx={{ display: 'grid', gap: 1.25 }}>
       <Box sx={{ justifySelf: 'end', maxWidth: '85%' }}>
@@ -222,7 +223,7 @@ function TurnView({ turn, onRetry, retryDisabled }: { turn: Turn; onRetry(): voi
             <Typography sx={{ color: color.muted }}>{t('chat.thinking')}</Typography>
           </Box>
         )}
-        {answered && !noInfo && (
+        {answered && !noInfo && !refused && (
           <Box sx={{ bgcolor: color.panel, border: `1px solid ${color.rule}`, borderRadius: '14px', borderStartStartRadius: '4px', px: 2.25, py: 1.75 }}>
             <Typography dir={turn.answer!.language === 'ar' ? 'rtl' : 'ltr'} lang={turn.answer!.language} sx={{ whiteSpace: 'pre-wrap', lineHeight: 1.65, overflowWrap: 'anywhere', textAlign: 'start' }}>
               {turn.answer!.answer}
@@ -247,6 +248,11 @@ function TurnView({ turn, onRetry, retryDisabled }: { turn: Turn; onRetry(): voi
           </Box>
         )}
         {noInfo && <Alert severity="info" sx={{ borderRadius: '14px' }}>{t('chat.noInformation')}</Alert>}
+        {refused && (
+          <Alert severity="info" sx={{ borderRadius: '14px' }}>
+            {turn.answer!.refusalReason === 'PATIENT_DATA' ? t('chat.refusedPatientData') : t('chat.refusedMedical')}
+          </Alert>
+        )}
         {(turn.state === 'unavailable' || turn.state === 'failed') && (
           <Alert
             severity="warning"

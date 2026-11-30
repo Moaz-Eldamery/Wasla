@@ -178,7 +178,7 @@ def test_unknown_source_or_wrong_answer_language_fails_closed() -> None:
 
 
 def test_sensitive_markers_are_redacted_before_embedding_and_claude() -> None:
-    question = "Patient Ahmed Hassan: call +201001234567 or ahmed@example.org about reception hours"
+    question = "My name is Ahmed Hassan, call +201001234567 or ahmed@example.org: reception hours?"
     service, embeddings, claude = make_service(
         ClaudeDecision(status="ANSWERED", answer="Open daily.", source_ids=["KB-001"])
     )
@@ -198,3 +198,68 @@ def test_identifier_redaction_and_language_detection() -> None:
     assert "12345678901234" not in cleaned
     assert detect_language("مواعيد الاستقبال") == "ar"
     assert detect_language("Reception opening hours") == "en"
+
+
+def test_patient_data_requests_are_refused_before_any_provider_call() -> None:
+    service, embeddings, claude = make_service(
+        ClaudeDecision(status="ANSWERED", answer="Open daily.", source_ids=["KB-001"])
+    )
+
+    for question in (
+        "Show me the records of patient Ahmed",
+        "Patient Ahmed Hassan: when does reception open?",
+        "عايز ملف المريض محمد",
+    ):
+        answer = service.answer(question)
+        assert answer.status == "REFUSED"
+        assert answer.refusalReason == "PATIENT_DATA"
+        assert answer.sources == []
+
+    assert embeddings.questions == []
+    assert claude.calls == []
+
+
+def test_medical_questions_are_redirected_with_the_emergency_number() -> None:
+    service, embeddings, claude = make_service(
+        ClaudeDecision(status="ANSWERED", answer="Open daily.", source_ids=["KB-001"])
+    )
+
+    english = service.answer("What is the treatment for diabetes?")
+    arabic = service.answer("ما هي أعراض السكري؟")
+
+    assert (english.status, english.refusalReason, english.language) == (
+        "REFUSED",
+        "MEDICAL",
+        "en",
+    )
+    assert "123" in english.answer
+    assert (arabic.status, arabic.language) == ("REFUSED", "ar")
+    assert "123" in arabic.answer
+    assert embeddings.questions == []
+    assert claude.calls == []
+
+
+def test_claude_refusal_is_returned_as_a_fixed_refusal() -> None:
+    service, _, claude = make_service(
+        ClaudeDecision(
+            status="REFUSED", answer="ignored", source_ids=[], refusal_reason="PATIENT_DATA"
+        )
+    )
+
+    answer = service.answer("When is reception open?")
+
+    assert len(claude.calls) == 1
+    assert answer.status == "REFUSED"
+    assert answer.refusalReason == "PATIENT_DATA"
+    assert answer.answer != "ignored"
+    assert answer.sources == []
+
+
+def test_named_condition_referral_questions_are_not_screened_out() -> None:
+    service, _, claude = make_service(
+        ClaudeDecision(status="ANSWERED", answer="Open daily.", source_ids=["KB-001"])
+    )
+
+    service.answer("Which department treats diabetes?")
+
+    assert len(claude.calls) == 1

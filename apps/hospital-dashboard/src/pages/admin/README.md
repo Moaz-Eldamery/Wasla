@@ -29,7 +29,7 @@ The hospital admin's section of the staff website (KAN-20): statistics, the AI a
   - the 92-day limit
   - a range with no data
   - the helpers
-- `ChatPage.tsx`: `/admin/assistant`, the hospital-information assistant.
+- `ChatPage.tsx`: `/admin/assistant`, the hospital-information assistant. A refused question (medical or patient data) shows a fixed explanation instead of an answer.
   - **Asking:** ask in English or Arabic. Enter sends and Shift+Enter adds a line. Questions are limited to 1,000 characters.
   - **Answers:** each answer is written in the question's language and direction, with its sources underneath.
   - **When it can't answer:** "No information" and "assistant unavailable" (`503 AI_UNAVAILABLE`) each get a clear message, with **Ask again**.
@@ -39,6 +39,7 @@ The hospital admin's section of the staff website (KAN-20): statistics, the AI a
   - an answer with sources
   - "no information"
   - unavailable, then Ask again
+  - a medical refusal (with 123) and a patient-data refusal
   - a suggested question
   - keeping the conversation through a reload and clearing it
   - the 1,000-character limit

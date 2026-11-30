@@ -11,7 +11,7 @@ from app.admin_chatbot.service import ChatbotService
 router = APIRouter(prefix="/internal/admin/chatbot", tags=["admin-chatbot"])
 
 
-@router.post("/answer", response_model=ChatbotAnswer)
+@router.post("/answer", response_model=ChatbotAnswer, response_model_exclude_none=True)
 def answer_question(
     request: AskQuestion,
     service: Annotated[ChatbotService, Depends(get_chatbot_service)],

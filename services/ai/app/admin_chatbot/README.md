@@ -1,6 +1,6 @@
 # Admin chatbot
 
-The admin assistant answers from the approved hospital-information knowledge base and returns its sources. This KAN-22 implementation does not add the separate Sprint 2 refusal behavior.
+The admin assistant answers from the approved hospital-information knowledge base and returns its sources. It refuses medical questions and patient-data requests (KAN-32).
 
 ## Files
 
@@ -22,6 +22,9 @@ The admin assistant answers from the approved hospital-information knowledge bas
   KB-044) map conditions to departments and are marked
   `synthetic_demo_pending_clinical_review` until a doctor reviews them. After editing either
   file, run `python -m app.admin_chatbot.sync_knowledge_base` again.
-- `service.py`: redacts identifiers with `app/privacy.py`, detects language, applies the relevance threshold, selects a grounded
+- `safety.py`: the fixed screen run before any provider call (KAN-32). Refuses requests for
+  patient data and medical questions in Arabic and English with a fixed bilingual message;
+  naming a condition to ask for its department is allowed.
+- `service.py`: screens the question with `safety.py` (and honours a Claude refusal), redacts identifiers with `app/privacy.py`, detects language, applies the relevance threshold, selects a grounded
   answer or localized no-information response, and builds bilingual sources.
 - `router.py`: internal `POST /internal/admin/chatbot/answer` endpoint.

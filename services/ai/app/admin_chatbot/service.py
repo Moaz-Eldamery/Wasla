@@ -12,6 +12,7 @@ from app.admin_chatbot.retrieval import (
     QueryEmbeddingProvider,
     search_knowledge_base,
 )
+from app.admin_chatbot.safety import REFUSALS, RefusalReason, screen_question
 from app.admin_chatbot.schemas import (
     AnswerSource,
     ChatbotAnswer,
@@ -59,6 +60,9 @@ class ChatbotService:
 
     def answer(self, question: str) -> ChatbotAnswer:
         language = detect_language(question)
+        refusal = screen_question(question)
+        if refusal is not None:
+            return self._refused(language, refusal)
         safe_question = redact_direct_identifiers(question)
         if not safe_question.strip():
             return self._no_information(language)
@@ -77,6 +81,8 @@ class ChatbotService:
             return self._no_information(language)
 
         decision = self.answer_generator.generate(safe_question, language, relevant)
+        if decision.status == "REFUSED":
+            return self._refused(language, decision.refusal_reason or "MEDICAL")
         if decision.status == "NO_INFORMATION":
             return self._no_information(language)
 
@@ -103,6 +109,16 @@ class ChatbotService:
                 )
                 for source_id in source_ids
             ],
+        )
+
+    @staticmethod
+    def _refused(language: ChatLanguage, reason: RefusalReason) -> ChatbotAnswer:
+        return ChatbotAnswer(
+            status="REFUSED",
+            answer=REFUSALS[reason][language],
+            language=language,
+            sources=[],
+            refusalReason=reason,
         )
 
     @staticmethod

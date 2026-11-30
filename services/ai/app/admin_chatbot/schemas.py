@@ -5,7 +5,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ChatLanguage = Literal["ar", "en"]
-AnswerStatus = Literal["ANSWERED", "NO_INFORMATION"]
+AnswerStatus = Literal["ANSWERED", "NO_INFORMATION", "REFUSED"]
+RefusalReason = Literal["MEDICAL", "PATIENT_DATA"]
 
 
 class AskQuestion(BaseModel):
@@ -34,6 +35,7 @@ class ChatbotAnswer(BaseModel):
     answer: str = Field(min_length=1, max_length=4000)
     language: ChatLanguage
     sources: list[AnswerSource]
+    refusalReason: RefusalReason | None = None
 
 
 class ClaudeDecision(BaseModel):
@@ -42,3 +44,4 @@ class ClaudeDecision(BaseModel):
     status: AnswerStatus
     answer: str = Field(max_length=4000)
     source_ids: list[str] = Field(max_length=5)
+    refusal_reason: RefusalReason | None = None

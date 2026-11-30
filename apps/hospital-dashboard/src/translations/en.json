@@ -93,12 +93,11 @@
     "INVALID_CREDENTIALS": "That email and password don't match an active staff account.",
     "PHONE_NOT_VERIFIED": "This phone number hasn't been verified yet.",
     "INVALID_TRANSITION": "That step isn't possible any more. The list has been refreshed.",
-    "AI_UNAVAILABLE": "The assistant is temporarily unavailable. Try again shortly.",
+    "AI_UNAVAILABLE": "The assistant is unavailable right now. Everything else in Wasla keeps working; try again in a few minutes.",
     "INTERNAL": "Something went wrong on our side. Try again in a moment.",
     "NETWORK": "The server can't be reached. Check the connection and try again.",
     "FILE_TOO_LARGE": "The file is over 10 MB. Choose a smaller file.",
     "FILE_TYPE_NOT_ALLOWED": "Only PDF, JPEG or PNG files can be sent.",
-    "AI_UNAVAILABLE": "The assistant is unavailable right now. Everything else in Wasla keeps working; try again in a few minutes.",
     "PHONE_TAKEN": "This phone number already has an account.",
     "EMAIL_TAKEN": "This work email already has an account."
   },
@@ -233,7 +232,7 @@
   },
   "chat": {
     "title": "Hospital information assistant",
-    "intro": "Ask about opening hours, departments, locations, booking rules and other hospital information. Answers come only from the approved hospital information, with their sources. It doesn't answer medical questions or share patient data.",
+    "intro": "Ask about opening hours, departments, locations, booking rules and other hospital information. Answers come only from the approved hospital information, with their sources. It doesn't answer medical questions or share patient data. It can say which department handles a condition you name.",
     "newConversation": "New conversation",
     "tryAsking": "Try asking",
     "suggestions": [
@@ -253,6 +252,8 @@
     "thinking": "Looking it up…",
     "sources": "Sources",
     "noInformation": "The assistant doesn't have that information. It only answers from the approved hospital information, so it won't guess.",
+    "refusedMedical": "The assistant doesn't answer medical questions such as symptoms, diagnoses, results, medicines or treatment; a doctor can. It can say which department handles a condition you name. In an emergency, call 123.",
+    "refusedPatientData": "The assistant can't look up or share any patient's information. It only answers from the approved hospital information.",
     "unavailable": "The assistant is unavailable right now. Everything else in Wasla keeps working; try again in a few minutes.",
     "failed": "That question couldn't be answered.",
     "retry": "Ask again",
