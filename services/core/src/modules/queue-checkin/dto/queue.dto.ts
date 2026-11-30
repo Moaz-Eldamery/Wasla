@@ -5,3 +5,12 @@ export class CallNextDto {
   @IsUUID()
   clinicId: string;
 }
+
+/** Body of `POST /clinics/{clinicId}/walk-ins`. */
+export class WalkInDto {
+  @IsUUID()
+  patientId: string;
+
+  @IsUUID()
+  slotId: string;
+}

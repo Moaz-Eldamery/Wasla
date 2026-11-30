@@ -21,6 +21,18 @@ export type TestStatus = Schemas['TestStatus']
 export type OrderTestRequest = Schemas['OrderTestRequest']
 export type ChatbotAnswer = Schemas['ChatbotAnswer']
 
+// Doctor schedules (KAN-28), walk-ins (KAN-42), follow-ups and the doctor's to-do list (KAN-43).
+export type Doctor = Schemas['Doctor']
+export type SlotStatus = Schemas['SlotStatus']
+export type ScheduleSlot = Schemas['ScheduleSlot']
+export type CreateSlotsRequest = Schemas['CreateSlotsRequest']
+export type CreateSlotsResult = Schemas['CreateSlotsResult']
+export type WalkInPatient = Schemas['WalkInPatient']
+export type WalkInTicket = Schemas['WalkInTicket']
+export type FollowUp = Schemas['FollowUp']
+export type FollowUpRequest = Schemas['FollowUpRequest']
+export type DoctorToDo = Schemas['DoctorToDo']
+
 // Admin screens: staff (auth service), hospital setup, statistics and the audit log (core).
 export type StaffMember = Schemas['StaffMember']
 export type NewStaffRequest = Schemas['NewStaffRequest']
@@ -189,6 +201,45 @@ export function listDepartments(): Promise<Department[]> {
   return request('/departments')
 }
 
+export function listDepartmentDoctors(departmentId: string): Promise<Doctor[]> {
+  return request(`/departments/${encodeURIComponent(departmentId)}/doctors`)
+}
+
+// ------------------------------------------------------------------ receptionist: schedules and walk-ins
+
+/** Every slot of the clinic from `from` to `to` (Cairo days, both included, at most 31), with its booking. */
+export function listClinicSlots(clinicId: string, filter: { from?: string; to?: string; doctorId?: string } = {}): Promise<ScheduleSlot[]> {
+  return request(`/clinics/${encodeURIComponent(clinicId)}/slots`, { query: filter })
+}
+
+/** Creates the same run of slots on each day; overlapping and past times are skipped and counted. */
+export function createClinicSlots(clinicId: string, body: CreateSlotsRequest): Promise<CreateSlotsResult> {
+  return request(`/clinics/${encodeURIComponent(clinicId)}/slots`, { method: 'POST', body })
+}
+
+export function blockSlot(slotId: string, reason: string): Promise<ScheduleSlot> {
+  return request(`/slots/${encodeURIComponent(slotId)}/block`, { method: 'POST', body: { reason } })
+}
+
+export function unblockSlot(slotId: string): Promise<ScheduleSlot> {
+  return request(`/slots/${encodeURIComponent(slotId)}/unblock`, { method: 'POST' })
+}
+
+/** Cancelling a booked slot cancels the appointment too; the patient sees the reason. */
+export function cancelSlot(slotId: string, reason: string): Promise<ScheduleSlot> {
+  return request(`/slots/${encodeURIComponent(slotId)}/cancel`, { method: 'POST', body: { reason } })
+}
+
+/** Registers a patient at the desk (auth service); a phone that already has a patient returns them with `existing`. */
+export function registerWalkInPatient(body: { name: string; phone: string }): Promise<WalkInPatient> {
+  return request('/auth/walk-in-patients', { method: 'POST', body })
+}
+
+/** Books today's slot for the patient and checks them in at once; returns the ticket to print. */
+export function createWalkIn(clinicId: string, body: { patientId: string; slotId: string }): Promise<WalkInTicket> {
+  return request(`/clinics/${encodeURIComponent(clinicId)}/walk-ins`, { method: 'POST', body })
+}
+
 // ------------------------------------------------------------------ doctor
 
 /** The signed-in doctor's appointments for one Cairo day (today when left out). */
@@ -204,6 +255,30 @@ export function callNextPatient(clinicId: string): Promise<Appointment> {
 /** Finishes the visit (IN_CONSULTATION → COMPLETED). */
 export function completeVisit(appointmentId: string): Promise<Appointment> {
   return request(`/appointments/${encodeURIComponent(appointmentId)}/complete`, { method: 'POST' })
+}
+
+export function getAppointment(appointmentId: string): Promise<Appointment> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}`)
+}
+
+/** Results to review, unfinished notes and pending follow-ups of the signed-in doctor. */
+export function getDoctorToDo(): Promise<DoctorToDo> {
+  return request('/doctors/me/to-do')
+}
+
+/** The visit's follow-up request, or null when none was made (the API answers 404). */
+export async function getFollowUp(appointmentId: string): Promise<FollowUp | null> {
+  try {
+    return await request<FollowUp>(`/appointments/${encodeURIComponent(appointmentId)}/follow-up`)
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null
+    throw error
+  }
+}
+
+/** Asks the patient to come back in about `weeks` weeks; changes the request while it is still pending. */
+export function requestFollowUp(appointmentId: string, body: FollowUpRequest): Promise<FollowUp> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/follow-up`, { method: 'PUT', body })
 }
 
 /** The latest notes, or null when none have been written yet (the API answers 404). */

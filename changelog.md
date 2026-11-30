@@ -1,3 +1,28 @@
+## 2026-11-24 16:04 +0200 · Moaz Mohamed
+Prompt: 2026-11-24 15:24 · Moaz Mohamed
+What: Dashboard screens for KAN-28, KAN-42 and KAN-43. Receptionists get Today / Doctor schedules tabs. The schedule shows a week of slots with bookings; staff add a run of slots, block, open again, or cancel with a reason. A **Walk-in patient** dialog registers or finds the patient, picks a free time today, books and checks them in, and prints a ticket with their queue number. Doctors get a To-do tab beside the queue (results to review, notes to finish, unbooked follow-ups) that opens visits from any day, and a Follow-up tab on the visit to ask the patient back in N weeks. English and Arabic text, and tests for all three flows.
+Files: apps/hospital-dashboard/src/App.tsx, apps/hospital-dashboard/src/time.ts, apps/hospital-dashboard/src/lib/api.ts, apps/hospital-dashboard/src/pages/receptionist/ (TodayPage.tsx, SchedulePage.tsx, AddSlotsDialog.tsx, SlotReasonDialog.tsx, WalkInDialog.tsx, ReceptionFrame.tsx, schedule.ts, schedule.test.ts, SchedulePage.test.tsx, README.md), apps/hospital-dashboard/src/pages/physician/ (DoctorPage.tsx, VisitPanel.tsx, ToDoPanel.tsx, FollowUpSection.tsx, DoctorPage.test.tsx, README.md), apps/hospital-dashboard/src/translations/en.json, apps/hospital-dashboard/src/translations/ar.json, apps/hospital-dashboard/src/lib/README.md, apps/hospital-dashboard/README.md, structure.md
+
+## 2026-11-24 16:02 +0200 · Moaz Mohamed
+Prompt: 2026-11-24 15:24 · Moaz Mohamed
+What: Backend and contract for doctor schedules, walk-ins and follow-ups (the server side of KAN-28, KAN-42 and KAN-43, from KAN-25, KAN-37 and KAN-40). A new migration gives slots a block or cancel reason and adds `core.follow_up_requests`. The contract adds these endpoints: the clinic's schedule, creating a run of slots, block/unblock/cancel (cancelling a booked slot cancels the appointment and the patient sees `cancelReason`), receptionist walk-in registration in the auth service, walk-in booking that checks the patient in and returns a ticket, follow-up requests (booking links the patient's pending one), and the doctor's to-do list. Every change is audited, and new audit names map to `SCHEDULE_CHANGED`, `FOLLOW_UP_REQUESTED` and existing groups. Unit tests were added; the migration and end-to-end tests weren't run, because Docker wasn't available.
+Files: database/clinical/schema.prisma, database/clinical/migrations/20261124133000_schedules_walk_ins_follow_ups/migration.sql, database/clinical/README.md, schema.md, contracts/openapi.yaml, apps/patient-app/lib/api-types.ts, apps/hospital-dashboard/src/lib/api-types.ts, services/core/src/shared/cairo-time.ts, services/core/src/shared/cairo-time.spec.ts, services/core/src/shared/README.md, services/core/src/modules/appointments/ (appointments.service.ts, appointment.views.ts, appointments.module.ts, schedule.controller.ts, schedule.service.ts, schedule.views.ts, follow-ups.controller.ts, follow-ups.service.ts, dto/schedule.dto.ts, dto/follow-up.dto.ts, appointments.service.spec.ts, schedule.service.spec.ts, follow-ups.service.spec.ts, README.md), services/core/src/modules/queue-checkin/ (queue.controller.ts, queue.service.ts, queue.views.ts, dto/queue.dto.ts, README.md), services/core/src/modules/clinical-care/ (clinical.module.ts, doctor-todo.controller.ts, doctor-todo.service.ts, doctor-todo.service.spec.ts, README.md), services/core/src/modules/admin-reporting/audit-actions.ts, services/auth/src/identity/ (identity.service.ts, identity.service.spec.ts, identity.module.ts, staff.service.ts, reception.guard.ts, walk-in.controller.ts, dto/walk-in.dto.ts, README.md), business.md, structure.md
+
+## 2026-11-18 08:46 +0200 · Moaz Mohamed
+Prompt: 2026-11-18 08:44 · Moaz Mohamed
+What: A visit booked in the patient app didn't show in My Visit: the tab loaded its list only once, and tabs stay mounted, so it never saw new bookings. It now reloads each time the tab comes into view, keeping the visit the patient had picked. (The bookings missing from receptionist@wasla.test's dashboard were at Cardiology and Dermatology, which that receptionist isn't assigned to; that is the intended rule.)
+Files: apps/patient-app/app/(tabs)/visit.tsx, apps/patient-app/app/(tabs)/README.md, business.md
+
+## 2026-11-18 08:24 +0200 · Moaz Mohamed
+Prompt: 2026-11-18 08:19 · Moaz Mohamed
+What: Patients couldn't log in on the iPhone: `./dev.sh --phone` baked the computer's Wi-Fi address into the app, and once the computer moved to another network (a phone hotspot) the app called an address that no longer existed. The app now swaps a `localhost` gateway URL for the address it was loaded from (Expo's hostUri) on phones and emulators, so it follows the computer's current address; `--phone` no longer pins one.
+Files: apps/patient-app/lib/api.ts, apps/patient-app/lib/README.md, dev.sh, README.md
+
+## 2026-11-18 07:30 +0200 · Moaz Mohamed
+Prompt: 2026-11-18 07:30 · Moaz Mohamed
+What: Added `./dev.sh --phone` to run the patient app on a real phone with Expo Go. On the phone "localhost" is the phone itself, so the app now calls the gateway on the computer's Wi-Fi address, and Metro's QR code uses the same address. Documented the steps in README.md.
+Files: dev.sh, README.md
+
 ## 2026-11-17 19:55 +0200 · Moaz Mohamed
 Prompt: 2026-11-17 19:54 · Moaz Mohamed
 What: The patient app in a browser (expo start --web on localhost:8081) couldn't log in: it calls the gateway on another origin, and the gateway answered the CORS preflight with 404. Added a `cors` middleware to the gateway, first on both routes, that answers preflights and allows only the origins in CORS_ORIGINS (default localhost:8081 and 8082).

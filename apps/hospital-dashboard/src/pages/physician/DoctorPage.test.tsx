@@ -193,3 +193,62 @@ describe('Doctor: my patients today', () => {
     expect(finishCalls.some((c) => c.method === 'POST' && c.path === `/appointments/${mona.id}/complete`)).toBe(true)
   })
 })
+
+describe('Doctor: to-do list and follow-ups', () => {
+  it('opens a visit from another day from the to-do list and requests a follow-up', async () => {
+    const old: Appointment = {
+      ...appointment('09:00', 'Hoda Samir', 'COMPLETED'),
+      id: 'appt-old',
+      startsAt: '2026-11-04T07:00:00Z',
+      endsAt: '2026-11-04T07:15:00Z',
+    }
+    const calls = doctorGateway([], {
+      'GET /doctors/me/to-do': () => ({
+        body: {
+          resultsToReview: [
+            { testId: 'test-1', testName: 'Complete blood count', appointmentId: 'appt-old', patientName: 'Hoda Samir', visitStartsAt: old.startsAt, uploadedAt: '2026-11-05T09:00:00Z' },
+          ],
+          notesToFinish: [{ appointmentId: 'appt-x', patientName: 'Adel Kamal', startsAt: '2026-11-05T08:00:00Z', status: 'COMPLETED', missing: 'SUMMARY' }],
+          followUps: [],
+        },
+      }),
+      'GET /appointments/appt-old': () => ({ body: old }),
+      'GET /appointments/appt-old/notes': () => ({ status: 404, body: { error: { code: 'NOT_FOUND', message: 'No notes yet' } } }),
+      'GET /appointments/appt-old/tests': () => ({ body: [] }),
+      'GET /appointments/appt-old/follow-up': () => ({ status: 404, body: { error: { code: 'NOT_FOUND', message: 'None' } } }),
+      'PUT /appointments/appt-old/follow-up': (_url, init) => {
+        const body = JSON.parse(init.body as string) as { weeks: number; note?: string }
+        return {
+          body: {
+            id: 'fu-1',
+            appointmentId: 'appt-old',
+            patient: { id: 'p', name: 'Hoda Samir' },
+            doctor: { id: doctor.id, name: doctor.name },
+            dueOn: '2026-12-02',
+            note: body.note ?? null,
+            createdAt: NOW.toISOString(),
+            bookedAppointment: null,
+          },
+        }
+      },
+    })
+
+    renderDoctor()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('tab', { name: 'To-do (2)' }))
+
+    expect(await screen.findByText('Complete blood count · visit Wed 4 Nov · 09:00')).toBeInTheDocument()
+    expect(screen.getByText('No summary for the patient · Thu 5 Nov · 10:00')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Open the visit of Hoda Samir' }))
+
+    expect(await screen.findByRole('heading', { name: 'Hoda Samir' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Follow-up' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Note for the patient (optional)' }), 'Bring the scan')
+    await user.click(screen.getByRole('button', { name: 'Request follow-up' }))
+
+    expect(await screen.findByText('Follow-up requested for Hoda Samir.')).toBeInTheDocument()
+    const put = calls.find((c) => c.method === 'PUT' && c.path === '/appointments/appt-old/follow-up')
+    expect(JSON.parse(put!.init.body as string)).toEqual({ weeks: 4, note: 'Bring the scan' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Update follow-up' })).toBeInTheDocument())
+  })
+})

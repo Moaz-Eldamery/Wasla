@@ -16,6 +16,7 @@ import {
   type QueueBoardView,
   type QueueItemView,
   type QueuePositionView,
+  type WalkInTicketView,
 } from './queue.views.js';
 
 /** A doctor's line in a clinic: their checked-in patients there (business.md). */
@@ -226,6 +227,28 @@ export class QueueService {
       },
       tx,
     );
+  }
+
+  /**
+   * A walk-in (KAN-37): books today's slot for the patient at the desk and
+   * checks them in at once (IAppointments), then gives their ticket: where
+   * they are in their doctor's line.
+   */
+  async walkIn(
+    caller: Caller,
+    clinicId: string,
+    input: { patientId: string; slotId: string },
+    now: Date = new Date(),
+  ): Promise<WalkInTicketView> {
+    const appointment = await this.appointments.bookWalkIn(caller, clinicId, input, now);
+    const peopleAhead = await this.prisma.appointment.count({
+      where: {
+        ...line(clinicId, appointment.doctor.id),
+        id: { not: appointment.id },
+        checkedInAt: { lte: now },
+      },
+    });
+    return { appointment, queueNumber: peopleAhead + 1, peopleAhead };
   }
 
   // ---------------------------------------------------------------- seeing the queue

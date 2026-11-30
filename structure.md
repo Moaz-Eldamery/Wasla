@@ -94,6 +94,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │   └── hospital-dashboard/      Vite + React, MUI, TanStack Query, i18next
 │       └── src/                 App.tsx (routes), LoginPage, session, theme, time helpers
 │           ├── pages/           one folder per role: receptionist/ physician/ lab/ admin/
+│           │                    (receptionist: today, walk-ins and doctor schedules;
+│           │                    physician: the day, the visit, follow-ups and the to-do list)
 │           ├── components/      UI pieces several roles share: AppShell, DayBook, QueuePanel, StatusChip, NotAllowed
 │           ├── lib/             api.ts, socket.ts, api-types.ts: the ONLY backend calls
 │           └── translations/    ar.json, en.json, i18n.ts
@@ -104,17 +106,25 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       ├── authentication/  login, OTP + simulated SMS, sessions, logout,
     │       │                    recovery, lockout, rate limits
     │       ├── authorization/   the check Traefik calls on every request (fails closed)
-    │       └── identity/        registration, profiles, staff accounts
+    │       └── identity/        registration, walk-in patients (receptionists), profiles,
+    │                            staff accounts
     ├── core/                    the Core Backend (NestJS)
     │   └── src/
     │       ├── modules/         appointments/  queue-checkin/  clinical-care/
     │       │                    patient-journey/  notifications/  admin-reporting/
+    │       │                    appointments: also schedule.controller.ts, schedule.service.ts,
+    │       │                    schedule.views.ts (KAN-28) and follow-ups.controller.ts,
+    │       │                    follow-ups.service.ts (KAN-43), with their dto/ files and tests;
+    │       │                    bookWalkIn() for walk-ins (KAN-42)
+    │       │                    queue-checkin: the walk-in endpoint and its ticket (KAN-42)
     │       │                    clinical-care: clinical.module.ts, clinical.controller.ts,
     │       │                    clinical.service.ts, clinical.dto.ts, clinical.views.ts,
     │       │                    result-upload.ts and their unit tests (KAN-10)
     │       │                    visit-notes.controller.ts, visit-notes.service.ts,
     │       │                    visit-notes.dto.ts, visit-notes.views.ts and
     │       │                    visit-notes.service.spec.ts (KAN-11)
+    │       │                    doctor-todo.controller.ts, doctor-todo.service.ts and its
+    │       │                    test (KAN-43); imports the appointments module for follow-ups
     │       │                    admin-reporting: admin.controller.ts (all /admin/*, ADMIN only),
     │       │                    hospital-setup, statistics and audit-log services,
     │       │                    audit-actions.ts (stored action names → screen actions)

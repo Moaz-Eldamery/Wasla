@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -150,9 +150,15 @@ export default function VisitScreen() {
     [loadDetails, showError],
   );
 
-  useEffect(() => {
-    void loadVisits(null);
-  }, [loadVisits]);
+  // Tabs stay mounted, so reload every time My Visit comes into view: a visit
+  // booked on the Book tab has to show up here. Keeps the visit the patient picked.
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selectedId;
+  useFocusEffect(
+    useCallback(() => {
+      void loadVisits(selectedIdRef.current);
+    }, [loadVisits]),
+  );
 
   const shownDetails = details && details.appointmentId === selectedId ? details : null;
   const isActive = shownDetails ? isActiveStage(shownDetails.journey.stage) : false;

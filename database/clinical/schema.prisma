@@ -72,6 +72,8 @@ model Account {
   staffClinics       StaffClinic[]
   slotsAsDoctor      Slot[]
   appointments       Appointment[]
+  followUpsAsPatient FollowUpRequest[]  @relation("FollowUpPatient")
+  followUpsAsDoctor  FollowUpRequest[]  @relation("FollowUpDoctor")
   noteVersions       VisitNoteVersion[]
   testsOrdered       TestOrder[]        @relation("TestOrderedBy")
   testsReleased      TestOrder[]        @relation("TestReleasedBy")
@@ -233,13 +235,15 @@ model StaffClinic {
 }
 
 model Slot {
-  id        String     @id @default(uuid()) @db.Uuid
-  doctorId  String     @map("doctor_id") @db.Uuid
-  clinicId  String     @map("clinic_id") @db.Uuid
-  startsAt  DateTime   @map("starts_at") @db.Timestamptz(3)
-  endsAt    DateTime   @map("ends_at") @db.Timestamptz(3)
-  status    SlotStatus @default(OPEN)
-  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  id           String     @id @default(uuid()) @db.Uuid
+  doctorId     String     @map("doctor_id") @db.Uuid
+  clinicId     String     @map("clinic_id") @db.Uuid
+  startsAt     DateTime   @map("starts_at") @db.Timestamptz(3)
+  endsAt       DateTime   @map("ends_at") @db.Timestamptz(3)
+  status       SlotStatus @default(OPEN)
+  // Why staff blocked or cancelled it. Null while OPEN.
+  statusReason String?    @map("status_reason")
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
 
   doctor       Account       @relation(fields: [doctorId], references: [id])
   clinic       Clinic        @relation(fields: [clinicId], references: [id])
@@ -265,15 +269,41 @@ model Appointment {
   noShowReason String?           @map("no_show_reason")
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  patient      Account            @relation(fields: [patientId], references: [id])
-  slot         Slot               @relation(fields: [slotId], references: [id])
-  noteVersions VisitNoteVersion[]
-  testOrders   TestOrder[]
+  patient           Account            @relation(fields: [patientId], references: [id])
+  slot              Slot               @relation(fields: [slotId], references: [id])
+  noteVersions      VisitNoteVersion[]
+  testOrders        TestOrder[]
+  followUpRequested FollowUpRequest?   @relation("FollowUpFrom")
+  followUpBooking   FollowUpRequest?   @relation("FollowUpBooked")
 
   @@index([patientId])
   @@index([slotId])
   @@index([status, checkedInAt])
   @@map("appointments")
+  @@schema("core")
+}
+
+// A doctor asks the patient to come back in about N weeks (KAN-40/KAN-43).
+// Pending until the patient books with the same doctor; then booked_appointment_id is set.
+model FollowUpRequest {
+  id                  String   @id @default(uuid()) @db.Uuid
+  appointmentId       String   @unique @map("appointment_id") @db.Uuid
+  patientId           String   @map("patient_id") @db.Uuid
+  doctorId            String   @map("doctor_id") @db.Uuid
+  dueOn               DateTime @map("due_on") @db.Date
+  note                String?
+  bookedAppointmentId String?  @unique @map("booked_appointment_id") @db.Uuid
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  appointment       Appointment  @relation("FollowUpFrom", fields: [appointmentId], references: [id])
+  bookedAppointment Appointment? @relation("FollowUpBooked", fields: [bookedAppointmentId], references: [id])
+  patient           Account      @relation("FollowUpPatient", fields: [patientId], references: [id])
+  doctor            Account      @relation("FollowUpDoctor", fields: [doctorId], references: [id])
+
+  @@index([doctorId, bookedAppointmentId])
+  @@index([patientId, doctorId])
+  @@map("follow_up_requests")
   @@schema("core")
 }
 

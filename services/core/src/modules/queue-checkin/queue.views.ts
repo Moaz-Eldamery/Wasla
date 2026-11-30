@@ -2,6 +2,7 @@
 // contracts/openapi.yaml), and the Prisma select that loads a queue item.
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { AppointmentStatus } from '../../generated/prisma/enums.js';
+import type { AppointmentView } from '../appointments/appointments.service.js';
 
 /** No medical details: receptionists see the board too. */
 export interface QueueItemView {
@@ -23,6 +24,14 @@ export interface QueuePositionView {
   appointmentId: string;
   status: AppointmentStatus;
   peopleAhead: number | null;
+}
+
+/** What the desk prints for a walk-in (`WalkInTicket`). */
+export interface WalkInTicketView {
+  appointment: AppointmentView;
+  /** Place in the doctor's line in this clinic: 1 is next. */
+  queueNumber: number;
+  peopleAhead: number;
 }
 
 export const queueItemSelect = {

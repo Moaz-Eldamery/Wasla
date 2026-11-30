@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { IdPipe } from '../../shared/api-error.js';
 import { CurrentCaller, type Caller } from '../../shared/caller.js';
 import { Roles } from '../../shared/roles.guard.js';
-import { CallNextDto } from './dto/queue.dto.js';
+import { CallNextDto, WalkInDto } from './dto/queue.dto.js';
 import { QueueService } from './queue.service.js';
 
 /** Check-in, calling the next patient, finishing the visit, and the queue. */
@@ -18,6 +18,17 @@ export class QueueController {
     @Param('appointmentId', IdPipe) appointmentId: string,
   ) {
     return this.queue.checkIn(caller, appointmentId);
+  }
+
+  /** 201 with the ticket: booked and checked in at once. */
+  @Post('clinics/:clinicId/walk-ins')
+  @Roles('RECEPTIONIST')
+  walkIn(
+    @CurrentCaller() caller: Caller,
+    @Param('clinicId', IdPipe) clinicId: string,
+    @Body() body: WalkInDto,
+  ) {
+    return this.queue.walkIn(caller, clinicId, body);
   }
 
   @Get('clinics/:clinicId/queue')

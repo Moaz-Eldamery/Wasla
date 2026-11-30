@@ -1,3 +1,80 @@
+## 2026-11-30 11:51 +0200 · Moaz Mohamed
+Changes: (pending)
+
+> start working on KAN-26, KAN-31, KAN-55, and KAN-56. for each one create a commit and then after you finish send a pull request and i will approve it
+
+## 2026-11-30 11:49 +0200 · Moaz Mohamed
+Changes: none
+
+> what of these are for the dashboard
+
+## 2026-11-30 11:48 +0200 · Moaz Mohamed
+Changes: none
+
+> give me spicif KAN numbers
+
+## 2026-11-30 11:47 +0200 · Moaz Mohamed
+Changes: none
+
+> hey claude what is still missing in the dashboard of wasla
+
+## 2026-11-24 15:24 +0200 · Moaz Mohamed
+Changes: 2026-11-24 16:02, 2026-11-24 16:04
+
+> ok start working on KAN-28, KAN-42, and KAN-43
+
+## 2026-11-24 15:22 +0200 · Moaz Mohamed
+Changes: none
+
+> can you check the jira board and tell me what tasks are missing in the dashboard
+
+## 2026-11-18 10:43 +0200 · Moaz Mohamed
+Changes: none
+
+> does that mean that github tests the app for every pull requist done. and what exactly does it test. be breif
+
+## 2026-11-18 10:41 +0200 · Moaz Mohamed
+Changes: none
+
+> what programminglanguages did we use
+
+## 2026-11-18 10:21 +0200 · Moaz Mohamed
+Changes: none
+
+> tell me what are the tests like what they generally did
+
+## 2026-11-18 10:19 +0200 · Moaz Mohamed
+Changes: none
+
+> how did we do the test cases answer fast and breif like what types and etc
+
+## 2026-11-18 09:05 +0200 · Moaz Mohamed
+Changes: none
+
+> what is the email of Dr. Hassan Tarek El-Sayed
+
+## 2026-11-18 08:44 +0200 · Moaz Mohamed
+Changes: 2026-11-18 08:46
+
+> when i book a new booking in the demp patient it does not appear in the my visits window nor in the resiptionist dashboard
+
+## 2026-11-18 08:19 +0200 · Moaz Mohamed
+Changes: 2026-11-18 08:24
+
+> i can not login for patients ni the patient's app
+
+## 2026-11-18 07:49 +0200 · Moaz Mohamed
+Changes: none
+
+> [Image #1] help
+
+(Screenshot of the Expo terminal: a call stack at apps/patient-app/app/(tabs)/visit.tsx:274:27 inside useMemo, then repeated "iOS ERROR You need to be signed in to Expo Go and Expo CLI to open your project. Run \"npx expo login\" on your computer to sign in with Expo CLI.")
+
+## 2026-11-18 07:30 +0200 · Moaz Mohamed
+Changes: 2026-11-18 07:30
+
+> i want to run the patients app on my iphone how can i do that
+
 ## 2026-11-17 20:30 +0200 · Moaz Mohamed
 Changes: none
 

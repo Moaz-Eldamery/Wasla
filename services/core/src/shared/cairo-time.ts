@@ -68,3 +68,14 @@ export function cairoDayRange(day: string): { start: Date; end: Date } {
 export function cairoToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: ZONE }).format(now);
 }
+
+/**
+ * The instant a Cairo wall-clock time happens: `minutes` after midnight on
+ * `day` (e.g. 9:30 is 570). Right on daylight-saving days too.
+ */
+export function cairoInstant(day: string, minutes: number): Date {
+  const [y, m, d] = day.split('-').map(Number);
+  const wallClock = Date.UTC(y, m - 1, d, 0, minutes);
+  const guess = wallClock - offsetAt(wallClock);
+  return new Date(wallClock - offsetAt(guess));
+}

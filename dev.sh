@@ -5,6 +5,9 @@
 #   ./dev.sh          backend + website + patient app (Expo dev server)
 #   ./dev.sh --web    same, but the patient app opens in the browser
 #   ./dev.sh --mock   no Docker: both frontends talk to the mock API (pnpm mock)
+#   ./dev.sh --phone  the patient app on a real phone (Expo Go, same network).
+#                     The app finds this computer from the address it was
+#                     loaded from. Set LAN_IP=... to force the QR code's address.
 #
 # Ctrl+C stops the website, the app and the mock. The Docker stack keeps
 # running; stop it with `docker compose down`.
@@ -14,11 +17,13 @@ cd "$(dirname "$0")"
 
 APP_MODE=start
 USE_MOCK=0
+USE_PHONE=0
 for arg in "$@"; do
   case "$arg" in
     --web) APP_MODE=web ;;
     --mock) USE_MOCK=1 ;;
-    -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
+    --phone) APP_MODE=start; USE_PHONE=1 ;;
+    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)" >&2; exit 1 ;;
   esac
 done
@@ -56,7 +61,13 @@ else
   GATEWAY_PORT=${GATEWAY_PORT:-8080}
   export VITE_PROXY_TARGET="http://localhost:$GATEWAY_PORT"
   export EXPO_PUBLIC_API_URL="http://localhost:$GATEWAY_PORT"
-  echo "==> Gateway: http://localhost:$GATEWAY_PORT"
+  # On a phone the app swaps "localhost" for the address it was loaded from
+  # (apps/patient-app/lib/api.ts), so it follows network changes by itself.
+  # LAN_IP only forces the address in Metro's QR code, if Expo picks a wrong one.
+  if [ "$USE_PHONE" = 1 ] && [ -n "${LAN_IP:-}" ]; then
+    export REACT_NATIVE_PACKAGER_HOSTNAME="$LAN_IP"
+  fi
+  echo "==> Gateway for the app: $EXPO_PUBLIC_API_URL"
 
   echo "==> Adding demo data (skipped if the database already has data)"
   if docker compose --profile demo run --rm seed >/dev/null 2>&1; then

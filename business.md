@@ -58,6 +58,33 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
 - Patients can cancel (the slot opens again) or move an appointment to another free slot.
 - Staff create, block and cancel a doctor's slots. Patients affected by a staff cancellation are told why.
 
+### Doctor schedules (receptionist, KAN-28)
+- A receptionist manages the slots of the clinics they are assigned to, on the **Doctor schedules** screen: a week at a time, every slot with its status and who booked it (name only, no medical details).
+- **Adding slots:** pick one doctor of the clinic, one or more days, a start and end time (Cairo time) and a slot length. Wasla makes back-to-back slots from the start time; the last one ends by the end time. At most 200 slots at once. Only an active doctor assigned to the clinic, and only in an active clinic of a clinical department.
+- Times already over, and times that overlap any of that doctor's other slots in any clinic, are left out and counted ("left out: 3"). A cancelled slot doesn't block an overlapping new one, but a new slot can't start at exactly the same time as one of the doctor's cancelled slots.
+- **Block** (a free slot only, with a reason): it can't be booked until a receptionist **opens it again**. A booked slot can't be blocked; it is cancelled instead, so the patient is told.
+- **Cancel** (with a reason): the slot is gone for good. If a patient had booked it, their appointment is cancelled too, with the same reason, which the patient sees. Once the patient has checked in, the slot can't be cancelled.
+- A slot can't be changed once it has ended.
+
+### Walk-in patients (receptionist, KAN-42)
+- For a patient who comes to the desk without the app. The receptionist enters their name and Egyptian mobile number.
+  - If the number already belongs to a patient, that patient is used as they are (their stored name wins).
+  - Otherwise Wasla creates a patient account with that name and an **unverified** phone and a password nobody knows, so it can't log in. If the patient later signs up in the app with this number, sign-up starts that unverified account over (their own name and password), and they keep its visits.
+  - A number that belongs to a staff member or a deactivated account is refused.
+- The receptionist then picks one of **today's** free slots in their clinic: open, nobody holds it, and not over yet. It may already have started, since the patient is at the desk.
+- Booking a walk-in checks the patient in at the same moment: the appointment starts as `CHECKED_IN`, and they join the end of that doctor's line.
+- The desk prints a ticket: the patient's queue number (their place in the doctor's line, 1 is next), how many people are ahead, the doctor, the time, and where to go.
+
+### Follow-ups and the doctor's to-do list (doctor, KAN-43)
+- During or after a visit (`IN_CONSULTATION` or `COMPLETED`), the visit's own doctor can ask the patient to come back in about N weeks (1 to 52), with an optional note the patient sees. The due day is the visit's Cairo day plus N weeks. One request per visit; the doctor can change it until the patient books it.
+- The request is **pending** until the patient books a visit with the same doctor. Booking (in the app, or as a walk-in) links that visit to the patient's oldest pending follow-up with that doctor. If staff cancel the linked visit's slot, the follow-up is pending again.
+- Patients seeing and booking their follow-up in the app is part of KAN-40.
+- The doctor's **to-do list** shows only their own work:
+  - **Results to review:** tests on their visits that are `AWAITING_REVIEW`.
+  - **Notes to finish:** their visits from the last 30 days that are `IN_CONSULTATION` or `COMPLETED` and have no notes, or whose latest notes have no summary for the patient.
+  - **Follow-ups not booked yet.**
+- Opening a result or a note from the list opens that visit beside the day, even when it was on another day.
+
 ## A visit, step by step
 
 Appointment status flow:
@@ -67,6 +94,8 @@ BOOKED → CHECKED_IN → IN_CONSULTATION → COMPLETED
 BOOKED → CANCELLED
 CHECKED_IN → NO_SHOW   (receptionist, with a reason)
 ```
+
+A walk-in is the one exception at the start: it is booked and checked in at once, so it starts as `CHECKED_IN`.
 
 Only these moves are allowed. For example, a visit can't be completed before it has started.
 
@@ -88,6 +117,7 @@ Only these moves are allowed. For example, a visit can't be completed before it 
   - The tests step is marked "only if your doctor orders tests". It shows as skipped when the visit ends without tests.
   - After the lab the patient goes back to the doctor (`RESULT_READY`, or `WITH_DOCTOR` once the visit has tests). That stays on the tests step, so the steps only move forward.
   - My Visit shows upcoming visits plus any of today's `COMPLETED` visits whose journey isn't `DONE` yet, so a patient sent to the lab after the doctor completes the visit keeps their directions.
+  - My Visit reloads its list each time the patient opens the tab, so a visit just booked shows up at once.
   - While a visit is active (checked in, with the doctor or at the lab) and My Visit is open, it refreshes every 30 seconds until live updates (KAN-27).
 
 ## Tests and results

@@ -53,7 +53,12 @@
     "noClinics": "You aren't assigned to a clinic yet. Ask your hospital admin to add you to one.",
     "noAppointments": "No appointments in this clinic today.",
     "loadFailed": "Today's appointments couldn't be loaded.",
-    "withDoctorSince": "since {{time}}"
+    "withDoctorSince": "since {{time}}",
+    "tabs": {
+      "label": "Reception screens",
+      "today": "Today",
+      "schedule": "Doctor schedules"
+    }
   },
   "daybook": {
     "now": "Now",
@@ -99,7 +104,9 @@
     "FILE_TYPE_NOT_ALLOWED": "Only PDF, JPEG or PNG files can be sent.",
     "AI_UNAVAILABLE": "The assistant is unavailable right now. Everything else in Wasla keeps working; try again in a few minutes.",
     "PHONE_TAKEN": "This phone number already has an account.",
-    "EMAIL_TAKEN": "This work email already has an account."
+    "EMAIL_TAKEN": "This work email already has an account.",
+    "SLOT_TAKEN": "Someone else just booked that time. Pick another one.",
+    "SLOT_UNAVAILABLE": "That time can’t be booked any more. Pick another one."
   },
   "doctor": {
     "title": "My patients today",
@@ -116,7 +123,10 @@
     "waitingHere": "Waiting in {{clinic}}",
     "noClinics": "You aren't assigned to a clinic yet. Ask your hospital admin to add you to one.",
     "noAppointments": "You have no appointments today.",
-    "loadFailed": "Your appointments couldn't be loaded."
+    "loadFailed": "Your appointments couldn't be loaded.",
+    "tabQueue": "Waiting",
+    "tabToDo": "To-do",
+    "tabToDoCount": "To-do ({{shown}})"
   },
   "visit": {
     "label": "Visit",
@@ -130,7 +140,8 @@
     "finishNoNotesBody": "No notes are saved for this visit, so the patient's summary stays empty until you add some.",
     "finishAnyway": "Finish anyway",
     "cancel": "Cancel",
-    "close": "Close visit"
+    "close": "Close visit",
+    "tabFollowUp": "Follow-up"
   },
   "notes": {
     "clinical": "Clinical notes",
@@ -545,5 +556,113 @@
       "CLINIC_STAFF_CHANGED": "Clinic staff changed",
       "OTHER": "Other"
     }
+  },
+  "walkIn": {
+    "open": "Walk-in patient",
+    "title": "Walk-in patient",
+    "stepPatient": "Patient",
+    "stepSlot": "Time",
+    "stepTicket": "Ticket",
+    "patientIntro": "For someone who came without the app. If the phone number already has a patient, we use that patient.",
+    "name": "Full name",
+    "nameRequired": "Enter the patient’s name (at least 2 letters).",
+    "phone": "Mobile number",
+    "phoneHint": "Egyptian mobile, e.g. 01012345678",
+    "phoneInvalid": "Enter an Egyptian mobile number, e.g. 01012345678.",
+    "phoneTaken": "This number belongs to a staff account or a closed account. Use another number.",
+    "registering": "Checking…",
+    "next": "Next",
+    "existing": "This number already belongs to {{name}}. The visit will be booked for them.",
+    "registered": "{{name}} is registered. They can sign up in the app later with this number and keep this visit.",
+    "pickSlot": "Pick a free time today",
+    "noSlots": "No free times are left today in this clinic. Add slots on Doctor schedules first.",
+    "slotsOf": "Free times with {{name}}",
+    "back": "Back",
+    "book": "Book and check in",
+    "booking": "Booking…",
+    "ticketNumber": "Queue number",
+    "ticketDoctor": "With {{name}}",
+    "ticketNext": "You are next in line.",
+    "ticketAhead": "People ahead of you: {{count}}",
+    "close": "Done",
+    "print": "Print ticket",
+    "done": "{{name}} is booked and checked in."
+  },
+  "schedule": {
+    "title": "Doctor schedules",
+    "summary": "{{free}} free · {{booked}} booked this week",
+    "add": "Add slots",
+    "previousWeek": "Previous week",
+    "nextWeek": "Next week",
+    "today": "This week",
+    "doctorFilter": "Show doctor",
+    "allDoctors": "All doctors",
+    "loadFailed": "The schedule couldn’t be loaded.",
+    "noSlots": "No slots",
+    "block": "Block slot",
+    "unblock": "Open again",
+    "cancel": "Cancel slot",
+    "alreadyArrived": "The patient has arrived; it can’t be changed",
+    "unblocked": "The slot is open for booking again.",
+    "blocked": "The slot is blocked.",
+    "cancelled": "The slot is cancelled.",
+    "created": "Slots added: {{count}}.",
+    "createdSkipped": "Slots added: {{count}}. Left out (past or overlapping): {{skipped}}.",
+    "state": {
+      "OPEN": "Free",
+      "BLOCKED": "Blocked",
+      "CANCELLED": "Cancelled"
+    },
+    "slotActions": "Change slot {{time}} with {{doctor}}",
+    "blockTitle": "Block this slot?",
+    "cancelTitle": "Cancel this slot?",
+    "cancelBooked": "{{name}} has booked this slot. Their appointment is cancelled too, and they see your reason in the app.",
+    "reason": "Reason",
+    "reasonRequired": "Give a reason.",
+    "reasonShown": "The patient sees this reason.",
+    "addTitle": "Add slots",
+    "noDoctors": "No active doctor is assigned to this clinic. Ask your hospital admin to assign one.",
+    "doctor": "Doctor",
+    "doctorRequired": "Choose a doctor.",
+    "days": "Days",
+    "daysRequired": "Tick at least one day.",
+    "startTime": "From",
+    "endTime": "Until",
+    "slotLength": "Each slot",
+    "minutes": "{{count}} min",
+    "timesInvalid": "The end time must leave room for at least one slot after the start time.",
+    "tooMany": "That is more than {{max}} slots. Pick fewer days or longer slots.",
+    "preview": "{{perDay}} slots a day, {{total}} in all.",
+    "skipNote": "Times that are already over, or that overlap one of the doctor’s slots in any clinic, are left out.",
+    "adding": "Adding…",
+    "addConfirm": "Add slots"
+  },
+  "todo": {
+    "empty": "Nothing is waiting on you.",
+    "results": "Results to review",
+    "notes": "Notes to finish",
+    "followUps": "Follow-ups not booked yet",
+    "openFor": "Open the visit of {{name}}",
+    "visitOn": "visit {{when}}",
+    "missing": {
+      "NOTES": "No notes yet",
+      "SUMMARY": "No summary for the patient"
+    },
+    "dueBy": "Due by {{day}}",
+    "none": "None"
+  },
+  "followUp": {
+    "notYet": "You can ask for a follow-up once the visit has started.",
+    "booked": "The patient has booked their follow-up for {{when}}.",
+    "intro": "Ask the patient to come back. It stays on your to-do list until they book with you.",
+    "pending": "Requested: due by {{day}}. Not booked yet.",
+    "weeks": "Come back in",
+    "inWeeks": "{{count}} weeks",
+    "note": "Note for the patient (optional)",
+    "noteHint": "The patient sees this. Don’t include clinical details.",
+    "update": "Update follow-up",
+    "request": "Request follow-up",
+    "updated": "Follow-up for {{name}} updated.",
+    "requested": "Follow-up requested for {{name}}."
   }
 }

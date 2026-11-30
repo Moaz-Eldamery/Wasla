@@ -14,9 +14,12 @@ Hospital visit app: a patient mobile app, a staff website and the backend behind
 ./dev.sh          # backend in Docker (+ demo data on an empty database), staff website, patient app (Expo)
 ./dev.sh --web    # same, but the patient app opens in the browser
 ./dev.sh --mock   # no Docker: both frontends use the mock API
+./dev.sh --phone  # the patient app on your own phone (see below)
 ```
 
 The website is on http://localhost:5173. The frontends call the gateway on the `GATEWAY_PORT` from `.env` (change it if another program uses 8080). Ctrl+C stops the website and the app; the Docker stack keeps running (`docker compose down` stops it). On Windows, run it from Git Bash.
+
+**The patient app on a phone:** install Expo Go from the App Store or Play Store, put the phone on the same Wi-Fi as the computer, run `./dev.sh --phone` and scan the QR code (iPhone: with the Camera app). On a phone the app swaps `localhost` for the computer's address it was loaded from, so it keeps working when the computer changes networks (restart the script after a network change so the QR code is new). If the QR code shows the wrong address, run `LAN_IP=192.168.x.x ./dev.sh --phone`. Windows must allow Node and Docker through the firewall on that network.
 
 ## Run the whole system
 

@@ -66,3 +66,13 @@ export function formatDay(date: Date, lang: Language): string {
     year: 'numeric',
   }).format(date)
 }
+
+/** A short day from a `YYYY-MM-DD` Cairo day, e.g. "Tue 24 Nov" (Arabic digits and names in Arabic). */
+export function formatShortDay(day: string, lang: Language): string {
+  return new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(`${day}T12:00:00Z`))
+}

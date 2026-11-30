@@ -32,6 +32,8 @@ export const AUDIT_ACTIONS = [
   'DEPARTMENT_CHANGED',
   'CLINIC_CHANGED',
   'CLINIC_STAFF_CHANGED',
+  'SCHEDULE_CHANGED',
+  'FOLLOW_UP_REQUESTED',
   'OTHER',
 ] as const;
 
@@ -44,10 +46,10 @@ const SOURCES: Record<Known, { names: string[]; outcomes?: AuditOutcome[] }> = {
   LOGIN: { names: ['auth.login'], outcomes: ['SUCCESS'] },
   LOGIN_FAILED: { names: ['auth.login'], outcomes: ['FAILED', 'DENIED'] },
   LOGOUT: { names: ['auth.logout'] },
-  PATIENT_REGISTERED: { names: ['auth.register'] },
+  PATIENT_REGISTERED: { names: ['auth.register', 'auth.register_walk_in'] },
   PHONE_VERIFIED: { names: ['auth.verify_phone'] },
   ACCESS_DENIED: { names: ['access.forbidden'] },
-  APPOINTMENT_BOOKED: { names: ['appointment.book'] },
+  APPOINTMENT_BOOKED: { names: ['appointment.book', 'appointment.walk_in'] },
   APPOINTMENT_CANCELLED: { names: ['appointment.cancel'] },
   CHECK_IN: { names: ['appointment.check_in'] },
   VISIT_STARTED: { names: ['appointment.call_in', 'queue.call_next'] },
@@ -61,6 +63,9 @@ const SOURCES: Record<Known, { names: string[]; outcomes?: AuditOutcome[] }> = {
       'queue.position.read',
       'test.read',
       'test.lab_list',
+      'schedule.read',
+      'todo.read',
+      'follow_up.read',
     ],
   },
   NOTES_VIEWED: { names: ['notes.read', 'notes.versions', 'notes.summary'] },
@@ -81,6 +86,8 @@ const SOURCES: Record<Known, { names: string[]; outcomes?: AuditOutcome[] }> = {
     names: ['clinic.create', 'clinic.update', 'clinic.deactivate', 'clinic.reactivate'],
   },
   CLINIC_STAFF_CHANGED: { names: ['clinic.staff.assign', 'clinic.staff.unassign'] },
+  SCHEDULE_CHANGED: { names: ['slot.create', 'slot.block', 'slot.unblock', 'slot.cancel'] },
+  FOLLOW_UP_REQUESTED: { names: ['follow_up.request'] },
 };
 
 const ALL_NAMES = [...new Set(Object.values(SOURCES).flatMap((s) => s.names))];
