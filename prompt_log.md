@@ -1,3 +1,8 @@
+## 2026-11-30 23:27 +0200 · Moaz Mohamed
+Changes: none
+
+> what other tasks are left for the dashboards
+
 ## 2026-11-30 22:24 +0200 · Moaz Mohamed
 Changes: 2026-11-30 22:40, 2026-11-30 22:53, 2026-11-30 23:01, 2026-11-30 23:10, 2026-11-30 23:22
 
