@@ -1,3 +1,8 @@
+## 2026-11-30 21:56 +0200 · Moaz Mohamed
+Prompt: 2026-11-30 21:31 · Moaz Mohamed
+What: KAN-41. Checked the admin screens against the ticket: staff and roles (StaffPage), departments, clinics and staff assignments (HospitalPage), and day-by-day charts of visits, average wait and no-show rate (StatisticsPage) were all already built and tested, so no screen changed. Listed AdminPage.tsx and its test (the extra /admin-chatbot screen from KAN-6) properly in the admin README.
+Files: apps/hospital-dashboard/src/pages/admin/README.md
+
 ## 2026-11-30 15:36 +0200 · Moaz Mohamed
 Prompt: 2026-11-30 15:36 · Moaz Mohamed
 What: Merged main (Sprint 1 demo and deployment work) into dashboard-backend so the pull request can merge. The only real conflict was CORS_ORIGINS in .env.example: kept both localhost:8081 and 8082, matching the default in docker-compose.yml and structure.md, with main's comment wording. The log files merged by keeping both sides.

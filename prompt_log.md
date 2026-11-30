@@ -1,3 +1,13 @@
+## 2026-11-30 21:32 +0200 · Moaz Mohamed
+Changes: none
+
+> for each of those create a commit and after you finish all of them create a pull request that i will approve. also do not forget to update the jira dashboard
+
+## 2026-11-30 21:31 +0200 · Moaz Mohamed
+Changes: none
+
+> start working on KAN-41, KAN-27, KAN-57 up to KAN-60 and KAN-54
+
 ## 2026-11-30 21:28 +0200 · Moaz Mohamed
 Changes: none
 
