@@ -28,6 +28,7 @@ import {
   type DoctorView,
   type SlotView,
 } from './appointment.views.js';
+import { linkFollowUp } from './follow-ups.service.js';
 
 export type { AppointmentView } from './appointment.views.js';
 
@@ -184,6 +185,7 @@ export class AppointmentsService {
       select: {
         status: true,
         startsAt: true,
+        doctorId: true,
         clinic: { select: { active: true, department: { select: { active: true } } } },
         doctor: { select: { active: true } },
         appointments: {
@@ -214,6 +216,7 @@ export class AppointmentsService {
           data: { patientId: caller.id, slotId },
           select: appointmentSelect,
         });
+        await linkFollowUp(tx, caller.id, slot.doctorId, created.id);
         await this.audit.record(
           {
             caller,
@@ -236,6 +239,89 @@ export class AppointmentsService {
           select: { id: true, patientId: true },
         });
         if (winner) return this.alreadyHeld(caller, slotId, winner);
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * A walk-in (KAN-37): a receptionist of the clinic books one of today's
+   * slots there for a patient at the desk and checks them in at once. The
+   * slot must be open, free and not over yet (it may have started). One
+   * transaction, audited as a booking and a check-in.
+   */
+  async bookWalkIn(
+    caller: Caller,
+    clinicId: string,
+    input: { patientId: string; slotId: string },
+    now: Date = new Date(),
+  ): Promise<AppointmentView> {
+    if (!(await this.isAssigned(caller.id, clinicId))) {
+      await this.audit.record({ caller, action: 'appointment.walk_in', entityType: 'clinic', entityId: clinicId, outcome: 'DENIED' });
+      throw notFound();
+    }
+    const patient = await this.prisma.account.findFirst({
+      where: { id: input.patientId, type: 'PATIENT', active: true },
+      select: { id: true },
+    });
+    if (!patient) {
+      throw new ApiError(400, 'VALIDATION_FAILED', 'No such patient.', [{ field: 'patientId', problem: 'not found' }]);
+    }
+    const slot = await this.prisma.slot.findFirst({
+      where: { id: input.slotId, clinicId },
+      select: {
+        status: true,
+        startsAt: true,
+        endsAt: true,
+        doctorId: true,
+        clinic: { select: { active: true, department: { select: { active: true } } } },
+        doctor: { select: { active: true } },
+        appointments: { where: HOLDS_SLOT, select: { id: true } },
+      },
+    });
+    if (!slot) {
+      throw new ApiError(400, 'VALIDATION_FAILED', 'No such slot in this clinic.', [{ field: 'slotId', problem: 'not found' }]);
+    }
+    if (slot.appointments.length > 0) {
+      throw new ApiError(409, 'SLOT_TAKEN', 'This slot was just booked by someone else.');
+    }
+    if (
+      slot.status !== 'OPEN' ||
+      slot.endsAt <= now ||
+      cairoToday(slot.startsAt) !== cairoToday(now) ||
+      !slot.clinic.active ||
+      !slot.clinic.department.active ||
+      !slot.doctor.active
+    ) {
+      throw new ApiError(409, 'SLOT_UNAVAILABLE', 'A walk-in needs an open slot today that is not over yet.');
+    }
+
+    try {
+      const row = await this.prisma.$transaction(async (tx) => {
+        const created = await tx.appointment.create({
+          data: { patientId: patient.id, slotId: input.slotId, status: 'CHECKED_IN', bookedAt: now, checkedInAt: now },
+          select: appointmentSelect,
+        });
+        await linkFollowUp(tx, patient.id, slot.doctorId, created.id);
+        for (const action of ['appointment.book', 'appointment.check_in']) {
+          await this.audit.record(
+            {
+              caller,
+              action,
+              entityType: 'appointment',
+              entityId: created.id,
+              outcome: 'SUCCESS',
+              details: { slotId: input.slotId, walkIn: true },
+            },
+            tx,
+          );
+        }
+        return created;
+      });
+      return toAppointmentView(row);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ApiError(409, 'SLOT_TAKEN', 'This slot was just booked by someone else.');
       }
       throw error;
     }

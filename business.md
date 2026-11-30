@@ -58,6 +58,33 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
 - Patients can cancel (the slot opens again) or move an appointment to another free slot.
 - Staff create, block and cancel a doctor's slots. Patients affected by a staff cancellation are told why.
 
+### Doctor schedules (receptionist, KAN-28)
+- A receptionist manages the slots of the clinics they are assigned to, on the **Doctor schedules** screen: a week at a time, every slot with its status and who booked it (name only, no medical details).
+- **Adding slots:** pick one doctor of the clinic, one or more days, a start and end time (Cairo time) and a slot length. Wasla makes back-to-back slots from the start time; the last one ends by the end time. At most 200 slots at once. Only an active doctor assigned to the clinic, and only in an active clinic of a clinical department.
+- Times already over, and times that overlap any of that doctor's other slots in any clinic, are left out and counted ("left out: 3"). A cancelled slot doesn't block an overlapping new one, but a new slot can't start at exactly the same time as one of the doctor's cancelled slots.
+- **Block** (a free slot only, with a reason): it can't be booked until a receptionist **opens it again**. A booked slot can't be blocked; it is cancelled instead, so the patient is told.
+- **Cancel** (with a reason): the slot is gone for good. If a patient had booked it, their appointment is cancelled too, with the same reason, which the patient sees. Once the patient has checked in, the slot can't be cancelled.
+- A slot can't be changed once it has ended.
+
+### Walk-in patients (receptionist, KAN-42)
+- For a patient who comes to the desk without the app. The receptionist enters their name and Egyptian mobile number.
+  - If the number already belongs to a patient, that patient is used as they are (their stored name wins).
+  - Otherwise Wasla creates a patient account with that name and an **unverified** phone and a password nobody knows, so it can't log in. If the patient later signs up in the app with this number, sign-up starts that unverified account over (their own name and password), and they keep its visits.
+  - A number that belongs to a staff member or a deactivated account is refused.
+- The receptionist then picks one of **today's** free slots in their clinic: open, nobody holds it, and not over yet. It may already have started, since the patient is at the desk.
+- Booking a walk-in checks the patient in at the same moment: the appointment starts as `CHECKED_IN`, and they join the end of that doctor's line.
+- The desk prints a ticket: the patient's queue number (their place in the doctor's line, 1 is next), how many people are ahead, the doctor, the time, and where to go.
+
+### Follow-ups and the doctor's to-do list (doctor, KAN-43)
+- During or after a visit (`IN_CONSULTATION` or `COMPLETED`), the visit's own doctor can ask the patient to come back in about N weeks (1 to 52), with an optional note the patient sees. The due day is the visit's Cairo day plus N weeks. One request per visit; the doctor can change it until the patient books it.
+- The request is **pending** until the patient books a visit with the same doctor. Booking (in the app, or as a walk-in) links that visit to the patient's oldest pending follow-up with that doctor. If staff cancel the linked visit's slot, the follow-up is pending again.
+- Patients seeing and booking their follow-up in the app is part of KAN-40.
+- The doctor's **to-do list** shows only their own work:
+  - **Results to review:** tests on their visits that are `AWAITING_REVIEW`.
+  - **Notes to finish:** their visits from the last 30 days that are `IN_CONSULTATION` or `COMPLETED` and have no notes, or whose latest notes have no summary for the patient.
+  - **Follow-ups not booked yet.**
+- Opening a result or a note from the list opens that visit beside the day, even when it was on another day.
+
 ## A visit, step by step
 
 Appointment status flow:
@@ -68,13 +95,18 @@ BOOKED → CANCELLED
 CHECKED_IN → NO_SHOW   (receptionist, with a reason)
 ```
 
+A walk-in is the one exception at the start: it is booked and checked in at once, so it starts as `CHECKED_IN`.
+
 Only these moves are allowed. For example, a visit can't be completed before it has started.
 
 - **Check-in:** a receptionist of the appointment's clinic checks the patient in. Only on the appointment's own day (Cairo time), at any time that day, even after the slot has ended, so late arrivals are still seen. Any other day is refused.
 - **Queue:** each doctor has their own line in a clinic: the patients booked with them who are checked in there, in check-in order (not slot order). A patient booked with one doctor is never called by another.
+  - **Moving a patient up (KAN-55):** a receptionist of the clinic can move a waiting patient to the front of their own doctor's line, with a required reason (for example, they feel unwell). They become next; if several are moved up, the latest move goes first. The move and its reason go in the audit log, and the queue board shows "moved to the front" with the reason. Doctors and patients can't move anyone. Only a waiting (`CHECKED_IN`) patient can be moved.
   - The doctor calls the next patient in their own line. A doctor sees one patient at a time, in any clinic: they finish the current visit before calling the next one. Pressing "call next" twice at once calls one patient.
   - Only the appointment's own doctor completes the visit.
   - The patient sees how many people are ahead of them in the same doctor's line, and an estimated wait. The estimate is always labelled as an estimate.
+  - **Wait estimate (KAN-26):** people ahead × the doctor's average visit length. The average is from calling the patient in to completing the visit, over that doctor's visits completed in the last 30 days, rounded up to whole minutes. With fewer than 5 such visits a visit counts as 15 minutes. "You are next" shows no estimate.
+- **No-show (KAN-26):** a receptionist of the appointment's clinic marks a checked-in patient who isn't there when called as a no-show, with a reason (kept on the appointment and in the audit log). They leave their doctor's line. A follow-up booked into that visit is pending again, as when staff cancel its slot.
   - The clinic's queue board shows every doctor's waiting and in-consultation patients, each with their doctor. Receptionists and doctors assigned to the clinic can see it. No medical details.
 - **Journey:** at every step the patient sees their current stage, what to do next and where to go (building, floor, directions). Stages and messages are stored as data in `core.journey_stages`, in Arabic and English:
   - `BOOKED` → appointment clinic
@@ -88,12 +120,14 @@ Only these moves are allowed. For example, a visit can't be completed before it 
   - The tests step is marked "only if your doctor orders tests". It shows as skipped when the visit ends without tests.
   - After the lab the patient goes back to the doctor (`RESULT_READY`, or `WITH_DOCTOR` once the visit has tests). That stays on the tests step, so the steps only move forward.
   - My Visit shows upcoming visits plus any of today's `COMPLETED` visits whose journey isn't `DONE` yet, so a patient sent to the lab after the doctor completes the visit keeps their directions.
+  - My Visit reloads its list each time the patient opens the tab, so a visit just booked shows up at once.
   - While a visit is active (checked in, with the doctor or at the lab) and My Visit is open, it refreshes every 30 seconds until live updates (KAN-27).
 
 ## Tests and results
 - A doctor orders a test during a visit. It goes to a clinic of the lab or radiology department, and the lab staff assigned to that clinic see it.
 - Test status: `REQUESTED → IN_PROGRESS → AWAITING_REVIEW → RELEASED`
 - The lab uploads a PDF or image (max 10 MB). Files are stored privately and are never public links.
+- **Urgent results (KAN-56):** when uploading, the lab can tick "Urgent result" for a critical finding, with a required reason (1 to 300 characters). The doctor's to-do list puts urgent results first, with an "Urgent" label and the reason, and the visit's test shows it too. Uploading again replaces the flag. The patient never sees the flag or the reason.
 - **The patient only sees a result after the doctor releases it.** Before that they see "waiting for review", with no content.
 - On the phone, a released result is downloaded with the patient's session and saved only in the app's private cache. The patient can open it or share the file themselves. Saved results are deleted from the phone when the session ends (logout or expired session).
 

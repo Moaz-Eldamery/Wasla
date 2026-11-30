@@ -125,7 +125,7 @@ describe('Doctor: my patients today', () => {
     const mona = appointment('10:00', 'Mona Adel', 'IN_CONSULTATION')
     const ordered: TestOrder = {
       id: 't1', appointmentId: mona.id, patientName: mona.patient.name, testName: 'Complete blood count', clinic: labClinic,
-      status: 'REQUESTED', orderedByName: doctor.name, orderedAt: NOW.toISOString(),
+      status: 'REQUESTED', orderedByName: doctor.name, orderedAt: NOW.toISOString(), urgent: false, urgentReason: null,
     }
     const orderCalls = doctorGateway([mona], {
       [`POST /appointments/${mona.id}/tests`]: () => ({ status: 201, body: ordered }),
@@ -149,7 +149,7 @@ describe('Doctor: my patients today', () => {
     let released = false
     const test: TestOrder = {
       id: 't9', appointmentId: mona.id, patientName: mona.patient.name, testName: 'Chest X-ray', clinic: labClinic,
-      status: 'AWAITING_REVIEW', orderedByName: doctor.name, orderedAt: NOW.toISOString(),
+      status: 'AWAITING_REVIEW', orderedByName: doctor.name, orderedAt: NOW.toISOString(), urgent: false, urgentReason: null,
       file: { fileName: 'xray.pdf', contentType: 'application/pdf', sizeBytes: 240_000, uploadedAt: NOW.toISOString() },
     }
     const calls = doctorGateway([mona], {
@@ -183,6 +183,7 @@ describe('Doctor: my patients today', () => {
     const test: TestOrder = {
       id: 't9', appointmentId: mona.id, patientName: mona.patient.name, testName: 'CBC', clinic: labClinic,
       status: 'AWAITING_REVIEW', orderedByName: doctor.name, orderedAt: NOW.toISOString(),
+      urgent: false, urgentReason: null,
       file: { fileName: 'cbc.pdf', contentType: 'application/pdf', sizeBytes: 24_000, uploadedAt: NOW.toISOString() },
     }
     const version = (n: number, extra: object) => ({
@@ -251,5 +252,71 @@ describe('Doctor: my patients today', () => {
 
     expect(await screen.findByText('Visit with Mona Adel finished.')).toBeInTheDocument()
     expect(finishCalls.some((c) => c.method === 'POST' && c.path === `/appointments/${mona.id}/complete`)).toBe(true)
+  })
+})
+
+describe('Doctor: to-do list and follow-ups', () => {
+  it('opens a visit from another day from the to-do list and requests a follow-up', async () => {
+    const old: Appointment = {
+      ...appointment('09:00', 'Hoda Samir', 'COMPLETED'),
+      id: 'appt-old',
+      startsAt: '2026-11-04T07:00:00Z',
+      endsAt: '2026-11-04T07:15:00Z',
+    }
+    const calls = doctorGateway([], {
+      'GET /doctors/me/to-do': () => ({
+        body: {
+          resultsToReview: [
+            { testId: 'test-2', testName: 'Potassium', appointmentId: 'appt-k', patientName: 'Sara Nabil', visitStartsAt: old.startsAt, uploadedAt: '2026-11-05T09:30:00Z', urgent: true, urgentReason: 'Potassium 6.8' },
+            { testId: 'test-1', testName: 'Complete blood count', appointmentId: 'appt-old', patientName: 'Hoda Samir', visitStartsAt: old.startsAt, uploadedAt: '2026-11-05T09:00:00Z', urgent: false, urgentReason: null },
+          ],
+          notesToFinish: [{ appointmentId: 'appt-x', patientName: 'Adel Kamal', startsAt: '2026-11-05T08:00:00Z', status: 'COMPLETED', missing: 'SUMMARY' }],
+          followUps: [],
+        },
+      }),
+      'GET /appointments/appt-old': () => ({ body: old }),
+      'GET /appointments/appt-old/notes': () => ({ status: 404, body: { error: { code: 'NOT_FOUND', message: 'No notes yet' } } }),
+      'GET /appointments/appt-old/tests': () => ({ body: [] }),
+      'GET /appointments/appt-old/follow-up': () => ({ status: 404, body: { error: { code: 'NOT_FOUND', message: 'None' } } }),
+      'PUT /appointments/appt-old/follow-up': (_url, init) => {
+        const body = JSON.parse(init.body as string) as { weeks: number; note?: string }
+        return {
+          body: {
+            id: 'fu-1',
+            appointmentId: 'appt-old',
+            patient: { id: 'p', name: 'Hoda Samir' },
+            doctor: { id: doctor.id, name: doctor.name },
+            dueOn: '2026-12-02',
+            note: body.note ?? null,
+            createdAt: NOW.toISOString(),
+            bookedAppointment: null,
+          },
+        }
+      },
+    })
+
+    renderDoctor()
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('tab', { name: 'To-do (3)' }))
+
+    // The lab's urgent result is first, labelled in words (KAN-56).
+    const urgent = await screen.findByRole('button', { name: 'Open the visit of Sara Nabil, urgent result' })
+    expect(urgent).toHaveTextContent('Urgent')
+    expect(urgent).toHaveTextContent('Potassium 6.8')
+    expect(urgent.compareDocumentPosition(screen.getByRole('button', { name: 'Open the visit of Hoda Samir' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    expect(await screen.findByText('Complete blood count · visit Wed 4 Nov · 09:00')).toBeInTheDocument()
+    expect(screen.getByText('No summary for the patient · Thu 5 Nov · 10:00')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Open the visit of Hoda Samir' }))
+
+    expect(await screen.findByRole('heading', { name: 'Hoda Samir' })).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: 'Follow-up' }))
+    await user.type(await screen.findByRole('textbox', { name: 'Note for the patient (optional)' }), 'Bring the scan')
+    await user.click(screen.getByRole('button', { name: 'Request follow-up' }))
+
+    expect(await screen.findByText('Follow-up requested for Hoda Samir.')).toBeInTheDocument()
+    const put = calls.find((c) => c.method === 'PUT' && c.path === '/appointments/appt-old/follow-up')
+    expect(JSON.parse(put!.init.body as string)).toEqual({ weeks: 4, note: 'Bring the scan' })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Update follow-up' })).toBeInTheDocument())
   })
 })

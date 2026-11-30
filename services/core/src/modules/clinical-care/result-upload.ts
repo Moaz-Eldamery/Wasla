@@ -53,3 +53,31 @@ export function validateResultUpload(file?: ResultUpload): ResultUpload {
         .slice(0, 255) || 'result',
   };
 }
+
+/** The lab's flag for a critical result (KAN-56), sent beside the file. */
+export interface ResultUrgency {
+  urgent: boolean;
+  urgentReason: string | null;
+}
+
+/**
+ * Reads the multipart fields `urgent` ("true" or "false", default false) and
+ * `urgentReason` (required, 1 to 300 characters, when urgent). Not urgent
+ * clears the reason.
+ */
+export function validateResultUrgency(fields?: Record<string, unknown>): ResultUrgency {
+  const raw = fields?.urgent;
+  if (raw !== undefined && raw !== 'true' && raw !== 'false') {
+    throw new ApiError(400, 'VALIDATION_FAILED', 'urgent must be "true" or "false".');
+  }
+  if (raw !== 'true') return { urgent: false, urgentReason: null };
+  const reason = typeof fields?.urgentReason === 'string' ? fields.urgentReason.trim() : '';
+  if (reason.length < 1 || reason.length > 300) {
+    throw new ApiError(
+      400,
+      'VALIDATION_FAILED',
+      'An urgent result needs a reason of 1 to 300 characters.',
+    );
+  }
+  return { urgent: true, urgentReason: reason };
+}

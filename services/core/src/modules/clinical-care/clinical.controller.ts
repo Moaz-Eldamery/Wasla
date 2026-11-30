@@ -63,15 +63,18 @@ export class ClinicalController {
   // one byte for the service's inclusive 10 MB check.
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: { fileSize: MAX_RESULT_BYTES + 1, files: 1, fields: 0 },
+      // Two fields: the urgent flag and its reason (KAN-56).
+      limits: { fileSize: MAX_RESULT_BYTES + 1, files: 1, fields: 2 },
     }),
   )
   upload(
     @CurrentCaller() caller: Caller,
     @Param('testId', IdPipe) id: string,
     @UploadedFile() file?: ResultUpload,
+    // A plain object: the ValidationPipe skips it; the service checks it.
+    @Body() fields?: Record<string, unknown>,
   ) {
-    return this.clinical.uploadResult(caller, id, file);
+    return this.clinical.uploadResult(caller, id, file, fields);
   }
 
   @Post('tests/:testId/release')

@@ -87,6 +87,7 @@
     },
     "peopleAheadLabel": "people ahead of you",
     "youAreNext": "You are next!",
+    "waitEstimate": "About {{minutes}} min wait (an estimate, it may change)",
     "whatToDoLabel": "What to do",
     "whereToGoLabel": "Where to go"
   },

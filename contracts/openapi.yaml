@@ -48,6 +48,9 @@ tags:
   - name: Health
   - name: Auth
   - name: Booking
+  - name: Schedules
+  - name: Walk-ins
+  - name: Follow-ups
   - name: Queue
   - name: Journey
   - name: Visit notes
@@ -604,6 +607,51 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /auth/walk-in-patients:
+    post:
+      tags: [Walk-ins]
+      summary: Register a patient at the desk (receptionist)
+      description: |
+        For a patient who came without the app (KAN-37). Creates a patient account with an
+        unverified phone and no password anyone knows, so it can't log in. If the patient signs up
+        in the app later with this phone, sign-up starts that unverified account over and they keep
+        its visits. A phone that already belongs to a patient returns that patient unchanged (`200`).
+        `/auth/*` skips the gateway's auth check, so the auth service checks the session and role itself.
+      operationId: registerWalkInPatient
+      x-service: auth
+      x-roles: [RECEPTIONIST]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalkInPatientRequest'
+      responses:
+        '200':
+          description: The phone already belongs to this patient
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalkInPatient'
+        '201':
+          description: Patient registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalkInPatient'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: '`PHONE_TAKEN`: the number belongs to a staff member or a deactivated account'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   # ---------------------------------------------------------------- booking (core)
   /departments:
     get:
@@ -866,6 +914,190 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /clinics/{clinicId}/slots:
+    get:
+      tags: [Schedules]
+      summary: A clinic's slots, with their bookings (receptionist)
+      description: |
+        Every slot (open, blocked and cancelled) between two Cairo days, both included, with the
+        booking that holds it. Only for receptionists assigned to this clinic. No medical details.
+        Defaults to 7 days from today; `to` is at most 30 days after `from`.
+      operationId: listClinicSlots
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: doctorId
+          in: query
+          description: Only this doctor's slots
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Slots, earliest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScheduleSlot'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Schedules]
+      summary: Create a doctor's slots (receptionist)
+      description: |
+        The same run of slots on each listed day: back to back from `startTime`, each `slotMinutes`
+        long, the last one ending by `endTime` (Cairo wall-clock times). At most 200 slots at once.
+        The doctor must be an active doctor assigned to this (active, clinical) clinic.
+        Times in the past, and times overlapping any of the doctor's other slots in any clinic
+        (unless cancelled, but never at the exact start of a cancelled one), are skipped and counted.
+      operationId: createClinicSlots
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSlotsRequest'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateSlotsResult'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`SLOT_UNAVAILABLE`: the clinic or its department is inactive, or not clinical'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /slots/{slotId}/block:
+    post:
+      tags: [Schedules]
+      summary: Block a free slot, with a reason (OPEN → BLOCKED)
+      description: Takes the slot off booking. Only while nobody holds it and it hasn't ended; a booked slot is cancelled instead.
+      operationId: blockSlot
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/SlotId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlotReasonRequest'
+      responses:
+        '200':
+          description: Blocked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleSlot'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /slots/{slotId}/unblock:
+    post:
+      tags: [Schedules]
+      summary: Open a blocked slot again (BLOCKED → OPEN)
+      operationId: unblockSlot
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/SlotId'
+      responses:
+        '200':
+          description: Open again
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleSlot'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /slots/{slotId}/cancel:
+    post:
+      tags: [Schedules]
+      summary: Cancel a slot, with a reason (OPEN or BLOCKED → CANCELLED)
+      description: |
+        A `BOOKED` appointment on it is cancelled too, with the same reason, so the patient sees why
+        (`Appointment.cancelReason`). A patient who has already checked in can't have their slot
+        cancelled (`409`). Only before the slot ends.
+      operationId: cancelSlot
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/SlotId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlotReasonRequest'
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleSlot'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
   # ---------------------------------------------------------------- queue (core)
   /appointments/{appointmentId}/check-in:
     post:
@@ -896,14 +1128,89 @@ paths:
         '409':
           $ref: '#/components/responses/InvalidTransition'
 
+  /appointments/{appointmentId}/no-show:
+    post:
+      tags: [Queue]
+      summary: Mark a checked-in patient as a no-show, with a reason (CHECKED_IN → NO_SHOW)
+      description: |
+        Receptionist of the appointment's clinic (KAN-26), for a patient who checked in but wasn't
+        there when called. The patient leaves their doctor's line. A follow-up that was booked into
+        this visit is pending again. Any status other than `CHECKED_IN` is `409 INVALID_TRANSITION`.
+      operationId: markNoShow
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Marked as a no-show
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /appointments/{appointmentId}/move-up:
+    post:
+      tags: [Queue]
+      summary: Move a waiting patient to the front of their doctor's line, with a reason
+      description: |
+        Receptionist of the appointment's clinic (KAN-55). The patient becomes next in their own
+        doctor's line in this clinic; if several were moved up, the latest move is first. The reason
+        is audited and shown on the queue board. Only while `CHECKED_IN` (`409 INVALID_TRANSITION`
+        otherwise, also when the doctor called them in meanwhile).
+      operationId: movePatientUp
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Moved to the front
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
   /clinics/{clinicId}/queue:
     get:
       tags: [Queue]
       summary: Queue board for a clinic
       description: |
         Receptionists and doctors assigned to this clinic. Who is waiting and who is with the doctor,
-        for every doctor of the clinic. Each doctor has their own line: their own waiting patients, in
-        check-in order. No medical details.
+        for every doctor of the clinic. Each doctor has their own line: their own waiting patients,
+        those moved to the front first (latest move first), then in check-in order. No medical details.
       operationId: getClinicQueue
       x-service: core
       x-roles: [RECEPTIONIST, DOCTOR]
@@ -923,12 +1230,55 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /clinics/{clinicId}/walk-ins:
+    post:
+      tags: [Walk-ins]
+      summary: Book and check in a walk-in patient (receptionist)
+      description: |
+        Books one of today's slots in this clinic for the patient and checks them in at once
+        (the appointment starts as `CHECKED_IN`). The slot must be open, free and not over yet;
+        it may already have started. Returns the ticket to print: the patient's place in their
+        doctor's line here. Only for receptionists assigned to this clinic.
+      operationId: createWalkIn
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WalkInRequest'
+      responses:
+        '201':
+          description: Booked and checked in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WalkInTicket'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`SLOT_TAKEN` (someone else holds it) or `SLOT_UNAVAILABLE` (blocked, cancelled, over, or not today)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /doctors/me/queue/call-next:
     post:
       tags: [Queue]
       summary: Call the next patient (CHECKED_IN → IN_CONSULTATION)
       description: |
-        Calls the earliest checked-in patient booked with the calling doctor in this clinic. The doctor
+        Calls the first patient in the calling doctor's line in this clinic: anyone moved up (KAN-55),
+        otherwise the earliest checked in. The doctor
         must be assigned to the clinic (`404` otherwise) and sees one patient at a time, in any clinic.
       operationId: callNextPatient
       x-service: core
@@ -1038,6 +1388,89 @@ paths:
           $ref: '#/components/responses/NotFound'
 
   # ---------------------------------------------------------------- visit notes (core)
+  /appointments/{appointmentId}/follow-up:
+    get:
+      tags: [Follow-ups]
+      summary: The visit's follow-up request
+      description: Only the visit's own doctor. `404` when none was requested.
+      operationId: getFollowUp
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: The request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowUp'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Follow-ups]
+      summary: Ask the patient to come back
+      description: |
+        Creates the visit's follow-up request, or changes it while the patient hasn't booked it.
+        Only the visit's own doctor, once the visit is `IN_CONSULTATION` or `COMPLETED`.
+        `dueOn` is the visit's Cairo day plus `weeks`. The request stays pending until the patient
+        books with the same doctor; that booking is linked to it.
+      operationId: requestFollowUp
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FollowUpRequest'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FollowUp'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /doctors/me/to-do:
+    get:
+      tags: [Follow-ups]
+      summary: The doctor's to-do list
+      description: |
+        The calling doctor's own work: results waiting for review (`AWAITING_REVIEW`), visits from the
+        last 30 days (`IN_CONSULTATION` or `COMPLETED`) with no notes or no patient summary, and
+        follow-ups the patient hasn't booked yet.
+      operationId: getDoctorToDo
+      x-service: core
+      x-roles: [DOCTOR]
+      responses:
+        '200':
+          description: The to-do list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DoctorToDo'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /appointments/{appointmentId}/notes:
     get:
       tags: [Visit notes]
@@ -1272,7 +1705,10 @@ paths:
     post:
       tags: [Tests and results]
       summary: Upload the result file (IN_PROGRESS → AWAITING_REVIEW)
-      description: One PDF, JPEG or PNG, at most 10 MB. Uploading again before release replaces the file.
+      description: |
+        One PDF, JPEG or PNG, at most 10 MB. Uploading again before release replaces the file.
+        The lab may flag a critical result as urgent, with a reason (KAN-56): the doctor's to-do list
+        shows it first. Uploading again replaces the flag too. The patient never sees it.
       operationId: uploadTestResult
       x-service: core
       x-roles: [LAB]
@@ -1289,6 +1725,16 @@ paths:
                 file:
                   type: string
                   contentMediaType: application/octet-stream
+                urgent:
+                  type: string
+                  enum: ['true', 'false']
+                  default: 'false'
+                  description: A critical result the doctor should see first (KAN-56)
+                urgentReason:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+                  description: Required when `urgent` is `true`; ignored otherwise
       responses:
         '200':
           description: Uploaded
@@ -2591,6 +3037,13 @@ components:
       schema:
         type: string
         format: uuid
+    SlotId:
+      name: slotId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     TestId:
       name: testId
       in: path
@@ -2974,6 +3427,310 @@ components:
         completedAt:
           type: [string, 'null']
           format: date-time
+        cancelReason:
+          type: [string, 'null']
+          description: Why it was cancelled, when staff cancelled its slot. Null otherwise.
+        noShowReason:
+          type: [string, 'null']
+          description: Why the receptionist marked it as a no-show. Null otherwise.
+
+    # ---- schedules
+    SlotStatus:
+      type: string
+      enum: [OPEN, BLOCKED, CANCELLED]
+
+    ScheduleSlot:
+      type: object
+      description: A slot on the clinic's schedule. No medical details.
+      required: [id, clinicId, doctor, startsAt, endsAt, status, reason, appointment]
+      properties:
+        id:
+          type: string
+          format: uuid
+        clinicId:
+          type: string
+          format: uuid
+        doctor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/SlotStatus'
+        reason:
+          type: [string, 'null']
+          description: Why staff blocked or cancelled it. Null while open.
+        appointment:
+          description: The booking holding the slot (any status but cancelled), or null when free
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, status, patient]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                status:
+                  $ref: '#/components/schemas/AppointmentStatus'
+                patient:
+                  type: object
+                  required: [id, name]
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    name:
+                      type: string
+
+    CreateSlotsRequest:
+      type: object
+      required: [doctorId, days, startTime, endTime, slotMinutes]
+      properties:
+        doctorId:
+          type: string
+          format: uuid
+        days:
+          type: array
+          description: Cairo days, each once
+          minItems: 1
+          maxItems: 14
+          uniqueItems: true
+          items:
+            type: string
+            format: date
+        startTime:
+          type: string
+          description: Cairo wall-clock time, `HH:MM`
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          examples: ['09:00']
+        endTime:
+          type: string
+          description: Cairo wall-clock time, `HH:MM`, after `startTime`
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          examples: ['13:00']
+        slotMinutes:
+          type: integer
+          minimum: 5
+          maximum: 240
+
+    CreateSlotsResult:
+      type: object
+      required: [created, skipped]
+      properties:
+        created:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduleSlot'
+        skipped:
+          type: integer
+          description: Times left out because they were in the past or overlapped one of the doctor's slots
+
+    SlotReasonRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+
+    ReasonRequest:
+      type: object
+      description: Why staff did something to a patient's place in line (no-show, moving up).
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+
+    # ---- walk-ins
+    WalkInPatientRequest:
+      type: object
+      required: [name, phone]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        phone:
+          $ref: '#/components/schemas/Phone'
+
+    WalkInPatient:
+      type: object
+      required: [patient, existing]
+      properties:
+        patient:
+          type: object
+          required: [id, name, phone]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            phone:
+              $ref: '#/components/schemas/Phone'
+        existing:
+          type: boolean
+          description: True when the phone already belonged to a patient; nothing was changed
+
+    WalkInRequest:
+      type: object
+      required: [patientId, slotId]
+      properties:
+        patientId:
+          type: string
+          format: uuid
+        slotId:
+          type: string
+          format: uuid
+
+    WalkInTicket:
+      type: object
+      required: [appointment, queueNumber, peopleAhead]
+      properties:
+        appointment:
+          $ref: '#/components/schemas/Appointment'
+        queueNumber:
+          type: integer
+          description: Place in the doctor's line in this clinic; 1 is next
+        peopleAhead:
+          type: integer
+
+    # ---- follow-ups and the doctor's to-do list
+    FollowUpRequest:
+      type: object
+      required: [weeks]
+      properties:
+        weeks:
+          type: integer
+          minimum: 1
+          maximum: 52
+          description: Come back in about this many weeks
+        note:
+          type: string
+          maxLength: 500
+          description: Shown to the patient with the request
+
+    FollowUp:
+      type: object
+      required: [id, appointmentId, patient, doctor, dueOn, note, createdAt, bookedAppointment]
+      properties:
+        id:
+          type: string
+          format: uuid
+        appointmentId:
+          type: string
+          format: uuid
+          description: The visit it was requested in
+        patient:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        doctor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        dueOn:
+          type: string
+          format: date
+          description: Cairo day to come back by
+        note:
+          type: [string, 'null']
+        createdAt:
+          type: string
+          format: date-time
+        bookedAppointment:
+          description: The visit the patient booked for it; null while pending
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, startsAt]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                startsAt:
+                  type: string
+                  format: date-time
+
+    DoctorToDo:
+      type: object
+      required: [resultsToReview, notesToFinish, followUps]
+      properties:
+        resultsToReview:
+          type: array
+          items:
+            type: object
+            description: Urgent results first (KAN-56), then the oldest order
+            required: [testId, testName, appointmentId, patientName, visitStartsAt, uploadedAt, urgent, urgentReason]
+            properties:
+              testId:
+                type: string
+                format: uuid
+              testName:
+                type: string
+              appointmentId:
+                type: string
+                format: uuid
+              patientName:
+                type: string
+              visitStartsAt:
+                type: string
+                format: date-time
+              uploadedAt:
+                type: [string, 'null']
+                format: date-time
+              urgent:
+                type: boolean
+              urgentReason:
+                type: [string, 'null']
+        notesToFinish:
+          type: array
+          items:
+            type: object
+            required: [appointmentId, patientName, startsAt, status, missing]
+            properties:
+              appointmentId:
+                type: string
+                format: uuid
+              patientName:
+                type: string
+              startsAt:
+                type: string
+                format: date-time
+              status:
+                $ref: '#/components/schemas/AppointmentStatus'
+              missing:
+                type: string
+                enum: [NOTES, SUMMARY]
+                description: '`NOTES`: nothing saved yet. `SUMMARY`: notes saved, but no summary for the patient.'
+        followUps:
+          type: array
+          description: Pending only, soonest due first
+          items:
+            $ref: '#/components/schemas/FollowUp'
 
     # ---- queue
     QueueItem:
@@ -2996,6 +3753,13 @@ components:
         startedAt:
           type: [string, 'null']
           format: date-time
+        movedUpAt:
+          type: [string, 'null']
+          format: date-time
+          description: When a receptionist moved this patient to the front of their doctor's line (KAN-55)
+        moveUpReason:
+          type: [string, 'null']
+          description: The reason they gave. Null if never moved
 
     QueueBoard:
       type: object
@@ -3005,7 +3769,7 @@ components:
           type: string
           format: uuid
         waiting:
-          description: CHECKED_IN, earliest check-in first
+          description: CHECKED_IN, those moved up first (latest move first), then earliest check-in first
           type: array
           items:
             $ref: '#/components/schemas/QueueItem'
@@ -3017,7 +3781,7 @@ components:
 
     QueuePosition:
       type: object
-      required: [appointmentId, status, peopleAhead]
+      required: [appointmentId, status, peopleAhead, estimatedWaitMinutes]
       properties:
         appointmentId:
           type: string
@@ -3028,8 +3792,16 @@ components:
           type: [integer, 'null']
           minimum: 0
           description: |
-            Patients waiting for the same doctor in the same clinic who checked in earlier.
-            Only while CHECKED_IN; `null` otherwise
+            Patients waiting for the same doctor in the same clinic who are ahead in line: those moved
+            up (KAN-55), then those who checked in earlier. Only while CHECKED_IN; `null` otherwise
+        estimatedWaitMinutes:
+          type: [integer, 'null']
+          minimum: 0
+          description: |
+            An estimate, always shown as one (KAN-26): `peopleAhead` × the doctor's average visit
+            length (call-in to completion, rounded up to whole minutes) over their visits completed in
+            the last 30 days, or 15 minutes while they have fewer than 5. Only while CHECKED_IN;
+            `null` otherwise
 
     # ---- journey
     JourneyStageCode:
@@ -3131,7 +3903,7 @@ components:
     TestOrder:
       type: object
       description: Staff view of a test (doctor and lab)
-      required: [id, appointmentId, patientName, testName, clinic, status, orderedByName, orderedAt]
+      required: [id, appointmentId, patientName, testName, clinic, status, orderedByName, orderedAt, urgent, urgentReason]
       properties:
         id:
           type: string
@@ -3160,6 +3932,12 @@ components:
         releasedAt:
           type: [string, 'null']
           format: date-time
+        urgent:
+          type: boolean
+          description: The lab flagged the result as critical when uploading it (KAN-56). Staff only
+        urgentReason:
+          type: [string, 'null']
+          description: Why the lab flagged it. Null unless `urgent`
         file:
           oneOf:
             - $ref: '#/components/schemas/ResultFile'
@@ -3650,6 +4428,8 @@ components:
         - APPOINTMENT_BOOKED
         - APPOINTMENT_CANCELLED
         - CHECK_IN
+        - NO_SHOW
+        - QUEUE_MOVED
         - VISIT_STARTED
         - VISIT_COMPLETED
         - RECORD_VIEWED
@@ -3667,6 +4447,8 @@ components:
         - DEPARTMENT_CHANGED
         - CLINIC_CHANGED
         - CLINIC_STAFF_CHANGED
+        - SCHEDULE_CHANGED
+        - FOLLOW_UP_REQUESTED
         - OTHER
       description: What happened, grouped from the dotted names the services store (`auth.login`,
         `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record

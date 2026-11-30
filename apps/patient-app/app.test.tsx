@@ -466,6 +466,7 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
             appointmentId,
             status: 'CHECKED_IN',
             peopleAhead: 3,
+            estimatedWaitMinutes: 36,
           },
         };
         routeFetch(routes);
@@ -473,6 +474,8 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
         await render(<VisitScreen />);
 
         expect((await screen.findByTestId('people-ahead-count')).props.children).toBe(3);
+        // The wait is labelled as an estimate (KAN-26).
+        expect(screen.getByText('About 36 min wait (an estimate, it may change)')).toBeTruthy();
         expect(screen.getByTestId('visit-step-booked-done')).toBeTruthy();
         expect(screen.getByTestId('visit-step-checkedIn-current')).toBeTruthy();
         expect(screen.getByTestId('visit-step-tests-optional')).toBeTruthy();
@@ -491,6 +494,7 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
           appointmentId,
           status: 'CHECKED_IN',
           peopleAhead: 0,
+          estimatedWaitMinutes: 0,
         };
         await act(async () => {
           jest.advanceTimersByTime(VISIT_REFRESH_MS);
@@ -499,6 +503,7 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
           expect(screen.getByTestId('people-ahead-count').props.children).toBe(0),
         );
         expect(screen.getByText('You are next!')).toBeTruthy();
+        expect(screen.queryByTestId('wait-estimate')).toBeNull();
 
         // Called in, then sent to the lab
         routes[`GET /appointments/${appointmentId}/journey`] = journeyAt(

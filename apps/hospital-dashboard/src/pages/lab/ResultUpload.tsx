@@ -2,10 +2,13 @@ import UploadFileRounded from '@mui/icons-material/UploadFileRounded'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import Checkbox from '@mui/material/Checkbox'
+import FormControlLabel from '@mui/material/FormControlLabel'
+import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { RESULT_FILE_TYPES } from '../../lib/api.ts'
+import { RESULT_FILE_TYPES, type ResultUrgency } from '../../lib/api.ts'
 import { color } from '../../theme.ts'
 import { checkResultFile, formatBytes } from './resultFile.ts'
 
@@ -13,10 +16,14 @@ interface ResultUploadProps {
   patientName: string
   testName: string
   sending: boolean
-  onSend(file: File): void
+  onSend(file: File, urgency: ResultUrgency): void
 }
 
-/** Pick, check, then send: nothing leaves the browser until "Send to doctor" (agreed for KAN-19). */
+/**
+ * Pick, check, then send: nothing leaves the browser until "Send to doctor"
+ * (agreed for KAN-19). A critical result can be marked urgent, with a reason,
+ * so the doctor sees it first (KAN-56).
+ */
 export function ResultUpload({ patientName, testName, sending, onSend }: ResultUploadProps) {
   const { t } = useTranslation()
   const inputId = useId()
@@ -24,6 +31,10 @@ export function ResultUpload({ patientName, testName, sending, onSend }: ResultU
   const [file, setFile] = useState<File | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
+  const [urgent, setUrgent] = useState(false)
+  const [urgentReason, setUrgentReason] = useState('')
+  const [triedSend, setTriedSend] = useState(false)
+  const reasonMissing = urgent && urgentReason.trim().length === 0
   const preview = useMemo(() => (file && file.type.startsWith('image/') ? URL.createObjectURL(file) : null), [file])
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
 
@@ -61,9 +72,43 @@ export function ResultUpload({ patientName, testName, sending, onSend }: ResultU
           </Box>
         </Box>
         <Alert severity="warning" variant="outlined">{t('lab.checkPatient', { name: patientName, test: testName })}</Alert>
+        <Box sx={{ display: 'grid', gap: 1 }}>
+          <FormControlLabel
+            control={<Checkbox checked={urgent} onChange={(e) => setUrgent(e.target.checked)} color="error" />}
+            label={
+              <Box>
+                <Typography sx={{ fontWeight: 600 }}>{t('lab.urgent')}</Typography>
+                <Typography variant="body2" sx={{ color: color.muted }}>{t('lab.urgentHint')}</Typography>
+              </Box>
+            }
+            sx={{ alignItems: 'flex-start', '& .MuiCheckbox-root': { pt: 0.5 } }}
+          />
+          {urgent && (
+            <TextField
+              label={t('lab.urgentReason')}
+              value={urgentReason}
+              onChange={(e) => setUrgentReason(e.target.value)}
+              error={triedSend && reasonMissing}
+              helperText={triedSend && reasonMissing ? t('common.reasonRequired') : t('lab.urgentReasonHint')}
+              required
+              autoFocus
+              slotProps={{ htmlInput: { maxLength: 300 } }}
+            />
+          )}
+        </Box>
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
-          <Button variant="contained" size="large" disabled={sending} onClick={() => onSend(file)}>
-            {sending ? t('lab.sending') : t('lab.send')}
+          <Button
+            variant="contained"
+            size="large"
+            color={urgent ? 'error' : 'primary'}
+            disabled={sending}
+            onClick={() => {
+              setTriedSend(true)
+              if (reasonMissing) return
+              onSend(file, urgent ? { urgent: true, urgentReason: urgentReason.trim() } : { urgent: false })
+            }}
+          >
+            {sending ? t('lab.sending') : urgent ? t('lab.sendUrgent') : t('lab.send')}
           </Button>
           <Button disabled={sending} onClick={() => setFile(null)}>{t('lab.remove')}</Button>
         </Box>
@@ -94,7 +139,22 @@ export function ResultUpload({ patientName, testName, sending, onSend }: ResultU
         <UploadFileRounded sx={{ fontSize: 36, color: color.brand }} />
         <Typography>
           {t('lab.dropHere')}{' '}
-          <Box component="label" htmlFor={inputId} sx={{ color: color.brand, fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+          {/* A real button, so the keyboard can reach it (KAN-31); the file input itself stays hidden. */}
+          <Box
+            component="button"
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            sx={{
+              all: 'unset',
+              color: color.brand,
+              fontWeight: 600,
+              cursor: 'pointer',
+              textDecoration: 'underline',
+              textUnderlineOffset: '3px',
+              borderRadius: '4px',
+              '&:focus-visible': { outline: `2px solid ${color.brand}`, outlineOffset: '2px' },
+            }}
+          >
             {t('lab.choose')}
           </Box>
         </Typography>
@@ -102,6 +162,7 @@ export function ResultUpload({ patientName, testName, sending, onSend }: ResultU
         <input
           ref={inputRef}
           id={inputId}
+          aria-label={t('lab.choose')}
           type="file"
           accept={RESULT_FILE_TYPES.join(',')}
           hidden

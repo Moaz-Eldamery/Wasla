@@ -77,10 +77,12 @@ interface VisitStepsProps {
   hasTests: boolean;
   /** People ahead in the doctor's line; only shown on the "Checked in" step. */
   peopleAhead: number | null;
+  /** The wait estimate (KAN-26); always labelled as an estimate. */
+  estimatedWaitMinutes?: number | null;
 }
 
 /** The visit as numbered steps, with the current one opened up: what to do and where to go. */
-export function VisitSteps({ journey, hasTests, peopleAhead }: VisitStepsProps) {
+export function VisitSteps({ journey, hasTests, peopleAhead, estimatedWaitMinutes = null }: VisitStepsProps) {
   const { t } = useTranslation();
   const lang = getAppLanguage();
   const rtl = isRtlLanguage(lang);
@@ -160,6 +162,11 @@ export function VisitSteps({ journey, hasTests, peopleAhead }: VisitStepsProps) 
                       <Text style={[styles.queueLabel, rtl && styles.textRtl]}>
                         {peopleAhead === 0 ? t('visit.youAreNext') : t('visit.peopleAheadLabel')}
                       </Text>
+                      {peopleAhead > 0 && estimatedWaitMinutes !== null ? (
+                        <Text style={[styles.queueEstimate, rtl && styles.textRtl]} testID="wait-estimate">
+                          {t('visit.waitEstimate', { minutes: estimatedWaitMinutes })}
+                        </Text>
+                      ) : null}
                     </View>
                   ) : null}
 
@@ -309,6 +316,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: '#334155',
+  },
+  queueEstimate: {
+    marginTop: 4,
+    fontSize: 14,
+    color: '#475569',
   },
   sectionLabel: {
     fontSize: 12,

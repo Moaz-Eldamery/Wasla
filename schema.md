@@ -59,7 +59,7 @@ Every patient and staff account.
 | password_hash | text | no | argon2. Only `wasla_auth` can read it |
 | roles | StaffRole[] | no | empty for patients |
 | active | boolean | no | default `true`. `false` = can't log in; sessions are revoked |
-| phone_verified_at | timestamptz | yes | patients can't log in until set. Not used for staff |
+| phone_verified_at | timestamptz | yes | patients can't log in until set. Not used for staff. Walk-in patients registered at the desk stay null until they sign up in the app |
 | created_at | timestamptz | no | default now |
 | updated_at | timestamptz | no | |
 
@@ -154,17 +154,19 @@ A doctor's bookable time in a clinic. Each slot has its own start and end, so sl
 | starts_at | timestamptz | no | |
 | ends_at | timestamptz | no | |
 | status | SlotStatus | no | default `OPEN` |
+| status_reason | text | yes | why staff blocked or cancelled it; null exactly while `OPEN` |
 | created_at | timestamptz | no | default now |
 
 Indexes / constraints:
 - unique (`doctor_id`, `starts_at`)
 - (`clinic_id`, `starts_at`)
 - check `ends_at > starts_at` (raw SQL)
+- check `slots_status_reason`: `(status = 'OPEN') = (status_reason IS NULL)` (raw SQL, migration `20261124133000_schedules_walk_ins_follow_ups`)
 
 A slot is **free** when it is `OPEN`, starts in the future, and has no active appointment.
 
 ### core.appointments
-A patient's booking of a slot, and the visit that follows. There is no queue table: a doctor's queue in a clinic is the `CHECKED_IN` appointments whose slot has that doctor and clinic, ordered by `checked_in_at` (then `id`, to break ties).
+A patient's booking of a slot, and the visit that follows. There is no queue table: a doctor's queue in a clinic is the `CHECKED_IN` appointments whose slot has that doctor and clinic, ordered by `moved_up_at` (newest first, patients never moved after them), then `checked_in_at`, then `id` to break ties. A patient moved up (KAN-55) is at the front.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -177,13 +179,32 @@ A patient's booking of a slot, and the visit that follows. There is no queue tab
 | started_at | timestamptz | yes | when the doctor called the patient in |
 | completed_at | timestamptz | yes | |
 | cancelled_at | timestamptz | yes | |
-| cancel_reason | text | yes | |
-| no_show_reason | text | yes | |
+| cancel_reason | text | yes | set when staff cancel the slot (the reason they gave); the patient sees it |
+| no_show_reason | text | yes | why the receptionist marked a no-show (KAN-26) |
+| moved_up_at | timestamptz | yes | when a receptionist last moved this waiting patient to the front of their doctor's line (KAN-55) |
+| move_up_reason | text | yes | the reason they gave; shown on the queue board |
 | updated_at | timestamptz | no | |
 
 Indexes / constraints:
 - `patient_id`; `slot_id`; (`status`, `checked_in_at`)
 - **unique `slot_id` where `status <> 'CANCELLED'`** (raw SQL): one active booking per slot, enforced by the database
+
+### core.follow_up_requests
+A doctor asks the patient to come back in about N weeks (KAN-43). Pending until the patient books a visit with the same doctor; then `booked_appointment_id` points to it. Rules are in `business.md`.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| appointment_id | uuid | no | → `core.appointments.id`, **unique**: the visit it was requested in, one request per visit |
+| patient_id | uuid | no | → `auth.accounts.id` |
+| doctor_id | uuid | no | → `auth.accounts.id`, the visit's doctor |
+| due_on | date | no | the visit's Cairo day plus the weeks asked for |
+| note | text | yes | shown to the patient |
+| booked_appointment_id | uuid | yes | → `core.appointments.id` (`ON DELETE SET NULL`), **unique**: the visit that fulfils it; null while pending |
+| created_at | timestamptz | no | default now |
+| updated_at | timestamptz | no | |
+
+Indexes: (`doctor_id`, `booked_appointment_id`) for the doctor's pending list; (`patient_id`, `doctor_id`) for linking a new booking.
 
 ### core.visit_note_versions
 Every saved version of a visit's notes. Never updated: each edit inserts the next version.
@@ -216,6 +237,8 @@ A lab or radiology test a doctor ordered during a visit.
 | started_at | timestamptz | yes | |
 | released_at | timestamptz | yes | |
 | released_by_id | uuid | yes | → `auth.accounts.id` |
+| urgent | boolean | no | default false. The lab flagged a critical result when uploading it (KAN-56); the doctor sees it first. Never shown to the patient |
+| urgent_reason | text | yes | why the lab flagged it; null unless `urgent` |
 
 Indexes: `appointment_id`; (`clinic_id`, `status`).
 
@@ -349,6 +372,7 @@ Prisma can't express these, so they are written by hand at the end of `database/
 ## Raw SQL in later migrations
 
 - `20261106152244_staff_email_login`: checks `accounts_login_identifier` and `accounts_email_lowercase` on `auth.accounts` (see that table). It also gives staff accounts that existed before it a placeholder email, `staff-<id>@wasla.invalid`, to be replaced with the person's real work email.
+- `20261124133000_schedules_walk_ins_follow_ups`: check `slots_status_reason` on `core.slots` (see that table).
 
 ## Not drafted yet
 

@@ -5,7 +5,7 @@ import Skeleton from '@mui/material/Skeleton'
 import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { QueueBoard } from '../lib/api.ts'
+import type { QueueBoard, QueueItem } from '../lib/api.ts'
 import { color } from '../theme.ts'
 import { formatTime } from '../time.ts'
 import { currentLanguage, errorMessage } from '../translations/i18n.ts'
@@ -15,10 +15,18 @@ interface QueuePanelProps {
   loading: boolean
   error: unknown
   onRetry(): void
+  /**
+   * An action on a waiting patient (the receptionist's Move to front, KAN-55).
+   * `firstInLine` is true for whoever their doctor calls next.
+   */
+  renderWaitingAction?: (item: QueueItem, firstInLine: boolean) => ReactNode
 }
 
-/** Who is with the doctor, then who is waiting, in the order they'll be called. */
-export function QueuePanel({ board, loading, error, onRetry }: QueuePanelProps) {
+/**
+ * Who is with the doctor, then who is waiting, in the order they'll be called.
+ * A patient a receptionist moved to the front says so, with the reason.
+ */
+export function QueuePanel({ board, loading, error, onRetry, renderWaitingAction }: QueuePanelProps) {
   const { t } = useTranslation()
   const lang = currentLanguage()
 
@@ -89,7 +97,10 @@ export function QueuePanel({ board, loading, error, onRetry }: QueuePanelProps) 
         <Empty>{t('queue.nobodyWaiting')}</Empty>
       ) : (
         <Box component="ol" sx={{ listStyle: 'none', m: 0, p: 0, pb: 1 }}>
-          {board.waiting.map((item, index) => (
+          {board.waiting.map((item, index) => {
+            const firstInLine = board.waiting.findIndex((w) => w.doctorId === item.doctorId) === index
+            const action = renderWaitingAction?.(item, firstInLine)
+            return (
             <Box
               component="li"
               key={item.appointmentId}
@@ -113,14 +124,29 @@ export function QueuePanel({ board, loading, error, onRetry }: QueuePanelProps) 
                 <Typography variant="body2" sx={{ color: color.muted }}>
                   <bdi>{item.doctorName}</bdi> · {t('queue.checkedInAt', { time: formatTime(item.checkedInAt, lang) })}
                 </Typography>
+                {item.movedUpAt && (
+                  <Typography variant="body2" sx={{ color: color.inkSoft, fontWeight: 600 }}>
+                    {t('queue.movedUp', { time: formatTime(item.movedUpAt, lang) })}
+                    {item.moveUpReason && (
+                      <Box component="span" sx={{ fontWeight: 400 }}>
+                        {' · '}
+                        <bdi>{item.moveUpReason}</bdi>
+                      </Box>
+                    )}
+                  </Typography>
+                )}
               </Box>
-              {index === 0 && (
-                <Typography variant="body2" sx={{ fontWeight: 600, color: color.waiting }}>
-                  {t('queue.next')}
-                </Typography>
-              )}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                {index === 0 && (
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: color.waiting }}>
+                    {t('queue.next')}
+                  </Typography>
+                )}
+                {action}
+              </Box>
             </Box>
-          ))}
+            )
+          })}
         </Box>
       )}
     </Box>

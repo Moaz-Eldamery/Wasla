@@ -42,6 +42,7 @@ function setup() {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     staffClinic: { findUnique: vi.fn().mockResolvedValue({ clinicId: CLINIC }) },
+    followUpRequest: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     $executeRaw: vi.fn().mockResolvedValue(1),
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   };
@@ -138,7 +139,11 @@ describe('QueueService.callNext', () => {
     expect(prisma.$executeRaw).toHaveBeenCalled();
     expect(prisma.appointment.findFirst).toHaveBeenLastCalledWith({
       where: { status: 'CHECKED_IN', slot: { clinicId: CLINIC, doctorId: doctor.id } },
-      orderBy: [{ checkedInAt: 'asc' }, { id: 'asc' }],
+      orderBy: [
+        { movedUpAt: { sort: 'desc', nulls: 'last' } },
+        { checkedInAt: 'asc' },
+        { id: 'asc' },
+      ],
       select: { id: true },
     });
     expect(prisma.appointment.updateMany).toHaveBeenCalledWith({
@@ -214,6 +219,7 @@ describe('QueueService.getPosition', () => {
     status,
     patientId: alice.id,
     checkedInAt: status === 'BOOKED' ? null : TODAY_9AM,
+    movedUpAt: null as Date | null,
     slot: { clinicId: CLINIC, doctorId: doctor.id },
   });
 
@@ -221,25 +227,53 @@ describe('QueueService.getPosition', () => {
     const { prisma, service } = setup();
     prisma.appointment.findUnique.mockResolvedValue(mine('CHECKED_IN'));
     prisma.appointment.count.mockResolvedValue(2);
+    prisma.appointment.findMany.mockResolvedValue([]);
 
-    expect(await service.getPosition(alice, APPT)).toEqual({
+    expect(await service.getPosition(alice, APPT, NOW)).toEqual({
       appointmentId: APPT,
       status: 'CHECKED_IN',
       peopleAhead: 2,
+      // Too little history: 15 minutes a visit.
+      estimatedWaitMinutes: 30,
     });
     expect(prisma.appointment.count).toHaveBeenCalledWith({
       where: {
         status: 'CHECKED_IN',
         slot: { clinicId: CLINIC, doctorId: doctor.id },
-        OR: [{ checkedInAt: { lt: TODAY_9AM } }, { checkedInAt: TODAY_9AM, id: { lt: APPT } }],
+        OR: [
+          // Anyone moved to the front, then whoever checked in earlier.
+          { movedUpAt: { not: null } },
+          { movedUpAt: null, checkedInAt: { lt: TODAY_9AM } },
+          { movedUpAt: null, checkedInAt: TODAY_9AM, id: { lt: APPT } },
+        ],
       },
+    });
+  });
+
+  it('puts a patient who was moved up behind only those moved up after them', async () => {
+    const { prisma, service } = setup();
+    prisma.appointment.findUnique.mockResolvedValue({ ...mine('CHECKED_IN'), movedUpAt: NOW });
+    prisma.appointment.count.mockResolvedValue(0);
+    prisma.appointment.findMany.mockResolvedValue([]);
+
+    expect((await service.getPosition(alice, APPT, NOW)).peopleAhead).toBe(0);
+    expect(prisma.appointment.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        OR: [
+          { movedUpAt: { gt: NOW } },
+          { movedUpAt: NOW, checkedInAt: { lt: TODAY_9AM } },
+          { movedUpAt: NOW, checkedInAt: TODAY_9AM, id: { lt: APPT } },
+        ],
+      }),
     });
   });
 
   it('gives no count unless the patient is checked in', async () => {
     const { prisma, service } = setup();
     prisma.appointment.findUnique.mockResolvedValue(mine('BOOKED'));
-    expect((await service.getPosition(alice, APPT)).peopleAhead).toBeNull();
+    const position = await service.getPosition(alice, APPT);
+    expect(position.peopleAhead).toBeNull();
+    expect(position.estimatedWaitMinutes).toBeNull();
     expect(prisma.appointment.count).not.toHaveBeenCalled();
   });
 
@@ -250,11 +284,137 @@ describe('QueueService.getPosition', () => {
   });
 });
 
+describe('QueueService.averageVisitMinutes', () => {
+  const visit = (minutes: number) => ({
+    startedAt: new Date(NOW.getTime() - 60 * 60_000),
+    completedAt: new Date(NOW.getTime() - 60 * 60_000 + minutes * 60_000),
+  });
+
+  it("averages the doctor's visits of the last 30 days, rounded up", async () => {
+    const { prisma, service } = setup();
+    prisma.appointment.findMany.mockResolvedValue([visit(10), visit(12), visit(11), visit(9), visit(12)]);
+
+    expect(await service.averageVisitMinutes(doctor.id, NOW)).toBe(11);
+    expect(prisma.appointment.findMany).toHaveBeenCalledWith({
+      where: {
+        status: 'COMPLETED',
+        slot: { doctorId: doctor.id },
+        startedAt: { not: null },
+        completedAt: { gte: new Date('2026-10-06T10:00:00Z'), lte: NOW },
+      },
+      select: { startedAt: true, completedAt: true },
+    });
+  });
+
+  it('uses 15 minutes while the doctor has fewer than 5 visits', async () => {
+    const { prisma, service } = setup();
+    prisma.appointment.findMany.mockResolvedValue([visit(40), visit(40), visit(40), visit(40)]);
+    expect(await service.averageVisitMinutes(doctor.id, NOW)).toBe(15);
+  });
+});
+
+describe('QueueService.markNoShow', () => {
+  const waiting = (status = 'CHECKED_IN') => ({ status, slot: { clinicId: CLINIC } });
+
+  it('marks a checked-in patient as a no-show with the reason, and frees their follow-up', async () => {
+    const { prisma, audit, service } = setup();
+    prisma.appointment.findUnique.mockResolvedValue(waiting());
+
+    expect(await service.markNoShow(receptionist, APPT, 'Did not answer when called')).toBe(VIEW);
+    expect(prisma.appointment.updateMany).toHaveBeenCalledWith({
+      where: { id: APPT, status: 'CHECKED_IN' },
+      data: { noShowReason: 'Did not answer when called', status: 'NO_SHOW' },
+    });
+    expect(prisma.followUpRequest.updateMany).toHaveBeenCalledWith({
+      where: { bookedAppointmentId: APPT },
+      data: { bookedAppointmentId: null },
+    });
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'appointment.no_show', outcome: 'SUCCESS' }),
+      prisma,
+    );
+  });
+
+  it('refuses a patient who is not waiting', async () => {
+    const { prisma, service } = setup();
+    prisma.appointment.findUnique.mockResolvedValue(waiting('IN_CONSULTATION'));
+    expect((await apiError(service.markNoShow(receptionist, APPT, 'x'))).code).toBe(
+      'INVALID_TRANSITION',
+    );
+    expect(prisma.appointment.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("answers 'not found' to a receptionist of another clinic, and audits it", async () => {
+    const { prisma, audit, service } = setup();
+    prisma.appointment.findUnique.mockResolvedValue(waiting());
+    prisma.staffClinic.findUnique.mockResolvedValue(null);
+    expect((await apiError(service.markNoShow(receptionist, APPT, 'x'))).code).toBe('NOT_FOUND');
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'appointment.no_show', outcome: 'DENIED' }),
+    );
+  });
+});
+
+describe('QueueService.moveToFront', () => {
+  const waiting = (status = 'CHECKED_IN') => ({ status, slot: { clinicId: CLINIC } });
+
+  it('moves a waiting patient to the front with the reason, and audits it', async () => {
+    const { prisma, audit, service } = setup();
+    prisma.appointment.findUnique.mockResolvedValue(waiting());
+
+    expect(await service.moveToFront(receptionist, APPT, 'Elderly, feeling faint', NOW)).toBe(VIEW);
+    expect(prisma.appointment.updateMany).toHaveBeenCalledWith({
+      where: { id: APPT, status: 'CHECKED_IN' },
+      data: { movedUpAt: NOW, moveUpReason: 'Elderly, feeling faint' },
+    });
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'queue.move_up',
+        outcome: 'SUCCESS',
+        details: { reason: 'Elderly, feeling faint' },
+      }),
+      prisma,
+    );
+  });
+
+  it('refuses a patient who is not waiting', async () => {
+    const { prisma, service } = setup();
+    prisma.appointment.findUnique.mockResolvedValue(waiting('IN_CONSULTATION'));
+    expect((await apiError(service.moveToFront(receptionist, APPT, 'x', NOW))).code).toBe(
+      'INVALID_TRANSITION',
+    );
+    expect(prisma.appointment.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the doctor called the patient in meanwhile', async () => {
+    const { prisma, service } = setup();
+    prisma.appointment.findUnique.mockResolvedValue(waiting());
+    prisma.appointment.updateMany.mockResolvedValue({ count: 0 });
+    expect((await apiError(service.moveToFront(receptionist, APPT, 'x', NOW))).code).toBe(
+      'INVALID_TRANSITION',
+    );
+  });
+
+  it("answers 'not found' to a receptionist of another clinic, and audits it", async () => {
+    const { prisma, audit, service } = setup();
+    prisma.appointment.findUnique.mockResolvedValue(waiting());
+    prisma.staffClinic.findUnique.mockResolvedValue(null);
+    expect((await apiError(service.moveToFront(receptionist, APPT, 'x', NOW))).code).toBe(
+      'NOT_FOUND',
+    );
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'queue.move_up', outcome: 'DENIED' }),
+    );
+  });
+});
+
 describe('QueueService.getClinicQueue', () => {
   const item = (id: string, startedAt: Date | null) => ({
     id,
     checkedInAt: TODAY_9AM,
     startedAt,
+    movedUpAt: null,
+    moveUpReason: null,
     patient: { name: 'Test Patient' },
     slot: { doctor: { id: doctor.id, name: 'Dr. Test' } },
   });

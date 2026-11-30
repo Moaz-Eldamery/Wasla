@@ -18,6 +18,7 @@ import { completeVisit, getVisitNotes, type Appointment } from '../../lib/api.ts
 import { color } from '../../theme.ts'
 import { formatTime } from '../../time.ts'
 import { currentLanguage, errorMessage } from '../../translations/i18n.ts'
+import { FollowUpSection } from './FollowUpSection.tsx'
 import { NotesEditor } from './NotesEditor.tsx'
 import { TestsSection } from './TestsSection.tsx'
 
@@ -34,7 +35,7 @@ export function VisitPanel({ appointment, onClose, onToast, onFinished }: VisitP
   const { t } = useTranslation()
   const lang = currentLanguage()
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<'notes' | 'tests'>('notes')
+  const [tab, setTab] = useState<'notes' | 'tests' | 'followUp'>('notes')
   const [confirmNoNotes, setConfirmNoNotes] = useState(false)
 
   const finish = useMutation({
@@ -105,12 +106,15 @@ export function VisitPanel({ appointment, onClose, onToast, onFinished }: VisitP
       <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ px: 1.5, borderBottom: `1px solid ${color.rule}` }}>
         <Tab value="notes" label={t('visit.tabNotes')} />
         <Tab value="tests" label={t('visit.tabTests')} />
+        <Tab value="followUp" label={t('visit.tabFollowUp')} />
       </Tabs>
       <Box sx={{ flex: 1, overflowY: { lg: 'auto' }, p: 2.5 }} role="tabpanel">
         {tab === 'notes' ? (
           <NotesEditor key={appointment.id} appointmentId={appointment.id} onToast={onToast} />
-        ) : (
+        ) : tab === 'tests' ? (
           <TestsSection appointment={appointment} onToast={onToast} />
+        ) : (
+          <FollowUpSection appointment={appointment} onToast={onToast} />
         )}
       </Box>
 

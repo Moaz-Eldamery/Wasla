@@ -53,6 +53,147 @@ Changes: none
 
 > do you have the jira mcp server open? https://nourelghaly-csce3701.atlassian.net/jira/software/projects/KAN/boards/2?filter=&groupBy=none
 
+## 2026-11-30 15:36 +0200 · Moaz Mohamed
+Changes: 2026-11-30 15:36
+
+> [Image #1] can you fix this issue
+
+## 2026-11-30 15:33 +0200 · Moaz Mohamed
+Changes: none
+
+> did you do a pull request
+
+## 2026-11-30 12:35 +0200 · Moaz Mohamed
+Changes: none
+
+> continue
+
+## 2026-11-30 12:12 +0200 · Moaz Mohamed
+Changes: none
+
+> for the kans assigned to me you said it is assigned to none. so can oyu make it assigned to me (Moaz)
+
+## 2026-11-30 12:00 +0200 · Moaz Mohamed
+Changes: none
+
+> can you also while you are wokring update the jira board by moving teh tickets from a place to another if it is done with that stage
+
+## 2026-11-30 11:51 +0200 · Moaz Mohamed
+Changes: 2026-11-30 12:06, 2026-11-30 12:12, 2026-11-30 12:20, 2026-11-30 12:27
+
+> start working on KAN-26, KAN-31, KAN-55, and KAN-56. for each one create a commit and then after you finish send a pull request and i will approve it
+
+## 2026-11-30 11:49 +0200 · Moaz Mohamed
+Changes: none
+
+> what of these are for the dashboard
+
+## 2026-11-30 11:48 +0200 · Moaz Mohamed
+Changes: none
+
+> give me spicif KAN numbers
+
+## 2026-11-30 11:47 +0200 · Moaz Mohamed
+Changes: none
+
+> hey claude what is still missing in the dashboard of wasla
+
+## 2026-11-24 15:24 +0200 · Moaz Mohamed
+Changes: 2026-11-24 16:02, 2026-11-24 16:04
+
+> ok start working on KAN-28, KAN-42, and KAN-43
+
+## 2026-11-24 15:22 +0200 · Moaz Mohamed
+Changes: none
+
+> can you check the jira board and tell me what tasks are missing in the dashboard
+
+## 2026-11-18 10:43 +0200 · Moaz Mohamed
+Changes: none
+
+> does that mean that github tests the app for every pull requist done. and what exactly does it test. be breif
+
+## 2026-11-18 10:41 +0200 · Moaz Mohamed
+Changes: none
+
+> what programminglanguages did we use
+
+## 2026-11-18 10:21 +0200 · Moaz Mohamed
+Changes: none
+
+> tell me what are the tests like what they generally did
+
+## 2026-11-18 10:19 +0200 · Moaz Mohamed
+Changes: none
+
+> how did we do the test cases answer fast and breif like what types and etc
+
+## 2026-11-18 09:05 +0200 · Moaz Mohamed
+Changes: none
+
+> what is the email of Dr. Hassan Tarek El-Sayed
+
+## 2026-11-18 08:44 +0200 · Moaz Mohamed
+Changes: 2026-11-18 08:46
+
+> when i book a new booking in the demp patient it does not appear in the my visits window nor in the resiptionist dashboard
+
+## 2026-11-18 08:19 +0200 · Moaz Mohamed
+Changes: 2026-11-18 08:24
+
+> i can not login for patients ni the patient's app
+
+## 2026-11-18 07:49 +0200 · Moaz Mohamed
+Changes: none
+
+> [Image #1] help
+
+(Screenshot of the Expo terminal: a call stack at apps/patient-app/app/(tabs)/visit.tsx:274:27 inside useMemo, then repeated "iOS ERROR You need to be signed in to Expo Go and Expo CLI to open your project. Run \"npx expo login\" on your computer to sign in with Expo CLI.")
+
+## 2026-11-18 07:30 +0200 · Moaz Mohamed
+Changes: 2026-11-18 07:30
+
+> i want to run the patients app on my iphone how can i do that
+
+## 2026-11-17 20:30 +0200 · Moaz Mohamed
+Changes: none
+
+> i can not type to the ai bot in the patient chatbot page
+
+## 2026-11-17 20:24 +0200 · Moaz Mohamed
+Changes: none
+
+> Jemini key= [REDACTED]    [REDACTED]  use them for ai feature ok
+
+## 2026-11-17 20:18 +0200 · Moaz Mohamed
+Changes: none
+
+> what about push e38f865 it should allow chatbot to work is it allowed to work
+
+## 2026-11-17 19:54 +0200 · Moaz Mohamed
+Changes: 2026-11-17 19:55
+
+> i can not login to the app from the browser using the credintials you gave me
+
+## 2026-11-17 19:17 +0200 · Moaz Mohamed
+Changes: 2026-11-17 19:35
+
+> i can not login using the credinital you gave me. + last time i used to run the app on the browser. why can't i do that now
+
+## 2026-11-17 18:45 +0200 · Moaz Mohamed
+Changes: none
+
+> can you now run the website and the app
+
+## 2026-11-17 18:41 +0200 · Moaz Mohamed
+Changes: 2026-11-17 18:42
+
+> can you create the sh file that makes both the website and the app run in one single command?
+
+## 2026-11-17 15:45 +0200 · Moaz Mohamed
+Changes: none
+
+> can you run the webstie and the app
 ## 2026-11-18 02:26 +0200 · omaima-elshaib
 Changes: 2026-11-18 02:26 +0200
 

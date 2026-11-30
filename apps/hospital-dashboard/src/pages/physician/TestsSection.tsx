@@ -14,7 +14,7 @@ import Typography from '@mui/material/Typography'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { TestStatusChip } from '../../components/StatusChip.tsx'
+import { TestStatusChip, UrgentChip } from '../../components/StatusChip.tsx'
 import {
   downloadTestResult,
   listDepartments,
@@ -97,8 +97,14 @@ export function TestsSection({ appointment, onToast }: { appointment: Appointmen
             >
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
                 <Typography sx={{ fontWeight: 600, flex: 1, minWidth: 0 }} dir="auto">{test.testName}</Typography>
+                {test.urgent && <UrgentChip />}
                 <TestStatusChip status={test.status} />
               </Box>
+              {test.urgent && test.urgentReason && (
+                <Typography variant="body2" sx={{ color: color.now, fontWeight: 600 }}>
+                  {t('tests.urgentFromLab', { reason: test.urgentReason })}
+                </Typography>
+              )}
               <Typography variant="body2" sx={{ color: color.muted }}>
                 {localized(test.clinic.name, lang)} · {t('tests.orderedAt', { time: formatTime(test.orderedAt, lang) })}
                 {test.file && <> · {t('tests.fileInfo', { file: test.file.fileName, size: formatBytes(test.file.sizeBytes) })}</>}

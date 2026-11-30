@@ -28,11 +28,11 @@ patient-app / hospital-dashboard
 - **Core service:** NestJS + TypeScript, modular monolith (six modules), Socket.IO for live updates, transactional outbox in Postgres with a poller inside the core for async work. No Redis.
 - **AI service:** Python FastAPI, Claude API for every answer. Google Gemini makes the admin chatbot's knowledge-base embeddings (stored with pgvector) and nothing else. Reachable only from the core, never from the internet.
 - **Database:** PostgreSQL 16 + pgvector, Prisma. One clinical database with `auth` and `core` schemas, plus a separate `wasla_ai` database. Each service has its own DB user (see `schema.md`).
-- **Mobile app:** React Native + Expo (expo-router), i18next. `expo-file-system` and `expo-sharing` open and share released result files.
+- **Mobile app:** React Native + Expo (expo-router), i18next. `expo-file-system` and `expo-sharing` open and share released result files. `react-native-web` lets it run in a browser (`expo start --web`).
 - **Website:** React + Vite, MUI, TanStack Query, i18next.
 - **Tooling:** Node 24 LTS (at least 24.18, pinned in `.nvmrc`), pnpm monorepo, Docker Compose, GitHub Actions. Prism 5.16 serves the mock API from `contracts/openapi.yaml` plus the drafts in `contracts/drafts/` (`pnpm mock`, through `contracts/mock.mjs`); it needs Node 24.18 or newer.
 - **Lint and tests:**
-  - auth, core and the dashboard: oxlint and Vitest.
+  - auth, core and the dashboard: oxlint and Vitest. The dashboard also runs `axe-core` over every screen in its tests (KAN-31).
   - patient app: oxlint and Jest (jest-expo).
   - AI service: ruff and pytest.
   - Every JS/TS package has `lint` and `test` scripts. The root `pnpm lint` and `pnpm test` run them all.
@@ -57,6 +57,7 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 ├── changelog.md                 every change, newest at the top (format in CLAUDE.md)
 ├── prompt_log.md                every prompt, newest at the top (format in CLAUDE.md)
 ├── README.md                    how to run, test and mock the system
+├── dev.sh                       one command to run the backend (Docker), the website and the patient app
 ├── package.json                 pnpm workspace root: lint, test, build, mock, db:migrate, db:seed scripts
 ├── .nvmrc                       Node version for everyone and CI (24 LTS)
 ├── pnpm-workspace.yaml          which folders are JS/TS workspaces; which deps may run install scripts
@@ -96,6 +97,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │   └── hospital-dashboard/      Vite + React, MUI, TanStack Query, i18next
 │       └── src/                 App.tsx (routes), LoginPage, session, theme, time helpers
 │           ├── pages/           one folder per role: receptionist/ physician/ lab/ admin/
+│           │                    (receptionist: today, walk-ins and doctor schedules;
+│           │                    physician: the day, the visit, follow-ups and the to-do list)
 │           ├── components/      UI pieces several roles share: AppShell, DayBook, QueuePanel, StatusChip, NotAllowed
 │           ├── lib/             api.ts, socket.ts, api-types.ts: the ONLY backend calls
 │           └── translations/    ar.json, en.json, i18n.ts
@@ -106,17 +109,25 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       ├── authentication/  login, OTP + simulated SMS, sessions, logout,
     │       │                    recovery, lockout, rate limits
     │       ├── authorization/   the check Traefik calls on every request (fails closed)
-    │       └── identity/        registration, profiles, staff accounts
+    │       └── identity/        registration, walk-in patients (receptionists), profiles,
+    │                            staff accounts
     ├── core/                    the Core Backend (NestJS)
     │   └── src/
     │       ├── modules/         appointments/  queue-checkin/  clinical-care/
     │       │                    patient-journey/  notifications/  admin-reporting/
+    │       │                    appointments: also schedule.controller.ts, schedule.service.ts,
+    │       │                    schedule.views.ts (KAN-28) and follow-ups.controller.ts,
+    │       │                    follow-ups.service.ts (KAN-43), with their dto/ files and tests;
+    │       │                    bookWalkIn() for walk-ins (KAN-42)
+    │       │                    queue-checkin: the walk-in endpoint and its ticket (KAN-42)
     │       │                    clinical-care: clinical.module.ts, clinical.controller.ts,
     │       │                    clinical.service.ts, clinical.dto.ts, clinical.views.ts,
     │       │                    result-upload.ts and their unit tests (KAN-10)
     │       │                    visit-notes.controller.ts, visit-notes.service.ts,
     │       │                    visit-notes.dto.ts, visit-notes.views.ts and
     │       │                    visit-notes.service.spec.ts (KAN-11)
+    │       │                    doctor-todo.controller.ts, doctor-todo.service.ts and its
+    │       │                    test (KAN-43); imports the appointments module for follow-ups
     │       │                    result-explanations.controller.ts, result-explanations.service.ts,
     │       │                    result-explanations.dto.ts, result-explanations.views.ts and
     │       │                    result-explanations.service.spec.ts (KAN-51)
@@ -164,7 +175,7 @@ MinIO (result files) and monitoring (Uptime Kuma) have no folder: they are entri
 - **Gateway routes:**
   - `/auth` and `/auth/*` go to the auth service, with no auth check, so login works without a session.
   - Everything else goes to the core, after the `auth-check` forward-auth to `auth:3000/auth/check`.
-- **Middlewares on every route:** `strip-identity` (drops any `X-User-*` header the client sends), `rate-limit` (per IP) and `body-limit` (11 MB).
+- **Middlewares on every route:** `cors` (first; answers browser preflights and allows only the origins in `CORS_ORIGINS`, by default the patient app on Expo web at localhost:8081/8082), `strip-identity` (drops any `X-User-*` header the client sends), `rate-limit` (per IP) and `body-limit` (11 MB).
 - **Startup order:** the core doesn't wait for the AI service, because it has to work without it. `minio-init` creates the private results bucket once and exits.
 - **Images:** each image builds from the repo root with the service's own `Dockerfile`, so the auth and core images can use the pnpm workspace lockfile.
 

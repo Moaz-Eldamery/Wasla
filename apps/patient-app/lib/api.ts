@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { Directory, File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
 import type { components } from './api-types';
 
 export type ErrorCode = components['schemas']['ErrorCode'];
@@ -58,8 +59,14 @@ export class ApiClientError extends Error {
  * Resolves the API gateway URL.
  * Defaults to http://localhost:8080 (the local Traefik gateway).
  * Set EXPO_PUBLIC_API_URL=http://localhost:4010 to use `pnpm mock`.
+ * On a phone or emulator "localhost" is the device itself, so a localhost URL
+ * is pointed at the computer the app was loaded from instead.
  */
 export function getApiBaseUrl(): string {
+  return toDevHost(configuredApiUrl());
+}
+
+function configuredApiUrl(): string {
   const fromEnv = process.env.EXPO_PUBLIC_API_URL;
   if (fromEnv && fromEnv.trim().length > 0) {
     return fromEnv.replace(/\/+$/, '');
@@ -69,6 +76,19 @@ export function getApiBaseUrl(): string {
     return extraUrl.replace(/\/+$/, '');
   }
   return 'http://localhost:8080';
+}
+
+/**
+ * Swaps a localhost URL's host for the dev server's host (Expo's hostUri,
+ * e.g. "192.168.1.5:8081"). It follows the computer's current address, so it
+ * keeps working when the computer changes networks. Not on web, where
+ * localhost already is the computer.
+ */
+function toDevHost(url: string): string {
+  if (Platform.OS === 'web') return url;
+  const devHost = Constants.expoConfig?.hostUri?.split(':')[0];
+  if (!devHost) return url;
+  return url.replace(/^(https?:\/\/)(localhost|127\.0\.0\.1)(?=[:/]|$)/, `$1${devHost}`);
 }
 
 let sessionToken: string | null = null;
