@@ -245,6 +245,11 @@ export default function VisitScreen() {
                 {formatCairoDateTime(selectedVisit.startsAt, lang)} ·{' '}
                 {pickLocalized(selectedVisit.clinic.name, lang)}
               </Text>
+              {selectedVisit.rescheduleReason ? (
+                <Text style={[styles.visitMeta, rtl && styles.textRtl]} testID="visit-moved">
+                  {t('visit.moved', { reason: selectedVisit.rescheduleReason })}
+                </Text>
+              ) : null}
 
               <View style={styles.divider} />
 

@@ -184,11 +184,28 @@ A patient's booking of a slot, and the visit that follows. There is no queue tab
 | moved_up_at | timestamptz | yes | when a receptionist last moved this waiting patient to the front of their doctor's line (KAN-55) |
 | move_up_reason | text | yes | the reason they gave; shown on the queue board |
 | series_id | uuid | yes | → `core.appointment_series.id` (`ON DELETE SET NULL`), the repeating series it was booked in (KAN-60); indexed |
+| rescheduled_at | timestamptz | yes | when a receptionist moved it to another slot because its doctor is away (KAN-54) |
+| reschedule_reason | text | yes | the absence's reason; the patient sees it with the new time |
 | updated_at | timestamptz | no | |
 
 Indexes / constraints:
 - `patient_id`; `slot_id`; (`status`, `checked_in_at`)
 - **unique `slot_id` where `status <> 'CANCELLED'`** (raw SQL): one active booking per slot, enforced by the database
+
+### core.doctor_absences
+A doctor away for some Cairo days (KAN-54). Marking it blocks the doctor's free slots in those days.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| doctor_id | uuid | no | → `auth.accounts.id` |
+| from_day | date | no | first Cairo day away |
+| to_day | date | no | last Cairo day away, included; not before `from_day` (raw SQL check) |
+| reason | text | no | 1 to 300 characters (checked by the API); put on the blocked slots and on each booking moved |
+| recorded_by_id | uuid | no | → `auth.accounts.id`, the receptionist |
+| created_at | timestamptz | no | default now |
+
+Index: (`doctor_id`, `to_day`).
 
 ### core.appointment_series
 A repeating series of follow-up visits a receptionist booked from a visit (KAN-60). Each visit in it is a normal appointment with `series_id` set.
@@ -455,6 +472,7 @@ Prisma can't express these, so they are written by hand at the end of `database/
 
 - `20261106152244_staff_email_login`: checks `accounts_login_identifier` and `accounts_email_lowercase` on `auth.accounts` (see that table). It also gives staff accounts that existed before it a placeholder email, `staff-<id>@wasla.invalid`, to be replaced with the person's real work email.
 - `20261124133000_schedules_walk_ins_follow_ups`: check `slots_status_reason` on `core.slots` (see that table).
+- `20261130233000_doctor_absences`: check `doctor_absences_days` on `core.doctor_absences` (see that table).
 - `20261130231500_appointment_series`: checks `appointment_series_every_weeks` and `appointment_series_visits` on `core.appointment_series` (see that table).
 - `20261130230000_service_approvals`: check `service_approvals_decision` on `core.service_approvals` (see that table).
 - `20261130223000_document_templates`: revokes `UPDATE` and `DELETE` on `core.issued_documents` from `wasla_core`.

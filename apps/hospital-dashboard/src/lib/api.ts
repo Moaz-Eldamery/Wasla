@@ -48,6 +48,10 @@ export type ApprovalDecision = Schemas['ApprovalDecision']
 export type AppointmentSeries = Schemas['AppointmentSeries']
 export type SeriesBooking = Schemas['SeriesBooking']
 export type SeriesRequest = Schemas['SeriesRequest']
+export type DoctorAbsence = Schemas['DoctorAbsence']
+export type ClinicAbsences = Schemas['ClinicAbsences']
+export type AbsenceRequest = Schemas['AbsenceRequest']
+export type SlotSuggestion = Schemas['SlotSuggestion']
 
 // Admin screens: staff (auth service), hospital setup, statistics and the audit log (core).
 export type StaffMember = Schemas['StaffMember']
@@ -305,6 +309,22 @@ export async function getFollowUp(appointmentId: string): Promise<FollowUp | nul
 /** Asks the patient to come back in about `weeks` weeks; changes the request while it is still pending. */
 export function requestFollowUp(appointmentId: string, body: FollowUpRequest): Promise<FollowUp> {
   return request(`/appointments/${encodeURIComponent(appointmentId)}/follow-up`, { method: 'PUT', body })
+}
+
+// ---- doctor away (KAN-54)
+
+/** Absences of the clinic's doctors that aren't over, and the bookings to move with suggested slots. */
+export function getClinicAbsences(clinicId: string): Promise<ClinicAbsences> {
+  return request(`/clinics/${encodeURIComponent(clinicId)}/absences`)
+}
+
+export function markDoctorAway(clinicId: string, body: AbsenceRequest): Promise<{ absence: DoctorAbsence; blocked: number }> {
+  return request(`/clinics/${encodeURIComponent(clinicId)}/absences`, { method: 'POST', body })
+}
+
+/** Moves a booking whose doctor is away to another free slot of the department. */
+export function reassignAppointment(appointmentId: string, slotId: string): Promise<Appointment> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/reassign`, { method: 'POST', body: { slotId } })
 }
 
 // ---- repeating visits (KAN-60)

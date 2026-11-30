@@ -137,6 +137,14 @@ Only these moves are allowed. For example, a visit can't be completed before it 
 - **The patient only sees a result after the doctor releases it.** Before that they see "waiting for review", with no content.
 - On the phone, a released result is downloaded with the patient's session and saved only in the app's private cache. The patient can open it or share the file themselves. Saved results are deleted from the phone when the session ends (logout or expired session).
 
+### Doctor away (receptionist, KAN-54)
+- A receptionist marks one of their clinic's active doctors **away** from one Cairo day to another (both included, starting today or later, at most 60 days), with a reason.
+- The doctor's **free** future slots in those days are **blocked** with that reason, in every clinic: the doctor is away everywhere. Booked slots are not touched.
+- The **Doctor away** screen lists the clinic's doctors' absences that aren't over, and every patient of that clinic still booked (`BOOKED`, not started) with an away doctor, each with suggested free slots in the receptionist's clinics of the same department: up to 3 of **other doctors**, within a week of the visit and closest to its time, then up to 2 of the **same doctor** once they're back (within 30 days).
+- The receptionist **moves** a patient with one click. The visit keeps its identity and moves to the new slot; the patient sees the new time and the reason. A follow-up linked to it is pending again if the doctor changed (a follow-up is with one doctor); a referral stays linked (same department).
+- A booking nobody moves stays as it is. Marking away and moving are audited.
+- An absence can't be undone from this screen; blocked slots can be opened again one by one on **Doctor schedules**.
+
 ### Repeat visits (receptionist, KAN-60)
 - From a visit that took place or is still to come (not cancelled or a no-show), a receptionist of its clinic books a **series**: a visit every N weeks (1 to 52) after it, K times (2 to 12), with the **same doctor in the same clinic**.
 - For each date, Wasla books the doctor's free future slot that day closest to the first visit's time of day (the earlier one on a tie). A day with no free slot is **skipped** and listed, so the receptionist can add slots and book the rest. If no day has a free slot, nothing is booked.

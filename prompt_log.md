@@ -1,5 +1,5 @@
 ## 2026-11-30 22:24 +0200 · Moaz Mohamed
-Changes: none
+Changes: 2026-11-30 22:40, 2026-11-30 22:53, 2026-11-30 23:01, 2026-11-30 23:10, 2026-11-30 23:22
 
 > nvm claude continue the tasks you were doing as we agreed on before. dont forget to update teh jira as well
 
@@ -9,7 +9,7 @@ Changes: none
 > after you finish the current KAN you are working on, please unassign any KAN that is not yet done on the jira board
 
 ## 2026-11-30 22:06 +0200 · Moaz Mohamed
-Changes: none
+Changes: 2026-11-30 22:10
 
 > finish the current KAN you are working on and then stop ok there a slight change in plans
 

@@ -55,6 +55,7 @@ tags:
   - name: Referrals
   - name: Approvals
   - name: Series
+  - name: Absences
   - name: Queue
   - name: Journey
   - name: Visit notes
@@ -1938,6 +1939,117 @@ paths:
         '409':
           $ref: '#/components/responses/InvalidTransition'
 
+  /clinics/{clinicId}/absences:
+    get:
+      tags: [Absences]
+      summary: Doctors away, and the bookings to move
+      description: |
+        For a receptionist of the clinic (KAN-54): absences of the clinic's doctors that aren't over, and the clinic's
+        future `BOOKED` visits in them, each with suggested free slots in the receptionist's clinics of the same
+        department: up to 3 of other doctors within a week, closest to the visit's time, then up to 2 of the same
+        doctor after the absence.
+      operationId: getClinicAbsences
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+      responses:
+        '200':
+          description: Absences and bookings to move
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClinicAbsences'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Absences]
+      summary: Mark a doctor away
+      description: |
+        One of the clinic's active doctors, from `from` to `to` (Cairo days, both included, starting today or later,
+        at most 60 days), with a reason. The doctor's free future slots in those days are blocked in every clinic,
+        with the reason. Bookings already in those days stay until a receptionist moves them.
+      operationId: markDoctorAway
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceRequest'
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [absence, blocked]
+                properties:
+                  absence:
+                    $ref: '#/components/schemas/DoctorAbsence'
+                  blocked:
+                    type: integer
+                    description: How many free slots were blocked
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /appointments/{appointmentId}/reassign:
+    post:
+      tags: [Absences]
+      summary: Move a booking whose doctor is away
+      description: |
+        A receptionist of the booking's clinic moves a future `BOOKED` visit, whose doctor is away that day, to a free
+        future slot of the same department in one of their clinics. The visit keeps its ID; `rescheduledAt` and
+        `rescheduleReason` (the absence's reason) are set, and the patient sees them. A follow-up linked to it is
+        unlinked if the doctor changes.
+      operationId: reassignAppointment
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slotId]
+              properties:
+                slotId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Moved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
   /doctors/me/to-do:
     get:
       tags: [Follow-ups]
@@ -3769,6 +3881,13 @@ components:
         noShowReason:
           type: [string, 'null']
           description: Why the receptionist marked it as a no-show. Null otherwise.
+        rescheduledAt:
+          type: [string, 'null']
+          format: date-time
+          description: When staff moved it to another slot because its doctor is away (KAN-54). Null otherwise.
+        rescheduleReason:
+          type: [string, 'null']
+          description: Why it was moved (the absence's reason); the patient sees it with the new time.
 
     # ---- schedules
     SlotStatus:
@@ -3943,6 +4062,102 @@ components:
           description: Place in the doctor's line in this clinic; 1 is next
         peopleAhead:
           type: integer
+
+    # ---- doctor absences (KAN-54)
+    AbsenceRequest:
+      type: object
+      required: [doctorId, from, to, reason]
+      properties:
+        doctorId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: Shown to each patient whose visit is moved
+    DoctorAbsence:
+      type: object
+      required: [id, doctor, from, to, reason, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        doctor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    SlotSuggestion:
+      type: object
+      required: [slotId, startsAt, doctor, clinic, kind]
+      properties:
+        slotId:
+          type: string
+          format: uuid
+        startsAt:
+          type: string
+          format: date-time
+        doctor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        clinic:
+          $ref: '#/components/schemas/Clinic'
+        kind:
+          type: string
+          enum: [OTHER_DOCTOR, SAME_DOCTOR_LATER]
+    ClinicAbsences:
+      type: object
+      required: [absences, toMove]
+      properties:
+        absences:
+          type: array
+          items:
+            $ref: '#/components/schemas/DoctorAbsence'
+        toMove:
+          type: array
+          items:
+            type: object
+            required: [appointment, absenceId, reason, suggestions]
+            properties:
+              appointment:
+                $ref: '#/components/schemas/Appointment'
+              absenceId:
+                type: string
+                format: uuid
+              reason:
+                type: string
+              suggestions:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SlotSuggestion'
 
     # ---- repeating visits (KAN-60)
     SeriesRequest:
@@ -5030,6 +5245,8 @@ components:
         - APPROVAL_REQUESTED
         - APPROVAL_DECIDED
         - SERIES_CHANGED
+        - DOCTOR_AWAY
+        - APPOINTMENT_MOVED
         - OTHER
       description: What happened, grouped from the dotted names the services store (`auth.login`,
         `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record

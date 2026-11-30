@@ -1022,6 +1022,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clinics/{clinicId}/absences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Doctors away, and the bookings to move
+         * @description For a receptionist of the clinic (KAN-54): absences of the clinic's doctors that aren't over, and the clinic's
+         *     future `BOOKED` visits in them, each with suggested free slots in the receptionist's clinics of the same
+         *     department: up to 3 of other doctors within a week, closest to the visit's time, then up to 2 of the same
+         *     doctor after the absence.
+         */
+        get: operations["getClinicAbsences"];
+        put?: never;
+        /**
+         * Mark a doctor away
+         * @description One of the clinic's active doctors, from `from` to `to` (Cairo days, both included, starting today or later,
+         *     at most 60 days), with a reason. The doctor's free future slots in those days are blocked in every clinic,
+         *     with the reason. Bookings already in those days stay until a receptionist moves them.
+         */
+        post: operations["markDoctorAway"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{appointmentId}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a booking whose doctor is away
+         * @description A receptionist of the booking's clinic moves a future `BOOKED` visit, whose doctor is away that day, to a free
+         *     future slot of the same department in one of their clinics. The visit keeps its ID; `rescheduledAt` and
+         *     `rescheduleReason` (the absence's reason) are set, and the patient sees them. A follow-up linked to it is
+         *     unlinked if the doctor changes.
+         */
+        post: operations["reassignAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/doctors/me/to-do": {
         parameters: {
             query?: never;
@@ -1694,6 +1746,13 @@ export interface components {
             cancelReason?: string | null;
             /** @description Why the receptionist marked it as a no-show. Null otherwise. */
             noShowReason?: string | null;
+            /**
+             * Format: date-time
+             * @description When staff moved it to another slot because its doctor is away (KAN-54). Null otherwise.
+             */
+            rescheduledAt?: string | null;
+            /** @description Why it was moved (the absence's reason); the patient sees it with the new time. */
+            rescheduleReason?: string | null;
         };
         /** @enum {string} */
         SlotStatus: "OPEN" | "BLOCKED" | "CANCELLED";
@@ -1781,6 +1840,56 @@ export interface components {
             /** @description Place in the doctor's line in this clinic; 1 is next */
             queueNumber: number;
             peopleAhead: number;
+        };
+        AbsenceRequest: {
+            /** Format: uuid */
+            doctorId: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Shown to each patient whose visit is moved */
+            reason: string;
+        };
+        DoctorAbsence: {
+            /** Format: uuid */
+            id: string;
+            doctor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            reason: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SlotSuggestion: {
+            /** Format: uuid */
+            slotId: string;
+            /** Format: date-time */
+            startsAt: string;
+            doctor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            clinic: components["schemas"]["Clinic"];
+            /** @enum {string} */
+            kind: "OTHER_DOCTOR" | "SAME_DOCTOR_LATER";
+        };
+        ClinicAbsences: {
+            absences: components["schemas"]["DoctorAbsence"][];
+            toMove: {
+                appointment: components["schemas"]["Appointment"];
+                /** Format: uuid */
+                absenceId: string;
+                reason: string;
+                suggestions: components["schemas"]["SlotSuggestion"][];
+            }[];
         };
         SeriesRequest: {
             everyWeeks: number;
@@ -2305,7 +2414,7 @@ export interface components {
          * @description What happened, grouped from the dotted names the services store (`auth.login`, `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record (appointment, queue, journey, test). `OTHER` is a stored name the core does not group yet. The mapping is in `services/core/src/modules/admin-reporting/audit-actions.ts`.
          * @enum {string}
          */
-        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "QUEUE_MOVED" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "DOCUMENT_ISSUED" | "TEMPLATE_CHANGED" | "REFERRAL_CHANGED" | "APPROVAL_REQUESTED" | "APPROVAL_DECIDED" | "SERIES_CHANGED" | "OTHER";
+        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "QUEUE_MOVED" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "DOCUMENT_ISSUED" | "TEMPLATE_CHANGED" | "REFERRAL_CHANGED" | "APPROVAL_REQUESTED" | "APPROVAL_DECIDED" | "SERIES_CHANGED" | "DOCTOR_AWAY" | "APPOINTMENT_MOVED" | "OTHER";
         /** @enum {string} */
         AuditEntityType: "ACCOUNT" | "APPOINTMENT" | "SLOT" | "TEST_ORDER" | "DEPARTMENT" | "CLINIC";
         AuditEntry: {
@@ -4189,6 +4298,99 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppointmentSeries"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    getClinicAbsences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinicId: components["parameters"]["ClinicId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Absences and bookings to move */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicAbsences"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    markDoctorAway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinicId: components["parameters"]["ClinicId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbsenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        absence: components["schemas"]["DoctorAbsence"];
+                        /** @description How many free slots were blocked */
+                        blocked: number;
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reassignAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    slotId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Moved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
                 };
             };
             400: components["responses"]["ValidationError"];

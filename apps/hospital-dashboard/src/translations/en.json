@@ -58,7 +58,8 @@
       "label": "Reception screens",
       "today": "Today",
       "schedule": "Doctor schedules",
-      "referrals": "Referrals"
+      "referrals": "Referrals",
+      "absences": "Doctor away"
     }
   },
   "daybook": {
@@ -606,7 +607,9 @@
       "REFERRAL_CHANGED": "Referral made, booked or cancelled",
       "APPROVAL_REQUESTED": "Approval asked for",
       "APPROVAL_DECIDED": "Approval decided",
-      "SERIES_CHANGED": "Repeat visits booked or cancelled"
+      "SERIES_CHANGED": "Repeat visits booked or cancelled",
+      "DOCTOR_AWAY": "Doctor marked away",
+      "APPOINTMENT_MOVED": "Appointment moved (doctor away)"
     }
   },
   "walkIn": {
@@ -872,5 +875,25 @@
     "cancelConfirm_other": "Cancel {{count}} upcoming visits",
     "cancelled": "Series cancelled.",
     "close": "Close"
+  },
+  "absence": {
+    "title": "Doctor away",
+    "intro": "Mark a doctor away for some days. Their free slots those days are blocked in every clinic, and patients already booked are listed here to move.",
+    "doctor": "Doctor",
+    "chooseDoctor": "Choose a doctor.",
+    "from": "From",
+    "to": "To (included)",
+    "backwards": "The last day can’t be before the first.",
+    "reasonHint": "Patients you move see this with their new time.",
+    "mark": "Mark away",
+    "marked_one": "{{name}} is marked away; {{count}} free slot blocked.",
+    "marked_other": "{{name}} is marked away; {{count}} free slots blocked.",
+    "toMoveTitle": "Patients to move",
+    "listLabel": "Doctors away",
+    "away": "{{name}} away {{from}} – {{to}}: {{reason}}",
+    "nothingToMove": "No booked patients to move.",
+    "noSuggestions": "No free slot in this department soon. Add slots on Doctor schedules, or leave the booking as it is.",
+    "moveTo": "Move {{name}} to {{doctor}}, {{when}}",
+    "moved": "{{name}} moved to {{doctor}}, {{when}}."
   }
 }

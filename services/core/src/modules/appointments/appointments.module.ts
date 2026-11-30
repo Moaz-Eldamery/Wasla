@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AbsencesController } from './absences.controller.js';
+import { AbsencesService } from './absences.service.js';
 import { AppointmentsController } from './appointments.controller.js';
 import { AppointmentsService } from './appointments.service.js';
 import { CatalogController } from './catalog.controller.js';
@@ -12,8 +14,8 @@ import { ScheduleController } from './schedule.controller.js';
 import { ScheduleService } from './schedule.service.js';
 
 @Module({
-  controllers: [CatalogController, AppointmentsController, ScheduleController, FollowUpsController, ReferralsController, SeriesController],
-  providers: [AppointmentsService, ScheduleService, FollowUpsService, ReferralsService, SeriesService],
+  controllers: [CatalogController, AppointmentsController, ScheduleController, FollowUpsController, ReferralsController, SeriesController, AbsencesController],
+  providers: [AppointmentsService, ScheduleService, FollowUpsService, ReferralsService, SeriesService, AbsencesService],
   exports: [AppointmentsService, FollowUpsService],
 })
 export class AppointmentsModule {}

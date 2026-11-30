@@ -91,7 +91,7 @@ export function useClinicDoctors(clinic: Clinic | undefined) {
   })
 }
 
-/** Today | Schedule | Referrals: the receptionist's screens, keeping the chosen clinic. */
+/** Today | Schedule | Referrals | Doctor away: the receptionist's screens, keeping the chosen clinic. */
 export function ReceptionTabs({ actions }: { actions?: ReactNode }) {
   const { t } = useTranslation()
   const [params] = useSearchParams()
@@ -101,6 +101,7 @@ export function ReceptionTabs({ actions }: { actions?: ReactNode }) {
     { to: '/reception', label: t('reception.tabs.today'), end: true },
     { to: '/reception/schedule', label: t('reception.tabs.schedule'), end: false },
     { to: '/reception/referrals', label: t('reception.tabs.referrals'), end: false },
+    { to: '/reception/absences', label: t('reception.tabs.absences'), end: false },
   ]
   return (
     <Box

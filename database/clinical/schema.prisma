@@ -88,6 +88,8 @@ model Account {
   seriesAsPatient    AppointmentSeries[] @relation("SeriesPatient")
   seriesAsDoctor     AppointmentSeries[] @relation("SeriesDoctor")
   seriesCreated      AppointmentSeries[] @relation("SeriesCreatedBy")
+  absences           DoctorAbsence[]     @relation("AbsenceDoctor")
+  absencesRecorded   DoctorAbsence[]     @relation("AbsenceRecordedBy")
 
   @@map("accounts")
   @@schema("auth")
@@ -284,6 +286,10 @@ model Appointment {
   moveUpReason String?           @map("move_up_reason")
   // KAN-60: the repeating series this visit was booked in, if any.
   seriesId     String?           @map("series_id") @db.Uuid
+  // KAN-54: when staff moved this booking to another slot because its doctor
+  // is away, and why. The patient sees the reason with the new time.
+  rescheduledAt    DateTime?     @map("rescheduled_at") @db.Timestamptz(3)
+  rescheduleReason String?       @map("reschedule_reason")
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   patient           Account            @relation(fields: [patientId], references: [id])
@@ -580,5 +586,25 @@ model AppointmentSeries {
 
   @@index([sourceAppointmentId])
   @@map("appointment_series")
+  @@schema("core")
+}
+
+// KAN-54: a doctor is away for these Cairo days (both included). Marking it
+// blocks the doctor's free slots in those days; bookings in them are listed
+// for receptionists to move.
+model DoctorAbsence {
+  id           String   @id @default(uuid()) @db.Uuid
+  doctorId     String   @map("doctor_id") @db.Uuid
+  fromDay      DateTime @map("from_day") @db.Date
+  toDay        DateTime @map("to_day") @db.Date
+  reason       String
+  recordedById String   @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  doctor     Account @relation("AbsenceDoctor", fields: [doctorId], references: [id])
+  recordedBy Account @relation("AbsenceRecordedBy", fields: [recordedById], references: [id])
+
+  @@index([doctorId, toDay])
+  @@map("doctor_absences")
   @@schema("core")
 }
