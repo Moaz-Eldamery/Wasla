@@ -111,17 +111,24 @@
     "pastVisitsSectionTitle": "الزيارات السابقة",
     "noPastVisits": "ليس لديك زيارات سابقة بعد.",
     "selectVisitLabel": "اختر الزيارة",
-    "noSummaryForVisit": "لا يوجد ملخص لهذه الزيارة لأنها لم تتم."
+    "noSummaryForVisit": "لا يوجد ملخص لهذه الزيارة لأنها لم تتم.",
+    "explanationTitle": "شرح طبيبك",
+    "explanationNote": "وافق عليه طبيبك. ليس نصيحة طبية: اسأل طبيبك عمّا تعنيه النتيجة بالنسبة لك."
   },
   "assistant": {
     "tabTitle": "المساعد",
     "screenTitle": "المساعد",
     "name": "مساعد وصلة",
-    "greeting": "أهلاً! قريباً سأساعدك في معرفة القسم المناسب لأعراضك. لست متاحاً بعد. قريباً.",
+    "greeting": "أهلًا! صف أعراضك وسأقترح عليك القسم المناسب للحجز. لا أستطيع أن أحدد حالتك، فهذا دور الطبيب.",
     "emergencyBanner": "حالة طارئة؟ اتصل بـ {{number}}",
     "emergencyHint": "يتصل بالإسعاف",
-    "inputPlaceholder": "قريباً",
-    "sendButton": "إرسال"
+    "inputPlaceholder": "صف أعراضك",
+    "sendButton": "إرسال",
+    "inputLabel": "أعراضك",
+    "call": "اتصل بـ {{number}} الآن",
+    "book": "احجز في {{department}}",
+    "notAdvice": "هذه ليست نصيحة طبية ولا تشخيصًا.",
+    "unavailable": "المساعد غير متاح الآن. ما زال بإمكانك الحجز من تبويب الحجز. في حالات الطوارئ اتصل بـ {{number}}."
   },
   "status": {
     "BOOKED": "محجوز",

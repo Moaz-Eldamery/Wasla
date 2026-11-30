@@ -111,17 +111,24 @@
     "pastVisitsSectionTitle": "Past visits",
     "noPastVisits": "You have no past visits yet.",
     "selectVisitLabel": "Choose a visit",
-    "noSummaryForVisit": "This visit has no summary because it did not take place."
+    "noSummaryForVisit": "This visit has no summary because it did not take place.",
+    "explanationTitle": "Your doctor's explanation",
+    "explanationNote": "Approved by your doctor. Not medical advice: ask your doctor what the result means for you."
   },
   "assistant": {
     "tabTitle": "Assistant",
     "screenTitle": "Assistant",
     "name": "Wasla Assistant",
-    "greeting": "Hi! Soon I'll help you find the right department for your symptoms. I'm not available yet. Coming soon.",
+    "greeting": "Hi! Describe your symptoms and I'll suggest which department to book. I can't tell you what you have; the doctor will.",
     "emergencyBanner": "Emergency? Call {{number}}",
     "emergencyHint": "Calls the ambulance",
-    "inputPlaceholder": "Coming soon",
-    "sendButton": "Send"
+    "inputPlaceholder": "Describe your symptoms",
+    "sendButton": "Send",
+    "inputLabel": "Your symptoms",
+    "call": "Call {{number}} now",
+    "book": "Book {{department}}",
+    "notAdvice": "This is not medical advice or a diagnosis.",
+    "unavailable": "The assistant is unavailable right now. You can still book from the Book tab. If it's an emergency, call {{number}}."
   },
   "status": {
     "BOOKED": "Booked",

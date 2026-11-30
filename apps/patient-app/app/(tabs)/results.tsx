@@ -341,6 +341,20 @@ export default function ResultsScreen() {
                           {t('results.downloadedBanner', { fileName })}
                         </Text>
                       ) : null}
+
+                      {item.explanation ? (
+                        <View style={styles.explanation} testID={`explanation-${item.testId}`}>
+                          <Text style={[styles.explanationTitle, rtl && styles.textRtl]}>
+                            {t('results.explanationTitle')}
+                          </Text>
+                          <Text style={[styles.explanationText, rtl && styles.textRtl]}>
+                            {pickLocalized(item.explanation, lang)}
+                          </Text>
+                          <Text style={[styles.explanationNote, rtl && styles.textRtl]}>
+                            {t('results.explanationNote')}
+                          </Text>
+                        </View>
+                      ) : null}
                     </>
                   )}
                 </View>
@@ -620,5 +634,28 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#64748B',
     paddingVertical: 6,
+  },
+  explanation: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 10,
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    gap: 6,
+  },
+  explanationTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0B5CAB',
+  },
+  explanationText: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: '#1E293B',
+  },
+  explanationNote: {
+    fontSize: 12,
+    color: '#64748B',
   },
 });

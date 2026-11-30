@@ -30,12 +30,14 @@ import { isRtlLanguage, setAppLanguage } from './translations/i18n';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+const mockParams: { departmentId?: string } = {};
 
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     push: mockPush,
     replace: mockReplace,
   }),
+  useLocalSearchParams: () => mockParams,
   Redirect: ({ href }: { href: string }) => {
     const { Text } = jest.requireActual('react-native');
     return <Text testID="redirect-target">{href}</Text>;
@@ -620,25 +622,117 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
     });
   });
 
-  it('shows the assistant as coming soon, with input off and the emergency number one tap away', async () => {
-    setSession('live-token-abc', patientUser);
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-
-    await render(<AssistantScreen />);
-    expect(await screen.findByTestId('assistant-greeting')).toBeTruthy();
-    expect(screen.getByTestId('assistant-input').props.editable).toBe(false);
-    expect(screen.getByTestId('assistant-send').props.accessibilityState.disabled).toBe(true);
-
-    await fireEvent.press(screen.getByText('Emergency? Call 123'));
-    expect(openURL).toHaveBeenCalledWith('tel:123');
-    // Nothing is ever sent to the backend
-    expect(globalThis.fetch).not.toHaveBeenCalled();
-
-    await act(async () => {
-      await setAppLanguage('ar');
+  describe('assistant: symptom checker (KAN-46)', () => {
+    const DERM = '44444444-4444-4444-4444-444444444444';
+    const dermatology = department(DERM, 'Dermatology', 'الجلدية');
+    const answer = (outcome: string, en: string, extra: object = {}) => ({
+      outcome,
+      message: { en, ar: `ع: ${en}` },
+      department: null,
+      emergencyNumber: '123',
+      ...extra,
     });
-    expect(screen.getByText('حالة طارئة؟ اتصل بـ 123')).toBeTruthy();
-    openURL.mockRestore();
+    const ask = async (text: string) => {
+      await fireEvent.changeText(screen.getByTestId('assistant-input'), text);
+      await fireEvent.press(screen.getByTestId('assistant-send'));
+    };
+
+    beforeEach(() => setSession('live-token-abc', patientUser));
+
+    it('suggests a department, opens booking on it, and says it is not medical advice', async () => {
+      routeFetch({
+        'POST /assistant/symptom-check': answer(
+          'SUGGESTED',
+          'Dermatology is usually the right department for what you describe.',
+          { department: dermatology },
+        ),
+      });
+      await render(<AssistantScreen />);
+      expect(screen.getByTestId('assistant-send').props.accessibilityState.disabled).toBe(true);
+
+      await ask('  Itchy red rash on my arms  ');
+
+      expect(
+        await screen.findByText('Dermatology is usually the right department for what you describe.'),
+      ).toBeTruthy();
+      expect(screen.getByText('Itchy red rash on my arms')).toBeTruthy();
+      expect(screen.getByText('This is not medical advice or a diagnosis.')).toBeTruthy();
+      const [, init] = (globalThis.fetch as jest.Mock).mock.calls[0];
+      expect(JSON.parse(init.body)).toEqual({ symptoms: 'Itchy red rash on my arms' });
+
+      await fireEvent.press(screen.getByText('Book Dermatology'));
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/(tabs)/book',
+        params: { departmentId: DERM },
+      });
+    });
+
+    it('tells an urgent case to call 123 now, one tap away', async () => {
+      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+      routeFetch({
+        'POST /assistant/symptom-check': answer('URGENT', 'Your symptoms may need emergency care.'),
+      });
+      await render(<AssistantScreen />);
+
+      await ask('Crushing chest pain');
+
+      expect(await screen.findByTestId('assistant-answer-URGENT')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Call 123 now'));
+      expect(openURL).toHaveBeenCalledWith('tel:123');
+      expect(screen.queryByTestId('assistant-book')).toBeNull();
+    });
+
+    it('says when the assistant is down, and that booking and 123 still work', async () => {
+      routeFetch({
+        'POST /assistant/symptom-check': () =>
+          jsonResponse({ error: { code: 'AI_UNAVAILABLE', message: 'down' } }, 503),
+      });
+      await render(<AssistantScreen />);
+
+      await ask('Blocked nose');
+
+      expect(await screen.findByTestId('assistant-error')).toBeTruthy();
+      expect(screen.getByText(/You can still book from the Book tab/)).toBeTruthy();
+    });
+
+    it('keeps the emergency number one tap away, in Arabic too', async () => {
+      const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+      await render(<AssistantScreen />);
+
+      await fireEvent.press(screen.getByText('Emergency? Call 123'));
+      expect(openURL).toHaveBeenCalledWith('tel:123');
+      expect(globalThis.fetch).not.toHaveBeenCalled();
+
+      await act(async () => {
+        await setAppLanguage('ar');
+      });
+      expect(screen.getByText('حالة طارئة؟ اتصل بـ 123')).toBeTruthy();
+      expect(screen.getByText(/صف أعراضك وسأقترح عليك القسم المناسب/)).toBeTruthy();
+    });
+
+    it("opens the booking tab on the assistant's department", async () => {
+      const OTHER = '55555555-5555-5555-5555-555555555555';
+      mockParams.departmentId = DERM;
+      routeFetch({
+        'GET /departments?kind=CLINICAL': [department(OTHER, 'Cardiology', 'القلب'), dermatology],
+        [`GET /departments/${DERM}/doctors`]: [
+          doctorNamed('d-1', 'Dr. Laila Samir'),
+          doctorNamed('d-2', 'Dr. Hany Fawzy'),
+        ],
+      });
+      try {
+        await render(<BookScreen />);
+        await waitFor(() =>
+          expect(
+            (globalThis.fetch as jest.Mock).mock.calls.some(([url]) =>
+              String(url).endsWith(`/departments/${DERM}/doctors`),
+            ),
+          ).toBe(true),
+        );
+      } finally {
+        delete mockParams.departmentId;
+      }
+    });
   });
 
   describe('results and visit summary (KAN-16)', () => {
@@ -791,6 +885,35 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
       });
       expect(new File(saved.uri).exists).toBe(false);
       previewSpy.mockRestore();
+    });
+
+    it("shows the doctor's approved explanation under a released result", async () => {
+      (globalThis.fetch as jest.Mock)
+        .mockResolvedValueOnce(
+          jsonResponse([
+            {
+              ...releasedResult,
+              explanation: {
+                en: 'Your hemoglobin is 11.2 g/dL, a little below the usual range.',
+                ar: 'الهيموجلوبين 11.2 g/dL، أقل قليلًا من المعدل المعتاد.',
+              },
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(jsonResponse([]));
+
+      await render(<ResultsScreen />);
+
+      expect(
+        await screen.findByText('Your hemoglobin is 11.2 g/dL, a little below the usual range.'),
+      ).toBeTruthy();
+      expect(screen.getByText("Your doctor's explanation")).toBeTruthy();
+      expect(screen.getByText(/Not medical advice/)).toBeTruthy();
+
+      await act(async () => {
+        await setAppLanguage('ar');
+      });
+      expect(screen.getByText('الهيموجلوبين 11.2 g/dL، أقل قليلًا من المعدل المعتاد.')).toBeTruthy();
     });
 
     it('says when a summary is not ready yet and shows an error when a download is refused', async () => {

@@ -1,3 +1,8 @@
+## 2026-11-30 15:58 +0200 · NourElghaly
+Prompt: 2026-11-30 15:19 · NourElghaly
+What: KAN-46 patient app. The Assistant tab is now the symptom checker: the patient describes symptoms and sees the suggested department with a Book button that opens booking on it, an urgent "Call 123 now" answer, or "ask reception", each marked as not medical advice, with the 123 banner kept on top and nothing saved. Released results show the doctor-approved explanation underneath. Replaced the "coming soon" placeholder test with tests for each answer, the AI being down, booking preselection and explanations.
+Files: apps/patient-app/app/(tabs)/assistant.tsx, apps/patient-app/app/(tabs)/book.tsx, apps/patient-app/app/(tabs)/results.tsx, apps/patient-app/lib/api.ts, apps/patient-app/translations/en.json, apps/patient-app/translations/ar.json, apps/patient-app/app.test.tsx, apps/patient-app/app/(tabs)/README.md, apps/patient-app/lib/README.md, business.md
+
 ## 2026-11-30 15:55 +0200 · NourElghaly
 Prompt: 2026-11-30 15:19 · NourElghaly
 What: KAN-44 website review of AI result explanations. In the doctor's Tests and results tab, "Explanation for the patient" opens the result beside its explanation: ask the AI for a draft (PDFs only), write or edit it in English and Arabic (each save a new version), approve or reject. Numbers that don't match the report are listed and highlighted, and Approve stays disabled until they're fixed.

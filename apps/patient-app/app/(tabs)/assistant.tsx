@@ -1,22 +1,84 @@
-import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader } from '../../components/ScreenHeader';
-import { getAppLanguage, isRtlLanguage, useTranslation } from '../../translations/i18n';
+import { ApiClientError, checkSymptoms, type SymptomCheck } from '../../lib/api';
+import {
+  getAppLanguage,
+  isRtlLanguage,
+  pickLocalized,
+  translateErrorCode,
+  useTranslation,
+} from '../../translations/i18n';
 
 /** Egypt's ambulance number. */
 const EMERGENCY_NUMBER = '123';
+const MAX_LENGTH = 1000;
+
+type Turn =
+  | { id: number; kind: 'question'; text: string }
+  | { id: number; kind: 'answer'; result: SymptomCheck }
+  | { id: number; kind: 'error'; text: string };
 
 /**
- * Placeholder for the patient's AI assistant (the symptom checker in business.md).
- * Nothing is typed or sent yet: the input stays disabled until the AI is wired in.
+ * The symptom checker (KAN-46, KAN-49). The patient describes symptoms and is
+ * told which department to book, or to get help now. Urgent descriptions are
+ * caught by a fixed list on the server even when the AI is down. Every answer
+ * says it isn't medical advice. The conversation lives only on this screen:
+ * nothing is saved on the phone or on the server.
  */
 export default function AssistantScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
-  const rtl = isRtlLanguage(getAppLanguage());
+  const router = useRouter();
+  const lang = getAppLanguage();
+  const rtl = isRtlLanguage(lang);
+  const [draft, setDraft] = useState('');
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [sending, setSending] = useState(false);
+
+  const callEmergency = () => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`);
+
+  const send = async () => {
+    const text = draft.trim();
+    if (!text || sending) return;
+    const id = Date.now();
+    setTurns((all) => [...all, { id, kind: 'question', text }]);
+    setDraft('');
+    setSending(true);
+    try {
+      const result = await checkSymptoms(text);
+      setTurns((all) => [...all, { id: id + 1, kind: 'answer', result }]);
+    } catch (err) {
+      const message =
+        err instanceof ApiClientError && err.code === 'AI_UNAVAILABLE'
+          ? t('assistant.unavailable', { number: EMERGENCY_NUMBER })
+          : err instanceof ApiClientError
+            ? translateErrorCode(err.code)
+            : t('errors.INTERNAL');
+      setTurns((all) => [...all, { id: id + 1, kind: 'error', text: message }]);
+    } finally {
+      setSending(false);
+    }
+  };
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + 16 }]}>
+    <KeyboardAvoidingView
+      style={[styles.screen, { paddingTop: insets.top + 16 }]}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
       <View style={styles.padded}>
         <ScreenHeader title={t('assistant.screenTitle')} />
 
@@ -24,7 +86,7 @@ export default function AssistantScreen() {
           accessibilityRole="button"
           accessibilityHint={t('assistant.emergencyHint')}
           testID="assistant-emergency"
-          onPress={() => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`)}
+          onPress={callEmergency}
           style={[styles.emergency, rtl ? styles.rowReverse : styles.row]}
         >
           <Text style={styles.emergencyIcon}>⚠</Text>
@@ -34,60 +96,121 @@ export default function AssistantScreen() {
         </Pressable>
       </View>
 
-      <ScrollView style={styles.chat} contentContainerStyle={styles.padded}>
-        <View
-          style={[styles.bubble, rtl ? styles.bubbleRtl : styles.bubbleLtr]}
-          testID="assistant-greeting"
-        >
+      <ScrollView style={styles.chat} contentContainerStyle={[styles.padded, styles.thread]}>
+        <View style={[styles.bubble, rtl ? styles.bubbleRtl : styles.bubbleLtr]} testID="assistant-greeting">
           <Text style={[styles.bubbleName, rtl && styles.textRtl]}>{t('assistant.name')}</Text>
           <Text style={[styles.bubbleText, rtl && styles.textRtl]}>{t('assistant.greeting')}</Text>
         </View>
+
+        {turns.map((turn) =>
+          turn.kind === 'question' ? (
+            <View key={turn.id} style={[styles.mine, rtl ? styles.mineRtl : styles.mineLtr]}>
+              <Text style={styles.mineText}>{turn.text}</Text>
+            </View>
+          ) : turn.kind === 'error' ? (
+            <View key={turn.id} style={[styles.bubble, rtl ? styles.bubbleRtl : styles.bubbleLtr]} testID="assistant-error">
+              <Text style={[styles.bubbleText, rtl && styles.textRtl]}>{turn.text}</Text>
+            </View>
+          ) : (
+            <Answer
+              key={turn.id}
+              result={turn.result}
+              lang={lang}
+              rtl={rtl}
+              onCall={callEmergency}
+              onBook={(departmentId) => router.push({ pathname: '/(tabs)/book', params: { departmentId } })}
+            />
+          ),
+        )}
+        {sending ? <ActivityIndicator style={styles.spinner} color="#0B5CAB" /> : null}
       </ScrollView>
 
-      <View
-        style={[
-          styles.inputBar,
-          { paddingBottom: 12 },
-          rtl ? styles.rowReverse : styles.row,
-        ]}
-      >
+      <View style={[styles.inputBar, { paddingBottom: 12 }, rtl ? styles.rowReverse : styles.row]}>
         <TextInput
           testID="assistant-input"
-          editable={false}
+          value={draft}
+          onChangeText={setDraft}
+          editable={!sending}
+          multiline
+          maxLength={MAX_LENGTH}
           placeholder={t('assistant.inputPlaceholder')}
           placeholderTextColor="#94A3B8"
-          accessibilityState={{ disabled: true }}
+          accessibilityLabel={t('assistant.inputLabel')}
           style={[styles.input, rtl && styles.textRtl]}
         />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('assistant.sendButton')}
-          accessibilityState={{ disabled: true }}
+          accessibilityState={{ disabled: sending || !draft.trim() }}
           testID="assistant-send"
-          disabled
-          style={styles.sendButton}
+          disabled={sending || !draft.trim()}
+          onPress={() => void send()}
+          style={[styles.sendButton, (sending || !draft.trim()) && styles.sendDisabled]}
         >
           <Text style={styles.sendText}>➤</Text>
         </Pressable>
       </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+function Answer({
+  result,
+  lang,
+  rtl,
+  onCall,
+  onBook,
+}: {
+  result: SymptomCheck;
+  lang: ReturnType<typeof getAppLanguage>;
+  rtl: boolean;
+  onCall(): void;
+  onBook(departmentId: string): void;
+}) {
+  const { t } = useTranslation();
+  const urgent = result.outcome === 'URGENT';
+  return (
+    <View
+      style={[styles.bubble, rtl ? styles.bubbleRtl : styles.bubbleLtr, urgent && styles.urgent]}
+      testID={`assistant-answer-${result.outcome}`}
+    >
+      <Text style={[styles.bubbleName, rtl && styles.textRtl, urgent && styles.urgentText]}>
+        {t('assistant.name')}
+      </Text>
+      <Text style={[styles.bubbleText, rtl && styles.textRtl, urgent && styles.urgentText]}>
+        {pickLocalized(result.message, lang)}
+      </Text>
+      {urgent ? (
+        <Pressable accessibilityRole="button" testID="assistant-call" onPress={onCall} style={styles.callButton}>
+          <Text style={styles.actionText}>{t('assistant.call', { number: result.emergencyNumber })}</Text>
+        </Pressable>
+      ) : null}
+      {result.outcome === 'SUGGESTED' && result.department ? (
+        <Pressable
+          accessibilityRole="button"
+          testID="assistant-book"
+          onPress={() => onBook(result.department!.id)}
+          style={styles.bookButton}
+        >
+          <Text style={styles.actionText}>
+            {t('assistant.book', { department: pickLocalized(result.department.name, lang) })}
+          </Text>
+        </Pressable>
+      ) : null}
+      {!urgent ? (
+        <Text style={[styles.disclaimer, rtl && styles.textRtl]}>{t('assistant.notAdvice')}</Text>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#F4F7FB',
-  },
-  padded: {
-    paddingHorizontal: 16,
-  },
+  screen: { flex: 1, backgroundColor: '#F4F7FB' },
+  padded: { paddingHorizontal: 16 },
+  thread: { gap: 12, paddingBottom: 16 },
   row: { flexDirection: 'row' },
   rowReverse: { flexDirection: 'row-reverse' },
-  textRtl: {
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
+  textRtl: { textAlign: 'right', writingDirection: 'rtl' },
   emergency: {
     alignItems: 'center',
     gap: 10,
@@ -97,49 +220,48 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#FECACA',
   },
-  emergencyIcon: {
-    fontSize: 18,
-    color: '#B91C1C',
-  },
-  emergencyText: {
-    flex: 1,
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#B91C1C',
-  },
-  chat: {
-    flex: 1,
-    marginTop: 16,
-  },
+  emergencyIcon: { fontSize: 18, color: '#B91C1C' },
+  emergencyText: { flex: 1, fontSize: 15, fontWeight: '700', color: '#B91C1C' },
+  chat: { flex: 1, marginTop: 16 },
   bubble: {
-    maxWidth: '85%',
+    maxWidth: '88%',
     padding: 14,
     borderRadius: 16,
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#E2E8F0',
+    gap: 8,
   },
-  bubbleLtr: {
-    alignSelf: 'flex-start',
-    borderTopLeftRadius: 4,
-  },
-  bubbleRtl: {
-    alignSelf: 'flex-end',
-    borderTopRightRadius: 4,
-  },
-  bubbleName: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0B5CAB',
-    marginBottom: 4,
-  },
-  bubbleText: {
-    fontSize: 15,
-    color: '#1E293B',
-    lineHeight: 21,
-  },
-  inputBar: {
+  bubbleLtr: { alignSelf: 'flex-start', borderTopLeftRadius: 4 },
+  bubbleRtl: { alignSelf: 'flex-end', borderTopRightRadius: 4 },
+  bubbleName: { fontSize: 12, fontWeight: '700', color: '#0B5CAB' },
+  bubbleText: { fontSize: 15, color: '#1E293B', lineHeight: 21 },
+  urgent: { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' },
+  urgentText: { color: '#991B1B' },
+  mine: { maxWidth: '85%', padding: 12, borderRadius: 16, backgroundColor: '#0B5CAB' },
+  mineLtr: { alignSelf: 'flex-end', borderTopRightRadius: 4 },
+  mineRtl: { alignSelf: 'flex-start', borderTopLeftRadius: 4 },
+  mineText: { color: '#FFFFFF', fontSize: 15, lineHeight: 21 },
+  callButton: {
+    minHeight: 44,
+    borderRadius: 10,
+    backgroundColor: '#B91C1C',
     alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bookButton: {
+    minHeight: 44,
+    borderRadius: 10,
+    backgroundColor: '#0B5CAB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  actionText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  disclaimer: { fontSize: 12, color: '#64748B' },
+  spinner: { alignSelf: 'flex-start', marginTop: 4 },
+  inputBar: {
+    alignItems: 'flex-end',
     gap: 8,
     paddingHorizontal: 16,
     paddingTop: 10,
@@ -150,10 +272,12 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     minHeight: 44,
+    maxHeight: 120,
     paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: 22,
     backgroundColor: '#F1F5F9',
-    color: '#94A3B8',
+    color: '#1E293B',
     fontSize: 15,
   },
   sendButton: {
@@ -162,10 +286,8 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#CBD5E1',
+    backgroundColor: '#0B5CAB',
   },
-  sendText: {
-    fontSize: 18,
-    color: '#FFFFFF',
-  },
+  sendDisabled: { backgroundColor: '#CBD5E1' },
+  sendText: { fontSize: 18, color: '#FFFFFF' },
 });

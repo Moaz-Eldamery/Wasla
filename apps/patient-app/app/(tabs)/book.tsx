@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -35,6 +35,8 @@ export default function BookScreen() {
   const rtl = isRtlLanguage(lang);
   const user = getCurrentUser();
 
+  // The assistant can open this tab on the department it suggested.
+  const { departmentId: suggestedDepartment } = useLocalSearchParams<{ departmentId?: string }>();
   const [departments, setDepartments] = useState<Department[]>([]);
   const [departmentId, setDepartmentId] = useState<string | null>(null);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
@@ -136,6 +138,15 @@ export default function BookScreen() {
       cancelled = true;
     };
   }, [selectDepartment, showError]);
+
+  // Opened from the assistant's suggestion: pick that department once the list is in.
+  const appliedSuggestion = useRef<string | null>(null);
+  useEffect(() => {
+    if (!suggestedDepartment || appliedSuggestion.current === suggestedDepartment) return;
+    if (!departments.some((d) => d.id === suggestedDepartment)) return;
+    appliedSuggestion.current = suggestedDepartment;
+    void selectDepartment(suggestedDepartment);
+  }, [suggestedDepartment, departments, selectDepartment]);
 
   // The days that still have free slots, in slot order.
   const dayOptions = useMemo<DropdownOption[]>(() => {

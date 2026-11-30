@@ -23,6 +23,7 @@ export type JourneyStageCode = components['schemas']['JourneyStageCode'];
 export type PatientResult = components['schemas']['PatientResult'];
 export type ResultFile = components['schemas']['ResultFile'];
 export type VisitSummary = components['schemas']['VisitSummary'];
+export type SymptomCheck = components['schemas']['SymptomCheck'];
 
 /** A released result file saved in the app's private cache, ready to open or share. */
 export interface DownloadedResultFile {
@@ -305,6 +306,15 @@ export async function listMyAppointments(
 ): Promise<Appointment[]> {
   return request<Appointment[]>(`/me/appointments?when=${encodeURIComponent(when)}`, {
     method: 'GET',
+    authenticated: true,
+  });
+}
+
+/** Symptom checker (KAN-49): which department to book. Nothing is stored. */
+export async function checkSymptoms(symptoms: string): Promise<SymptomCheck> {
+  return request<SymptomCheck>('/assistant/symptom-check', {
+    method: 'POST',
+    body: { symptoms },
     authenticated: true,
   });
 }
