@@ -176,6 +176,66 @@ describe('Doctor: my patients today', () => {
     expect(await screen.findByText('Released')).toBeInTheDocument()
   })
 
+  it('reviews the AI explanation: flagged numbers block approval until the doctor edits it', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:result')
+    URL.revokeObjectURL = vi.fn()
+    const mona = appointment('09:30', 'Mona Adel', 'COMPLETED')
+    const test: TestOrder = {
+      id: 't9', appointmentId: mona.id, patientName: mona.patient.name, testName: 'CBC', clinic: labClinic,
+      status: 'AWAITING_REVIEW', orderedByName: doctor.name, orderedAt: NOW.toISOString(),
+      file: { fileName: 'cbc.pdf', contentType: 'application/pdf', sizeBytes: 24_000, uploadedAt: NOW.toISOString() },
+    }
+    const version = (n: number, extra: object) => ({
+      version: n, status: 'DRAFT', source: 'AI', createdAt: NOW.toISOString(), reviewedAt: null, flaggedNumbers: [],
+      text: { en: 'Hemoglobin is 12.1 g/dL.', ar: 'الهيموجلوبين 12.1 g/dL.' }, ...extra,
+    })
+    let versions: object[] = []
+    const calls = doctorGateway([mona], {
+      [`GET /appointments/${mona.id}/tests`]: () => ({ body: [test] }),
+      'GET /tests/t9/result/file': () => ({ body: {} }),
+      'GET /tests/t9/explanation': () => ({ body: { testId: 't9', canDraft: true, versions } }),
+      'POST /tests/t9/explanation/draft': () => {
+        versions = [version(1, { flaggedNumbers: [{ value: '12.1 g/dl', language: 'en' }] })]
+        return { body: { testId: 't9', canDraft: true, versions } }
+      },
+      'POST /tests/t9/explanation': (_url, init) => {
+        const { text } = JSON.parse(String(init.body))
+        versions = [version(2, { source: 'DOCTOR', text }), ...versions]
+        return { body: { testId: 't9', canDraft: true, versions } }
+      },
+      'POST /tests/t9/explanation/2/approve': () => {
+        versions = [version(2, { source: 'DOCTOR', status: 'APPROVED', text: { en: 'Hemoglobin is 11.2 g/dL.', ar: 'الهيموجلوبين 11.2 g/dL.' } }), ...versions.slice(1)]
+        return { body: { testId: 't9', canDraft: true, versions } }
+      },
+    })
+    renderDoctor()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Open the visit for Mona Adel' }))
+    await user.click(await screen.findByRole('tab', { name: 'Tests and results' }))
+    await user.click(await screen.findByRole('button', { name: 'Explanation for the patient' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Explanation of CBC' })
+    expect(await within(dialog).findByText('No explanation yet.')).toBeInTheDocument()
+    expect(within(dialog).getByTitle('The result')).toBeInTheDocument()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Draft with AI' }))
+    expect(await within(dialog).findByText(/These numbers don't match the report: 12.1 g\/dl \(English\)/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Approve' })).toBeDisabled()
+
+    await user.click(within(dialog).getByRole('button', { name: 'Edit' }))
+    const english = within(dialog).getByRole('textbox', { name: 'English' })
+    await user.clear(english)
+    await user.type(english, 'Hemoglobin is 11.2 g/dL.')
+    await user.click(within(dialog).getByRole('button', { name: 'Save as new version' }))
+    const approve = await within(dialog).findByRole('button', { name: 'Approve' })
+    expect(approve).toBeEnabled()
+    await user.click(approve)
+
+    expect(await within(dialog).findByText(/Approved. The patient sees this under the result/)).toBeInTheDocument()
+    const saved = calls.find((c) => c.method === 'POST' && c.path === '/tests/t9/explanation')!
+    expect(JSON.parse(String(saved.init.body)).text.en).toBe('Hemoglobin is 11.2 g/dL.')
+  })
+
   it('warns before finishing a visit with no notes', async () => {
     const mona = appointment('10:00', 'Mona Adel', 'IN_CONSULTATION')
     const finishCalls = doctorGateway([mona], {

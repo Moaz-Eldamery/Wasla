@@ -1,3 +1,8 @@
+## 2026-11-30 15:55 +0200 · NourElghaly
+Prompt: 2026-11-30 15:19 · NourElghaly
+What: KAN-44 website review of AI result explanations. In the doctor's Tests and results tab, "Explanation for the patient" opens the result beside its explanation: ask the AI for a draft (PDFs only), write or edit it in English and Arabic (each save a new version), approve or reject. Numbers that don't match the report are listed and highlighted, and Approve stays disabled until they're fixed.
+Files: apps/hospital-dashboard/src/pages/physician/ExplanationReview.tsx, apps/hospital-dashboard/src/pages/physician/TestsSection.tsx, apps/hospital-dashboard/src/pages/physician/DoctorPage.test.tsx, apps/hospital-dashboard/src/lib/api.ts, apps/hospital-dashboard/src/translations/en.json, apps/hospital-dashboard/src/translations/ar.json, apps/hospital-dashboard/src/pages/physician/README.md
+
 ## 2026-11-30 15:52 +0200 · NourElghaly
 Prompt: 2026-11-30 15:19 · NourElghaly
 What: KAN-51 AI explanations of lab results (backend). The test's own doctor can ask for an AI draft of a PDF result: the AI service extracts the PDF's text with pypdf, drops the lines that identify the patient, has Claude draft English and Arabic text with no diagnosis or treatment advice, and flags any number or unit that isn't in the report. Images and scanned PDFs get no draft; the doctor writes one. Every draft, edit, approval and rejection is a version in the new core.result_explanations table (migration), audited; a draft with flagged numbers can't be approved; the patient's results show the newest approved version once released. Also stopped the phone-number redaction from eating reference ranges like "(13.5 - 17.5)".

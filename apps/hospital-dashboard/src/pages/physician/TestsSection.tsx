@@ -1,4 +1,5 @@
 import OpenInNewRounded from '@mui/icons-material/OpenInNewRounded'
+import TranslateRounded from '@mui/icons-material/TranslateRounded'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -24,6 +25,7 @@ import {
   type TestOrder,
 } from '../../lib/api.ts'
 import { formatBytes } from '../lab/resultFile.ts'
+import { ExplanationReview } from './ExplanationReview.tsx'
 import { color } from '../../theme.ts'
 import { formatTime, REFRESH_MS } from '../../time.ts'
 import { currentLanguage, errorMessage, localized } from '../../translations/i18n.ts'
@@ -39,6 +41,7 @@ export function TestsSection({ appointment, onToast }: { appointment: Appointmen
     refetchInterval: REFRESH_MS,
   })
   const [toRelease, setToRelease] = useState<TestOrder | null>(null)
+  const [reviewing, setReviewing] = useState<TestOrder | null>(null)
   const refresh = () => void queryClient.invalidateQueries({ queryKey: ['tests', appointment.id] })
 
   const release = useMutation({
@@ -105,6 +108,9 @@ export function TestsSection({ appointment, onToast }: { appointment: Appointmen
                   <Button size="small" variant="outlined" startIcon={<OpenInNewRounded />} onClick={() => void openResult(test)}>
                     {t('tests.viewResult')}
                   </Button>
+                  <Button size="small" variant="outlined" startIcon={<TranslateRounded />} onClick={() => setReviewing(test)}>
+                    {t('explanation.open')}
+                  </Button>
                   {test.status === 'AWAITING_REVIEW' && (
                     <Button size="small" variant="contained" onClick={() => setToRelease(test)}>
                       {t('tests.release')}
@@ -122,6 +128,8 @@ export function TestsSection({ appointment, onToast }: { appointment: Appointmen
       ) : (
         <Typography variant="body2" sx={{ color: color.muted }}>{t('tests.onlyDuringVisit')}</Typography>
       )}
+
+      {reviewing && <ExplanationReview test={reviewing} open onClose={() => setReviewing(null)} onToast={onToast} />}
 
       <Dialog open={Boolean(toRelease)} onClose={() => setToRelease(null)} maxWidth="xs" fullWidth>
         <DialogTitle>{t('tests.releaseConfirmTitle')}</DialogTitle>

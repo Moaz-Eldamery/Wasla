@@ -19,6 +19,8 @@ export type SaveVisitNotesRequest = Schemas['SaveVisitNotesRequest']
 export type TestOrder = Schemas['TestOrder']
 export type TestStatus = Schemas['TestStatus']
 export type OrderTestRequest = Schemas['OrderTestRequest']
+export type ResultExplanation = Schemas['ResultExplanation']
+export type ExplanationVersion = Schemas['ExplanationVersion']
 export type ChatbotAnswer = Schemas['ChatbotAnswer']
 
 // Admin screens: staff (auth service), hospital setup, statistics and the audit log (core).
@@ -232,6 +234,27 @@ export function orderTest(appointmentId: string, body: OrderTestRequest): Promis
 /** Releases the result to the patient (AWAITING_REVIEW → RELEASED). */
 export function releaseTestResult(testId: string): Promise<TestOrder> {
   return request(`/tests/${encodeURIComponent(testId)}/release`, { method: 'POST' })
+}
+
+const explanationPath = (testId: string) => `/tests/${encodeURIComponent(testId)}/explanation`
+
+/** The result's plain-language explanation, every version, newest first (KAN-44). */
+export function getResultExplanation(testId: string): Promise<ResultExplanation> {
+  return request(explanationPath(testId))
+}
+
+/** Asks the AI for a draft of a PDF result. 409 EXPLANATION_NEEDS_PDF for images and scans. */
+export function draftResultExplanation(testId: string): Promise<ResultExplanation> {
+  return request(`${explanationPath(testId)}/draft`, { method: 'POST' })
+}
+
+/** Saves the doctor's own (or edited) text as a new draft version. */
+export function writeResultExplanation(testId: string, text: LocalizedText): Promise<ResultExplanation> {
+  return request(explanationPath(testId), { method: 'POST', body: { text } })
+}
+
+export function reviewResultExplanation(testId: string, version: number, decision: 'approve' | 'reject'): Promise<ResultExplanation> {
+  return request(`${explanationPath(testId)}/${version}/${decision}`, { method: 'POST' })
 }
 
 /** Fetches the private result file with the session and returns it as a Blob to open in a new tab. */

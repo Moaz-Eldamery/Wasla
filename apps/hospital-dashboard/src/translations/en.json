@@ -99,7 +99,9 @@
     "FILE_TOO_LARGE": "The file is over 10 MB. Choose a smaller file.",
     "FILE_TYPE_NOT_ALLOWED": "Only PDF, JPEG or PNG files can be sent.",
     "PHONE_TAKEN": "This phone number already has an account.",
-    "EMAIL_TAKEN": "This work email already has an account."
+    "EMAIL_TAKEN": "This work email already has an account.",
+    "EXPLANATION_NEEDS_PDF": "Only a PDF with text can get an AI draft. Write the explanation yourself.",
+    "EXPLANATION_HAS_MISMATCHES": "Some numbers don't match the report. Edit the explanation before approving it."
   },
   "adminChatbot": {
     "title": "Hospital information assistant",
@@ -188,6 +190,47 @@
       "AWAITING_REVIEW": "Ready to review",
       "RELEASED": "Released"
     }
+  },
+  "explanation": {
+    "open": "Explanation for the patient",
+    "title": "Explanation of {{test}}",
+    "intro": "A plain-language explanation the patient sees under the result once you approve it and the result is released. It must not diagnose or advise treatment.",
+    "none": "No explanation yet.",
+    "draft": "Draft with AI",
+    "redraft": "New AI draft",
+    "drafting": "Drafting…",
+    "noDraftForImages": "This result is an image, so there's no AI draft. You can write the explanation yourself.",
+    "write": "Write it yourself",
+    "edit": "Edit",
+    "approve": "Approve",
+    "reject": "Reject",
+    "close": "Close",
+    "approved": "Explanation approved.",
+    "rejected": "Explanation rejected.",
+    "saved": "Saved as a new draft. Review it, then approve it.",
+    "patientSees": "Approved. The patient sees this under the result once it's released.",
+    "mismatches": "These numbers don't match the report: {{values}}. Edit the explanation before approving it.",
+    "versionLine": "Version {{version}} · {{status}} · {{source}} · {{time}}",
+    "status": {
+      "DRAFT": "Draft",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected"
+    },
+    "source": {
+      "AI": "AI draft",
+      "DOCTOR": "Written by a doctor"
+    },
+    "language": {
+      "en": "English",
+      "ar": "Arabic"
+    },
+    "english": "English",
+    "arabic": "Arabic",
+    "editHint": "Saving keeps the earlier versions. Use the exact values and units from the report.",
+    "save": "Save as new version",
+    "saving": "Saving…",
+    "result": "The result",
+    "history": "Earlier versions ({{count}})"
   },
   "lab": {
     "title": "Lab worklist",

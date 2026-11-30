@@ -1,6 +1,6 @@
 # Doctor pages
 
-Screens for doctors: today's patients, call next, visit notes, ordering tests, releasing results; later the to-do list and AI explanation review.
+Screens for doctors: today's patients, call next, visit notes, ordering tests, releasing results and reviewing AI explanations of results; later the to-do list.
 
 ## Files
 
@@ -15,9 +15,14 @@ Screens for doctors: today's patients, call next, visit notes, ordering tests, r
 - `TestsSection.tsx`: the visit's tests, with status chips.
   - **Results:** **View result** opens the private file in a new tab. **Release to patient** asks for confirmation first.
   - **Ordering:** the order form (a lab or radiology clinic, the test, instructions) shows only while the patient is with the doctor.
+  - **Explanation for the patient** opens `ExplanationReview` for any uploaded result.
+- `ExplanationReview.tsx`: the explanation review (KAN-44). The result (PDF or image) on one side, the explanation on the other.
+  - **Draft with AI** for PDFs (images get a note instead); **Write it yourself** or **Edit** saves a new version in English and Arabic.
+  - Numbers the AI got wrong are listed and highlighted, and **Approve** stays disabled until the doctor fixes them. **Reject** discards a draft. Earlier versions are listed under the current one.
 - `DoctorPage.test.tsx`: the page against a fake gateway:
   - call next
   - first notes save, and a save conflict
   - ordering a test
   - releasing a result
+  - reviewing an AI explanation: flagged number, edit, approve
   - the warning before finishing without notes
