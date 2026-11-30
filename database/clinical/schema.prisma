@@ -340,6 +340,10 @@ model TestOrder {
   startedAt     DateTime?  @map("started_at") @db.Timestamptz(3)
   releasedAt    DateTime?  @map("released_at") @db.Timestamptz(3)
   releasedById  String?    @map("released_by_id") @db.Uuid
+  // KAN-56: the lab flagged a critical result when uploading it, and why.
+  // The doctor sees it first; the patient never sees the flag.
+  urgent        Boolean    @default(false)
+  urgentReason  String?    @map("urgent_reason")
 
   appointment Appointment     @relation(fields: [appointmentId], references: [id])
   clinic      Clinic          @relation(fields: [clinicId], references: [id])

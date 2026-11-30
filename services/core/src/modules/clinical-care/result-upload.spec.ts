@@ -1,6 +1,7 @@
 import {
   MAX_RESULT_BYTES,
   validateResultUpload,
+  validateResultUrgency,
   type ResultUpload,
 } from './result-upload.js';
 
@@ -62,5 +63,37 @@ describe('result uploads', () => {
       validateResultUpload({ ...pdf(), originalname: '..\\folder/a\r\nb.pdf' })
         .originalname,
     ).toBe('ab.pdf');
+  });
+});
+
+describe('validateResultUrgency (KAN-56)', () => {
+  it('is not urgent unless the lab says so, and drops a stray reason', () => {
+    expect(validateResultUrgency(undefined)).toEqual({ urgent: false, urgentReason: null });
+    expect(validateResultUrgency({ urgent: 'false', urgentReason: 'x' })).toEqual({
+      urgent: false,
+      urgentReason: null,
+    });
+  });
+
+  it('keeps the trimmed reason of an urgent result', () => {
+    expect(validateResultUrgency({ urgent: 'true', urgentReason: '  Potassium 6.8  ' })).toEqual({
+      urgent: true,
+      urgentReason: 'Potassium 6.8',
+    });
+  });
+
+  it('requires a reason for an urgent result', () => {
+    expect(() => validateResultUrgency({ urgent: 'true', urgentReason: '   ' })).toThrow(
+      expect.objectContaining({ code: 'VALIDATION_FAILED' }),
+    );
+    expect(() => validateResultUrgency({ urgent: 'true', urgentReason: 'x'.repeat(301) })).toThrow(
+      expect.objectContaining({ code: 'VALIDATION_FAILED' }),
+    );
+  });
+
+  it('refuses anything but "true" or "false"', () => {
+    expect(() => validateResultUrgency({ urgent: 'yes' })).toThrow(
+      expect.objectContaining({ code: 'VALIDATION_FAILED' }),
+    );
   });
 });

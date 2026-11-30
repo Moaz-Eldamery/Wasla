@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { UrgentChip } from '../../components/StatusChip.tsx'
 import type { DoctorToDo } from '../../lib/api.ts'
 import { color } from '../../theme.ts'
 import { cairoDate, formatShortDay, formatTime } from '../../time.ts'
@@ -56,9 +57,11 @@ export function ToDoPanel({ todo, onOpenVisit }: { todo: UseQueryResult<DoctorTo
           <Item
             key={r.testId}
             onClick={() => onOpenVisit(r.appointmentId)}
-            label={t('todo.openFor', { name: r.patientName })}
+            label={t(r.urgent ? 'todo.openUrgentFor' : 'todo.openFor', { name: r.patientName })}
             primary={r.patientName}
-            secondary={`${r.testName} · ${t('todo.visitOn', { when: when(r.visitStartsAt) })}`}
+            badge={r.urgent ? <UrgentChip /> : undefined}
+            secondary={`${r.testName} · ${t('todo.visitOn', { when: when(r.visitStartsAt) })}${r.urgent && r.urgentReason ? ` · ${r.urgentReason}` : ''}`}
+            urgent={r.urgent}
           />
         ))}
       </Group>
@@ -107,18 +110,39 @@ function Group({ title, count, children }: { title: string; count: number; child
   )
 }
 
-function Item({ primary, secondary, onClick, label }: { primary: string; secondary: string; onClick?: () => void; label?: string }) {
+interface ItemProps {
+  primary: string
+  secondary: string
+  onClick?: () => void
+  label?: string
+  /** Shown after the name, e.g. the Urgent label (KAN-56). */
+  badge?: ReactNode
+  /** An urgent result gets a red edge as well as its label. */
+  urgent?: boolean
+}
+
+function Item({ primary, secondary, onClick, label, badge, urgent = false }: ItemProps) {
   const content = (
     <Box sx={{ width: '100%', textAlign: 'start' }}>
-      <Typography sx={{ fontWeight: 600 }}>
+      <Typography sx={{ fontWeight: 600, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
         <bdi>{primary}</bdi>
+        {badge}
       </Typography>
       <Typography variant="body2" sx={{ color: color.muted, overflowWrap: 'anywhere' }}>
         {secondary}
       </Typography>
     </Box>
   )
-  const sx = { display: 'block', width: '100%', px: 1.5, py: 1.125, borderRadius: '8px', border: `1px solid ${color.rule}`, bgcolor: color.panel }
+  const sx = {
+    display: 'block',
+    width: '100%',
+    px: 1.5,
+    py: 1.125,
+    borderRadius: '8px',
+    border: `1px solid ${urgent ? color.now : color.rule}`,
+    borderInlineStartWidth: urgent ? 4 : 1,
+    bgcolor: color.panel,
+  }
   return (
     <li>
       {onClick ? (

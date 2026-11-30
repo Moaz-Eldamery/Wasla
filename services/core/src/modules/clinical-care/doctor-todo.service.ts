@@ -15,6 +15,9 @@ export interface ResultToReviewView {
   patientName: string;
   visitStartsAt: Date;
   uploadedAt: Date | null;
+  /** The lab flagged it as critical (KAN-56): listed first. */
+  urgent: boolean;
+  urgentReason: string | null;
 }
 
 export interface NotesToFinishView {
@@ -54,10 +57,13 @@ export class DoctorToDoService {
           id: true,
           testName: true,
           appointmentId: true,
+          urgent: true,
+          urgentReason: true,
           resultFile: { select: { uploadedAt: true } },
           appointment: { select: { patient: { select: { name: true } }, slot: { select: { startsAt: true } } } },
         },
-        orderBy: { orderedAt: 'asc' },
+        // Urgent results first (KAN-56), then the oldest order first.
+        orderBy: [{ urgent: 'desc' }, { orderedAt: 'asc' }],
       }),
       this.prisma.appointment.findMany({
         where: {
@@ -100,6 +106,8 @@ export class DoctorToDoService {
         patientName: t.appointment.patient.name,
         visitStartsAt: t.appointment.slot.startsAt,
         uploadedAt: t.resultFile?.uploadedAt ?? null,
+        urgent: t.urgent,
+        urgentReason: t.urgentReason,
       })),
       notesToFinish,
       followUps,

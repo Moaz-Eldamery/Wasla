@@ -204,7 +204,9 @@
       "IN_PROGRESS": "In progress",
       "AWAITING_REVIEW": "Ready to review",
       "RELEASED": "Released"
-    }
+    },
+    "urgent": "Urgent",
+    "urgentFromLab": "Lab marked urgent: {{reason}}"
   },
   "lab": {
     "title": "Lab worklist",
@@ -236,7 +238,12 @@
     "tooLarge": "{{file}} is {{size}}. Results can be at most 10 MB.",
     "chosen": "Ready to send",
     "checkPatient": "Check this is {{name}}'s {{test}} before sending.",
+    "urgent": "Urgent result",
+    "urgentHint": "A critical finding the doctor should see first.",
+    "urgentReason": "Why is it urgent?",
+    "urgentReasonHint": "The doctor sees this, never the patient.",
     "send": "Send to doctor",
+    "sendUrgent": "Send as urgent",
     "sending": "Sending…",
     "sent": "{{test}} for {{name}} was sent to the doctor.",
     "remove": "Choose a different file",
@@ -664,6 +671,7 @@
     "notes": "Notes to finish",
     "followUps": "Follow-ups not booked yet",
     "openFor": "Open the visit of {{name}}",
+    "openUrgentFor": "Open the visit of {{name}}, urgent result",
     "visitOn": "visit {{when}}",
     "missing": {
       "NOTES": "No notes yet",

@@ -56,7 +56,11 @@ describe('DoctorToDoService.get', () => {
       }),
     );
     expect(prisma.testOrder.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { status: 'AWAITING_REVIEW', appointment: { slot: { doctorId: doctor.id } } } }),
+      expect.objectContaining({
+        where: { status: 'AWAITING_REVIEW', appointment: { slot: { doctorId: doctor.id } } },
+        // Urgent results first (KAN-56).
+        orderBy: [{ urgent: 'desc' }, { orderedAt: 'asc' }],
+      }),
     );
   });
 
@@ -64,14 +68,14 @@ describe('DoctorToDoService.get', () => {
     const { prisma, audit, followUps, service } = setup();
     const uploadedAt = new Date('2026-11-24T09:00:00Z');
     prisma.testOrder.findMany.mockResolvedValue([
-      { id: 't1', testName: 'CBC', appointmentId: 'a1', resultFile: { uploadedAt }, appointment: { patient: { name: 'P' }, slot: { startsAt } } },
+      { id: 't1', testName: 'CBC', appointmentId: 'a1', urgent: true, urgentReason: 'Potassium 6.8', resultFile: { uploadedAt }, appointment: { patient: { name: 'P' }, slot: { startsAt } } },
     ]);
     followUps.listPending.mockResolvedValue([{ id: 'f1' }]);
 
     const todo = await service.get(doctor, NOW);
 
     expect(todo.resultsToReview).toEqual([
-      { testId: 't1', testName: 'CBC', appointmentId: 'a1', patientName: 'P', visitStartsAt: startsAt, uploadedAt },
+      { testId: 't1', testName: 'CBC', appointmentId: 'a1', patientName: 'P', visitStartsAt: startsAt, uploadedAt, urgent: true, urgentReason: 'Potassium 6.8' },
     ]);
     expect(todo.followUps).toEqual([{ id: 'f1' }]);
     expect(followUps.listPending).toHaveBeenCalledWith(doctor.id);

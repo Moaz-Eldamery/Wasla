@@ -352,9 +352,21 @@ export function startTest(testId: string): Promise<TestOrder> {
 export const RESULT_FILE_TYPES = ['application/pdf', 'image/jpeg', 'image/png'] as const
 export const RESULT_FILE_MAX_BYTES = 10 * 1024 * 1024
 
-/** Uploads the result (IN_PROGRESS → AWAITING_REVIEW); uploading again before release replaces the file. */
-export async function uploadTestResult(testId: string, file: File): Promise<TestOrder> {
+/** The lab's flag for a critical result (KAN-56); a reason is required when urgent. */
+export interface ResultUrgency {
+  urgent: boolean
+  urgentReason?: string
+}
+
+/**
+ * Uploads the result (IN_PROGRESS → AWAITING_REVIEW); uploading again before
+ * release replaces the file and the urgent flag.
+ */
+export async function uploadTestResult(testId: string, file: File, urgency: ResultUrgency = { urgent: false }): Promise<TestOrder> {
   const body = new FormData()
+  // The fields go before the file, so the server reads them with it.
+  body.append('urgent', urgency.urgent ? 'true' : 'false')
+  if (urgency.urgent && urgency.urgentReason) body.append('urgentReason', urgency.urgentReason)
   body.append('file', file)
   const token = session.token
   let response: Response

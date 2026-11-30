@@ -58,3 +58,33 @@ export function TestStatusChip({ status }: { status: TestStatus }) {
     </Box>
   )
 }
+
+/** A result the lab flagged as critical (KAN-56). Says "Urgent" in words, not only in red. */
+export function UrgentChip() {
+  const { t } = useTranslation()
+  const tone = statusTone.LATE
+  return (
+    <Box
+      component="span"
+      sx={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 0.5,
+        px: 1,
+        py: 0.25,
+        borderRadius: 999,
+        fontSize: '0.75rem',
+        fontWeight: 700,
+        lineHeight: 1.4,
+        color: '#FFFFFF',
+        bgcolor: tone.fg,
+        whiteSpace: 'nowrap',
+        textTransform: 'uppercase',
+        letterSpacing: '0.02em',
+      }}
+    >
+      <Box component="span" aria-hidden>!</Box>
+      {t('tests.urgent')}
+    </Box>
+  )
+}

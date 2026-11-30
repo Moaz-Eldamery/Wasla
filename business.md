@@ -127,6 +127,7 @@ Only these moves are allowed. For example, a visit can't be completed before it 
 - A doctor orders a test during a visit. It goes to a clinic of the lab or radiology department, and the lab staff assigned to that clinic see it.
 - Test status: `REQUESTED → IN_PROGRESS → AWAITING_REVIEW → RELEASED`
 - The lab uploads a PDF or image (max 10 MB). Files are stored privately and are never public links.
+- **Urgent results (KAN-56):** when uploading, the lab can tick "Urgent result" for a critical finding, with a required reason (1 to 300 characters). The doctor's to-do list puts urgent results first, with an "Urgent" label and the reason, and the visit's test shows it too. Uploading again replaces the flag. The patient never sees the flag or the reason.
 - **The patient only sees a result after the doctor releases it.** Before that they see "waiting for review", with no content.
 - On the phone, a released result is downloaded with the patient's session and saved only in the app's private cache. The patient can open it or share the file themselves. Saved results are deleted from the phone when the session ends (logout or expired session).
 

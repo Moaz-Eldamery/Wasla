@@ -14,9 +14,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppShell } from '../../components/AppShell.tsx'
-import { TestStatusChip } from '../../components/StatusChip.tsx'
+import { TestStatusChip, UrgentChip } from '../../components/StatusChip.tsx'
 import { UpdatedAt } from '../../components/UpdatedAt.tsx'
-import { downloadTestResult, listLabTests, listMyClinics, startTest, uploadTestResult, type TestOrder, type TestStatus } from '../../lib/api.ts'
+import { downloadTestResult, listLabTests, listMyClinics, startTest, uploadTestResult, type ResultUrgency, type TestOrder, type TestStatus } from '../../lib/api.ts'
 import { color } from '../../theme.ts'
 import { formatTime, REFRESH_MS } from '../../time.ts'
 import { currentLanguage, errorMessage, localized } from '../../translations/i18n.ts'
@@ -73,7 +73,7 @@ export function LabPage() {
     onSettled: refresh,
   })
   const upload = useMutation({
-    mutationFn: ({ test, file }: { test: TestOrder; file: File }) => uploadTestResult(test.id, file),
+    mutationFn: ({ test, file, urgency }: { test: TestOrder; file: File; urgency: ResultUrgency }) => uploadTestResult(test.id, file, urgency),
     onSuccess: (test) => {
       notify(t('lab.sent', { test: test.testName, name: test.patientName }))
       setTab('AWAITING_REVIEW')
@@ -234,7 +234,7 @@ export function LabPage() {
                         patientName={selected.patientName}
                         testName={selected.testName}
                         sending={upload.isPending}
-                        onSend={(file) => upload.mutate({ test: selected, file }, { onSuccess: () => setReplacing(false) })}
+                        onSend={(file, urgency) => upload.mutate({ test: selected, file, urgency }, { onSuccess: () => setReplacing(false) })}
                       />
                     </Box>
                   )}
@@ -242,6 +242,11 @@ export function LabPage() {
                   {selected.status === 'AWAITING_REVIEW' && selected.file && !replacing && (
                     <Box sx={{ display: 'grid', gap: 1.25 }}>
                       <Typography variant="h3" component="h3" sx={{ color: color.inkSoft, textTransform: 'uppercase' }}>{t('lab.current')}</Typography>
+                      {selected.urgent && (
+                        <Typography variant="body2">
+                          <UrgentChip /> <bdi>{selected.urgentReason}</bdi>
+                        </Typography>
+                      )}
                       <Typography className="tabular">
                         <Box component="span" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>{selected.file.fileName}</Box>
                         <Box component="span" sx={{ color: color.muted }}> · {formatBytes(selected.file.sizeBytes)} · {formatTime(selected.file.uploadedAt, lang)}</Box>

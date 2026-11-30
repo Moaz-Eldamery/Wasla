@@ -125,7 +125,7 @@ describe('Doctor: my patients today', () => {
     const mona = appointment('10:00', 'Mona Adel', 'IN_CONSULTATION')
     const ordered: TestOrder = {
       id: 't1', appointmentId: mona.id, patientName: mona.patient.name, testName: 'Complete blood count', clinic: labClinic,
-      status: 'REQUESTED', orderedByName: doctor.name, orderedAt: NOW.toISOString(),
+      status: 'REQUESTED', orderedByName: doctor.name, orderedAt: NOW.toISOString(), urgent: false, urgentReason: null,
     }
     const orderCalls = doctorGateway([mona], {
       [`POST /appointments/${mona.id}/tests`]: () => ({ status: 201, body: ordered }),
@@ -149,7 +149,7 @@ describe('Doctor: my patients today', () => {
     let released = false
     const test: TestOrder = {
       id: 't9', appointmentId: mona.id, patientName: mona.patient.name, testName: 'Chest X-ray', clinic: labClinic,
-      status: 'AWAITING_REVIEW', orderedByName: doctor.name, orderedAt: NOW.toISOString(),
+      status: 'AWAITING_REVIEW', orderedByName: doctor.name, orderedAt: NOW.toISOString(), urgent: false, urgentReason: null,
       file: { fileName: 'xray.pdf', contentType: 'application/pdf', sizeBytes: 240_000, uploadedAt: NOW.toISOString() },
     }
     const calls = doctorGateway([mona], {
@@ -206,7 +206,8 @@ describe('Doctor: to-do list and follow-ups', () => {
       'GET /doctors/me/to-do': () => ({
         body: {
           resultsToReview: [
-            { testId: 'test-1', testName: 'Complete blood count', appointmentId: 'appt-old', patientName: 'Hoda Samir', visitStartsAt: old.startsAt, uploadedAt: '2026-11-05T09:00:00Z' },
+            { testId: 'test-2', testName: 'Potassium', appointmentId: 'appt-k', patientName: 'Sara Nabil', visitStartsAt: old.startsAt, uploadedAt: '2026-11-05T09:30:00Z', urgent: true, urgentReason: 'Potassium 6.8' },
+            { testId: 'test-1', testName: 'Complete blood count', appointmentId: 'appt-old', patientName: 'Hoda Samir', visitStartsAt: old.startsAt, uploadedAt: '2026-11-05T09:00:00Z', urgent: false, urgentReason: null },
           ],
           notesToFinish: [{ appointmentId: 'appt-x', patientName: 'Adel Kamal', startsAt: '2026-11-05T08:00:00Z', status: 'COMPLETED', missing: 'SUMMARY' }],
           followUps: [],
@@ -235,7 +236,13 @@ describe('Doctor: to-do list and follow-ups', () => {
 
     renderDoctor()
     const user = userEvent.setup()
-    await user.click(await screen.findByRole('tab', { name: 'To-do (2)' }))
+    await user.click(await screen.findByRole('tab', { name: 'To-do (3)' }))
+
+    // The lab's urgent result is first, labelled in words (KAN-56).
+    const urgent = await screen.findByRole('button', { name: 'Open the visit of Sara Nabil, urgent result' })
+    expect(urgent).toHaveTextContent('Urgent')
+    expect(urgent).toHaveTextContent('Potassium 6.8')
+    expect(urgent.compareDocumentPosition(screen.getByRole('button', { name: 'Open the visit of Hoda Samir' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     expect(await screen.findByText('Complete blood count · visit Wed 4 Nov · 09:00')).toBeInTheDocument()
     expect(screen.getByText('No summary for the patient · Thu 5 Nov · 10:00')).toBeInTheDocument()

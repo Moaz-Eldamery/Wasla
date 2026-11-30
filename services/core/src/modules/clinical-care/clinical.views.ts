@@ -17,6 +17,8 @@ export const testOrderSelect = {
   orderedAt: true,
   startedAt: true,
   releasedAt: true,
+  urgent: true,
+  urgentReason: true,
   orderedBy: { select: { name: true } },
   appointment: { select: { patient: { select: { name: true } } } },
   clinic: { select: clinicSelect },
@@ -47,6 +49,8 @@ export function toTestView(test: TestOrderRow) {
     orderedAt: test.orderedAt.toISOString(),
     startedAt: test.startedAt?.toISOString() ?? null,
     releasedAt: test.releasedAt?.toISOString() ?? null,
+    urgent: test.urgent,
+    urgentReason: test.urgentReason,
     file: toFileView(test.resultFile),
   };
 }

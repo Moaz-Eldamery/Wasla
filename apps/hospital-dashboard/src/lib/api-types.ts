@@ -931,6 +931,8 @@ export interface paths {
         /**
          * Upload the result file (IN_PROGRESS → AWAITING_REVIEW)
          * @description One PDF, JPEG or PNG, at most 10 MB. Uploading again before release replaces the file.
+         *     The lab may flag a critical result as urgent, with a reason (KAN-56): the doctor's to-do list
+         *     shows it first. Uploading again replaces the flag too. The patient never sees it.
          */
         post: operations["uploadTestResult"];
         delete?: never;
@@ -1549,6 +1551,8 @@ export interface components {
                 visitStartsAt: string;
                 /** Format: date-time */
                 uploadedAt: string | null;
+                urgent: boolean;
+                urgentReason: string | null;
             }[];
             notesToFinish: {
                 /** Format: uuid */
@@ -1672,6 +1676,10 @@ export interface components {
             startedAt?: string | null;
             /** Format: date-time */
             releasedAt?: string | null;
+            /** @description The lab flagged the result as critical when uploading it (KAN-56). Staff only */
+            urgent: boolean;
+            /** @description Why the lab flagged it. Null unless `urgent` */
+            urgentReason: string | null;
             file?: components["schemas"]["ResultFile"] | null;
         };
         ResultFile: {
@@ -3562,6 +3570,14 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     file: string;
+                    /**
+                     * @description A critical result the doctor should see first (KAN-56)
+                     * @default false
+                     * @enum {string}
+                     */
+                    urgent?: "true" | "false";
+                    /** @description Required when `urgent` is `true`; ignored otherwise */
+                    urgentReason?: string;
                 };
             };
         };

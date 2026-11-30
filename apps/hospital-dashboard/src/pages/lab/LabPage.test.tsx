@@ -17,7 +17,8 @@ function test(name: string, patient: string, status: TestStatus, minutesAgo: num
   n += 1
   return {
     id: `t${n}`, appointmentId: `a${n}`, patientName: patient, testName: name, clinic: labClinic, status,
-    orderedByName: 'Dr. Rania Mostafa', orderedAt: new Date(NOW.getTime() - minutesAgo * 60_000).toISOString(), ...extra,
+    orderedByName: 'Dr. Rania Mostafa', orderedAt: new Date(NOW.getTime() - minutesAgo * 60_000).toISOString(),
+    urgent: false, urgentReason: null, ...extra,
   }
 }
 
@@ -143,6 +144,37 @@ describe('Lab worklist', () => {
     expect(sent.init.body).toBeInstanceOf(FormData)
     expect(((sent.init.body as FormData).get('file') as File).name).toBe('cbc.pdf')
     expect(new Headers(sent.init.headers).get('Content-Type')).toBeNull()
+    expect((sent.init.body as FormData).get('urgent')).toBe('false')
+  })
+
+  it('sends a critical result as urgent, with a reason (KAN-56)', async () => {
+    const k = test('Potassium', 'Mona Adel', 'IN_PROGRESS', 20)
+    const calls = labGateway([k], {
+      [`POST /tests/${k.id}/result`]: () => ({
+        body: { ...k, status: 'AWAITING_REVIEW', urgent: true, urgentReason: 'Potassium 6.8', file: { fileName: 'cbc.pdf', contentType: 'application/pdf', sizeBytes: 120_000, uploadedAt: NOW.toISOString() } },
+      }),
+    })
+    renderLab()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('tab', { name: /In progress/ }))
+    await user.click(screen.getByRole('button', { name: /Potassium/ }))
+    fireEvent.drop(screen.getByTestId('dropzone'), { dataTransfer: { files: [pdf()] } })
+    await user.click(await screen.findByRole('checkbox', { name: /Urgent result/ }))
+
+    // An urgent result needs a reason before it is sent.
+    await user.click(screen.getByRole('button', { name: 'Send as urgent' }))
+    expect(screen.getByText('Write a reason.')).toBeInTheDocument()
+    expect(calls.some((c) => c.path.endsWith('/result'))).toBe(false)
+
+    await user.type(screen.getByRole('textbox', { name: /Why is it urgent/ }), 'Potassium 6.8')
+    await user.click(screen.getByRole('button', { name: 'Send as urgent' }))
+
+    expect(await screen.findByText('Potassium for Mona Adel was sent to the doctor.')).toBeInTheDocument()
+    const sent = calls.find((c) => c.method === 'POST' && c.path === `/tests/${k.id}/result`)!
+    const form = sent.init.body as FormData
+    expect(form.get('urgent')).toBe('true')
+    expect(form.get('urgentReason')).toBe('Potassium 6.8')
   })
 
   it('lets a sent file be replaced until the doctor releases it', async () => {

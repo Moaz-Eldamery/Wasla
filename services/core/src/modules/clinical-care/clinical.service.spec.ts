@@ -127,10 +127,33 @@ describe('clinical result transactions', () => {
     const { storage, prisma, service } = setup('AWAITING_REVIEW');
     await service.uploadResult(caller, 'test', file);
     expect(prisma.testResultFile.upsert).toHaveBeenCalled();
+    expect(prisma.testOrder.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { status: 'AWAITING_REVIEW', urgent: false, urgentReason: null },
+      }),
+    );
     expect(storage.remove).toHaveBeenCalledWith('old-key');
     expect(storage.remove.mock.invocationCallOrder[0]).toBeGreaterThan(
       prisma.$transaction.mock.invocationCallOrder[0],
     );
+  });
+
+  it("stores the lab's urgent flag and reason with the result (KAN-56)", async () => {
+    const { prisma, service } = setup('IN_PROGRESS');
+    await service.uploadResult(caller, 'test', file, { urgent: 'true', urgentReason: 'Potassium 6.8' });
+    expect(prisma.testOrder.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { status: 'AWAITING_REVIEW', urgent: true, urgentReason: 'Potassium 6.8' },
+      }),
+    );
+  });
+
+  it('refuses an urgent flag without a reason before touching storage', async () => {
+    const { storage, service } = setup('IN_PROGRESS');
+    await expect(
+      service.uploadResult(caller, 'test', file, { urgent: 'true' }),
+    ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(storage.put).not.toHaveBeenCalled();
   });
 
   it('does not change test state when storage is unavailable', async () => {

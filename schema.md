@@ -237,6 +237,8 @@ A lab or radiology test a doctor ordered during a visit.
 | started_at | timestamptz | yes | |
 | released_at | timestamptz | yes | |
 | released_by_id | uuid | yes | → `auth.accounts.id` |
+| urgent | boolean | no | default false. The lab flagged a critical result when uploading it (KAN-56); the doctor sees it first. Never shown to the patient |
+| urgent_reason | text | yes | why the lab flagged it; null unless `urgent` |
 
 Indexes: `appointment_id`; (`clinic_id`, `status`).
 

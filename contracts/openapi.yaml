@@ -1704,7 +1704,10 @@ paths:
     post:
       tags: [Tests and results]
       summary: Upload the result file (IN_PROGRESS → AWAITING_REVIEW)
-      description: One PDF, JPEG or PNG, at most 10 MB. Uploading again before release replaces the file.
+      description: |
+        One PDF, JPEG or PNG, at most 10 MB. Uploading again before release replaces the file.
+        The lab may flag a critical result as urgent, with a reason (KAN-56): the doctor's to-do list
+        shows it first. Uploading again replaces the flag too. The patient never sees it.
       operationId: uploadTestResult
       x-service: core
       x-roles: [LAB]
@@ -1721,6 +1724,16 @@ paths:
                 file:
                   type: string
                   contentMediaType: application/octet-stream
+                urgent:
+                  type: string
+                  enum: ['true', 'false']
+                  default: 'false'
+                  description: A critical result the doctor should see first (KAN-56)
+                urgentReason:
+                  type: string
+                  minLength: 1
+                  maxLength: 300
+                  description: Required when `urgent` is `true`; ignored otherwise
       responses:
         '200':
           description: Uploaded
@@ -3445,7 +3458,8 @@ components:
           type: array
           items:
             type: object
-            required: [testId, testName, appointmentId, patientName, visitStartsAt, uploadedAt]
+            description: Urgent results first (KAN-56), then the oldest order
+            required: [testId, testName, appointmentId, patientName, visitStartsAt, uploadedAt, urgent, urgentReason]
             properties:
               testId:
                 type: string
@@ -3463,6 +3477,10 @@ components:
               uploadedAt:
                 type: [string, 'null']
                 format: date-time
+              urgent:
+                type: boolean
+              urgentReason:
+                type: [string, 'null']
         notesToFinish:
           type: array
           items:
@@ -3660,7 +3678,7 @@ components:
     TestOrder:
       type: object
       description: Staff view of a test (doctor and lab)
-      required: [id, appointmentId, patientName, testName, clinic, status, orderedByName, orderedAt]
+      required: [id, appointmentId, patientName, testName, clinic, status, orderedByName, orderedAt, urgent, urgentReason]
       properties:
         id:
           type: string
@@ -3689,6 +3707,12 @@ components:
         releasedAt:
           type: [string, 'null']
           format: date-time
+        urgent:
+          type: boolean
+          description: The lab flagged the result as critical when uploading it (KAN-56). Staff only
+        urgentReason:
+          type: [string, 'null']
+          description: Why the lab flagged it. Null unless `urgent`
         file:
           oneOf:
             - $ref: '#/components/schemas/ResultFile'
