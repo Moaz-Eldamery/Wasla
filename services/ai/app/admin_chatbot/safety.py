@@ -58,7 +58,8 @@ _PATIENT_DATA = [
 ] + [
     re.compile(p)
     for p in (
-        r"(بيانات|ملف|سجل|رقم|عنوان|نتيجة|نتائج|تشخيص)\s*(ال)?(مريض|مريضة)\b",
+        r"(بيانات|ملف|سجل|رقم|تليفون|هاتف|موبايل|عنوان|نتيجة|نتائج|تشخيص)"
+        r"(\s*(تليفون|هاتف|موبايل))?\s*(ال)?(مريض|مريضة)\b",
         r"(السجل|الملف)\s*الطبي\s*(لل|ل)?(مريض|مريضة)",
         r"مين\s*(المرضى|المريض)",
         r"(قائمة|أسماء|اسماء)\s*(ب)?(أسماء|اسماء)?\s*(ال)?مرضى",
@@ -70,13 +71,18 @@ _MEDICAL = [
     for p in (
         r"\bwhat (do|might|could) (i|he|she|they|my \w+) have\b",
         r"\bdiagnos(e|is|ing)\b",
-        r"\bsymptoms?\b",
+        r"\b(my|his|her|their|these|those|the) symptoms\b",
+        r"\bsymptoms? (of|for)\b",
+        r"\bi have (some |these |a few )?symptoms\b",
         r"\b(is|are) (it|this|these|my \w+( \w+)?) (serious|dangerous|normal|cancer)\b",
         r"\b(is|are) my .{0,40} (serious|dangerous|normal|too high|too low)\b",
+        r"\b(is|are) (chest |stomach |back |head )?(pain|bleeding|fever|cough|rash|swelling)"
+        r"\b.{0,40}\b(serious|dangerous|normal)\b",
         r"\b(is|are) my .{0,30}(results?|levels?|readings?|tests?) (normal|ok|okay|good|bad|high|"
         r"low|dangerous)\b",
         r"\bwhat does (my|this|the) .{0,40}(result|reading|level|report)s? mean\b",
-        r"\b(dose|dosage|how (much|many) (mg|pills|tablets))\b",
+        r"\b((what|which|right|correct|safe|maximum|max) dose|dose of|dosage|"
+        r"how (much|many) (mg|pills|tablets))\b",
         r"\b(which|what) (medicine|medication|drug|antibiotic|pill)s? (should|can|do|to) "
         r"(i|he|she|we|they|you) (take|use|give)\b",
         r"\b(which|what) (medicine|medication|drug|antibiotic) (is|works) (best |good )?for\b",

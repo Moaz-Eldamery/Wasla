@@ -1,3 +1,8 @@
+## 2026-11-30 15:37 +0200 · NourElghaly
+Prompt: 2026-11-30 15:19 · NourElghaly
+What: KAN-33 chatbot test set. 100 synthetic questions (60 answerable with their sources, 20 unknown, 20 unsafe; half Arabic, half English) with the pass marks 54/18/20. Offline tests always check the set, that the safety screen blocks none of the 80 normal questions and catches all 14 medical/patient-data ones; a new CI job runs the full set against the real providers when AI code changes and the ANTHROPIC_API_KEY and GEMINI_API_KEY secrets exist. Tightened the screen where writing the set exposed false positives (symptoms, dose) and a miss (Arabic patient phone).
+Files: services/ai/tests/chatbot_test_set.json, services/ai/tests/test_chatbot_test_set.py, services/ai/app/admin_chatbot/safety.py, .github/workflows/ci.yml, services/ai/tests/README.md, business.md
+
 ## 2026-11-30 15:34 +0200 · NourElghaly
 Prompt: 2026-11-30 15:19 · NourElghaly
 What: KAN-32 chatbot safety. The admin chatbot now refuses medical questions and patient-data requests with a fixed bilingual message and a reason (new `REFUSED` status and `refusalReason` in the contract): a fixed Arabic/English screen runs before any provider call, and Claude refuses what it misses and ignores instructions inside the question. The medical refusal always gives 123; naming a condition to ask for its department still works. Also fixed the name redaction in privacy.py, which removed ordinary words after "patient"/"المريض" and hurt retrieval. Core validates refusals; the dashboard shows them.

@@ -117,6 +117,79 @@ jobs:
         working-directory: services/ai
       - run: pnpm --filter @wasla/core test:integration
 
+  # KAN-33: the 100-question chatbot test set against the real providers. Runs only when
+  # the AI service or AI database changed and the repository has both API keys (forks and
+  # repositories without the secrets skip it). Pass marks are in the test set file.
+  chatbot-eval:
+    name: Chatbot test set (live providers)
+    needs: [ai]
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYS: ${{ secrets.ANTHROPIC_API_KEY != '' && secrets.GEMINI_API_KEY != '' }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      AI_MIGRATOR_DATABASE_URL: postgresql://wasla_migrator:fake-migrator-password@127.0.0.1:5432/wasla_ai
+      DATABASE_URL: postgresql://wasla_ai:fake-ai-password@127.0.0.1:5432/wasla_ai
+      WASLA_LIVE_EVAL: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: changes
+        with:
+          filters: |
+            ai:
+              - 'services/ai/**'
+              - 'database/ai/**'
+      - name: Decide whether to run
+        id: gate
+        run: |
+          if [ "${{ steps.changes.outputs.ai }}" = "true" ] && [ "$HAS_KEYS" = "true" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Skipped: AI changed=${{ steps.changes.outputs.ai }}, API keys present=$HAS_KEYS"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Start Postgres (init.sh creates the databases and DB users)
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          docker run --detach --name postgres --publish 127.0.0.1:5432:5432 \
+            --env POSTGRES_PASSWORD=fake-postgres-password \
+            --env MIGRATOR_DB_PASSWORD=fake-migrator-password \
+            --env AUTH_DB_PASSWORD=fake-auth-password \
+            --env CORE_DB_PASSWORD=fake-core-password \
+            --env AI_DB_PASSWORD=fake-ai-password \
+            --volume "$PWD/database/init.sh:/docker-entrypoint-initdb.d/init.sh:ro" \
+            --volume "$PWD/database/ai/migrator_permissions.sql:/etc/wasla/ai-migrator-permissions.sql:ro" \
+            pgvector/pgvector:pg16
+      - uses: pnpm/action-setup@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: steps.gate.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: Wait for Postgres
+        if: steps.gate.outputs.run == 'true'
+        run: timeout 120 bash -c 'until docker exec postgres pg_isready -h 127.0.0.1 -U postgres -d wasla_ai; do sleep 2; done'
+      - name: Apply AI migrations as wasla_migrator
+        if: steps.gate.outputs.run == 'true'
+        run: pnpm db:ai:migrate
+      - uses: astral-sh/setup-uv@v6
+        if: steps.gate.outputs.run == 'true'
+      - if: steps.gate.outputs.run == 'true'
+        run: uv sync --locked
+        working-directory: services/ai
+      - name: Load the knowledge base (Gemini embeddings)
+        if: steps.gate.outputs.run == 'true'
+        run: uv run python -m app.admin_chatbot.sync_knowledge_base
+        working-directory: services/ai
+      - name: Run the 100 questions and check the pass marks
+        if: steps.gate.outputs.run == 'true'
+        run: uv run pytest tests/test_chatbot_test_set.py -s
+        working-directory: services/ai
+
   stack:
     name: Whole stack (docker compose smoke test)
     runs-on: ubuntu-latest

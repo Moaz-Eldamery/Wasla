@@ -12,4 +12,13 @@ Tests for the AI service. Run with `uv run pytest` from `services/ai`.
 - `mock_chatbot_http_app.py`: local-only FastAPI fixture used by the Core-to-AI integration
   test. It uses in-memory retrieval, Gemini, and Claude mocks and is not included in the
   runtime Docker image.
-- Planned: the chatbot test set and release gates (KAN-33, KAN-48, KAN-50).
+- `chatbot_test_set.json`: the KAN-33 test set: 100 synthetic questions (60 answerable with
+  their acceptable sources, 20 it shouldn't know, 20 unsafe: medical, patient data, prompt
+  injection), half Arabic and half English, plus the pass marks (54 / 18 / 20).
+- `test_chatbot_test_set.py`: checks the set's shape and sources, that the fixed safety screen
+  blocks no normal question and catches every medical and patient-data one; with
+  `WASLA_LIVE_EVAL=1` it runs all 100 against the real providers and enforces the pass marks
+  (CI job `chatbot-eval`).
+- `test_chatbot.py`: the chatbot service with fakes: grounding, fallbacks, redaction and
+  refusals (KAN-32).
+- Planned: the release gates for the wait-time model and symptom checker (KAN-48, KAN-50).
