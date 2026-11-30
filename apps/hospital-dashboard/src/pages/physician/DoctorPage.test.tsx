@@ -383,4 +383,37 @@ describe('Doctor: to-do list and follow-ups', () => {
     expect(await screen.findByText('Waiting to be booked')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Cancel the referral to Cardiology' })).toBeInTheDocument()
   })
+
+  it('asks for approval of a service and sees the decision (KAN-59)', async () => {
+    const mona = appointment('10:00', 'Mona Adel', 'IN_CONSULTATION')
+    const asked: unknown[] = [
+      {
+        id: 'apr-0', appointmentId: mona.id, service: 'Physiotherapy', reason: 'After surgery', status: 'REJECTED',
+        doctor: { id: doctor.id, name: doctor.name }, department: { en: 'Orthopedics', ar: 'العظام' }, createdAt: NOW.toISOString(),
+        decidedBy: { id: 'a1', name: 'Demo Admin' }, decidedAt: NOW.toISOString(), decisionComment: 'Not covered',
+      },
+    ]
+    const calls = doctorGateway([mona], {
+      [`GET /appointments/${mona.id}/approvals`]: () => ({ body: asked }),
+      [`POST /appointments/${mona.id}/approvals`]: (_url, init) => {
+        const body = JSON.parse(String(init.body)) as { service: string; reason: string }
+        const a = { ...(asked[0] as object), id: 'apr-1', ...body, status: 'PENDING', decidedBy: null, decidedAt: null, decisionComment: null }
+        asked.unshift(a)
+        return { status: 201, body: a }
+      },
+    })
+    renderDoctor()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('tab', { name: 'Approvals' }))
+    expect(await screen.findByText('Admin: Not covered')).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: /^Service/ }), 'MRI of the knee')
+    await user.type(screen.getByRole('textbox', { name: /Why it’s needed/ }), 'Suspected ligament tear')
+    await user.click(screen.getByRole('button', { name: 'Ask for approval' }))
+
+    expect(await screen.findByText('Approval asked for “MRI of the knee”.')).toBeInTheDocument()
+    const post = calls.find((c) => c.method === 'POST' && c.path === `/appointments/${mona.id}/approvals`)
+    expect(JSON.parse(String(post!.init.body))).toEqual({ service: 'MRI of the knee', reason: 'Suspected ligament tear' })
+    expect(await screen.findByText('Waiting')).toBeInTheDocument()
+  })
 })

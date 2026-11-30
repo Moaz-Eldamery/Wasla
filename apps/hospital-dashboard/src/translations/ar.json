@@ -176,7 +176,8 @@
     "close": "إغلاق الزيارة",
     "tabFollowUp": "المتابعة",
     "tabDocuments": "المستندات",
-    "tabReferrals": "التحويلات"
+    "tabReferrals": "التحويلات",
+    "tabApprovals": "الموافقات"
   },
   "notes": {
     "clinical": "الملاحظات الطبية",
@@ -309,7 +310,8 @@
       "assistant": "المساعد",
       "staff": "فريق العمل",
       "hospital": "الأقسام والعيادات",
-      "audit": "سجل التدقيق"
+      "audit": "سجل التدقيق",
+      "approvals": "الموافقات"
     }
   },
   "staffRoles": {
@@ -601,7 +603,9 @@
       "OTHER": "أخرى",
       "DOCUMENT_ISSUED": "إصدار مستند",
       "TEMPLATE_CHANGED": "تغيير قالب مستند",
-      "REFERRAL_CHANGED": "تحويل (إنشاء أو حجز أو إلغاء)"
+      "REFERRAL_CHANGED": "تحويل (إنشاء أو حجز أو إلغاء)",
+      "APPROVAL_REQUESTED": "طلب موافقة",
+      "APPROVAL_DECIDED": "قرار موافقة"
     }
   },
   "walkIn": {
@@ -790,5 +794,53 @@
     "chooseSlot": "المواعيد المتاحة",
     "confirmBook": "حجز هذا الموعد",
     "booked": "تم حجز {{name}} في {{when}}."
+  },
+  "approvals": {
+    "title": "الموافقات",
+    "intro": "يطلب الأطباء هنا الموافقة على خدمة. وافق عليها أو ارفضها مع سبب يراه الطبيب. لا تظهر أسماء المرضى هنا.",
+    "filter": "عرض الطلبات",
+    "status": {
+      "PENDING": "بانتظار القرار",
+      "APPROVED": "موافَق عليها",
+      "REJECTED": "مرفوضة"
+    },
+    "empty": {
+      "PENDING": "لا توجد طلبات بانتظار القرار.",
+      "APPROVED": "لا توجد موافقات بعد.",
+      "REJECTED": "لا توجد طلبات مرفوضة بعد."
+    },
+    "askedBy": "طلبها {{doctor}} · {{department}} · {{when}}",
+    "approve": "موافقة",
+    "reject": "رفض",
+    "approveNamed": "الموافقة على {{service}}",
+    "rejectNamed": "رفض {{service}}",
+    "decided": {
+      "APPROVED": "وافق عليها {{name}} · {{when}}",
+      "REJECTED": "رفضها {{name}} · {{when}}"
+    },
+    "confirm": {
+      "APPROVED": "الموافقة على «{{service}}»؟",
+      "REJECTED": "رفض «{{service}}»؟"
+    },
+    "done": {
+      "APPROVED": "تمت الموافقة على «{{service}}».",
+      "REJECTED": "تم رفض «{{service}}»."
+    },
+    "commentRequired": "سبب الرفض",
+    "commentOptional": "تعليق (اختياري)",
+    "commentHint": "يراه الطبيب.",
+    "sayWhy": "اذكر السبب ليعرف الطبيب ما الخطوة التالية.",
+    "askTitle": "طلب موافقة",
+    "askIntro": "يقرر مسؤولو المستشفى. لا يعرفون من هو المريض، فلا تكتب ملاحظات طبية أو اسم المريض.",
+    "service": "الخدمة",
+    "serviceRequired": "اكتب اسم الخدمة.",
+    "reason": "لماذا هي مطلوبة",
+    "reasonHint": "يقرؤها المسؤولون. بدون ملاحظات طبية.",
+    "ask": "طلب الموافقة",
+    "asked": "تم طلب الموافقة على «{{service}}».",
+    "askedTitle": "طلبات هذه الزيارة",
+    "noneAsked": "لا توجد طلبات لهذه الزيارة.",
+    "comment": "المسؤول: {{comment}}",
+    "notYet": "يمكنك طلب الموافقات بعد دخول المريض إليك."
   }
 }

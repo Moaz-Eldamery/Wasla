@@ -7,7 +7,7 @@ Departments, clinics, staff assignments, hospital statistics and the audit log v
 ## Files
 
 - `admin-reporting.module.ts`: the module.
-- `admin.controller.ts`: every `/admin/*` route here, all `@Roles('ADMIN')`.
+- `admin.controller.ts`: every `/admin/*` route here, all `@Roles('ADMIN')`. Since KAN-59 also `GET /admin/approvals` and `POST /admin/approvals/{id}/decision`, through IClinical's `ApprovalsService` (the module imports `ClinicalModule`).
 - `admin.dto.ts`: request bodies and queries (bilingual names, clinic details, statistics range, audit filters).
 - `hospital-setup.service.ts`: departments and clinics (add, edit, deactivate, reactivate; never delete) and who works in each clinic. Only active staff with a clinic role can be assigned. Departments come in a fixed order: clinical, lab, radiology, each by English name. Test: `hospital-setup.service.spec.ts` (KAN-36).
 - `statistics.service.ts`: visits per clinical department, average wait and no-show rate per Cairo day, with totals for the range (definitions in `business.md`). Test: `statistics.service.spec.ts` (KAN-39).

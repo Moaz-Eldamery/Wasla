@@ -39,6 +39,8 @@ export const AUDIT_ACTIONS = [
   'DOCUMENT_ISSUED',
   'TEMPLATE_CHANGED',
   'REFERRAL_CHANGED',
+  'APPROVAL_REQUESTED',
+  'APPROVAL_DECIDED',
   'OTHER',
 ] as const;
 
@@ -76,6 +78,7 @@ const SOURCES: Record<Known, { names: string[]; outcomes?: AuditOutcome[] }> = {
       'document.read',
       'referral.read',
       'referral.list',
+      'approval.read',
     ],
   },
   NOTES_VIEWED: { names: ['notes.read', 'notes.versions', 'notes.summary'] },
@@ -101,6 +104,8 @@ const SOURCES: Record<Known, { names: string[]; outcomes?: AuditOutcome[] }> = {
   DOCUMENT_ISSUED: { names: ['document.issue'] },
   TEMPLATE_CHANGED: { names: ['document.template.create', 'document.template.update', 'document.template.delete'] },
   REFERRAL_CHANGED: { names: ['referral.create', 'referral.cancel', 'referral.book'] },
+  APPROVAL_REQUESTED: { names: ['approval.request'] },
+  APPROVAL_DECIDED: { names: ['approval.decide'] },
 };
 
 const ALL_NAMES = [...new Set(Object.values(SOURCES).flatMap((s) => s.names))];

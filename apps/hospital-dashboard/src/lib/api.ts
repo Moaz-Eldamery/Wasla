@@ -41,6 +41,10 @@ export type Referral = Schemas['Referral']
 export type ReferralStatus = Schemas['ReferralStatus']
 export type VisitReferrals = Schemas['VisitReferrals']
 export type ReferralRequest = Schemas['ReferralRequest']
+export type ServiceApproval = Schemas['ServiceApproval']
+export type ApprovalStatus = Schemas['ApprovalStatus']
+export type ApprovalRequest = Schemas['ApprovalRequest']
+export type ApprovalDecision = Schemas['ApprovalDecision']
 
 // Admin screens: staff (auth service), hospital setup, statistics and the audit log (core).
 export type StaffMember = Schemas['StaffMember']
@@ -298,6 +302,26 @@ export async function getFollowUp(appointmentId: string): Promise<FollowUp | nul
 /** Asks the patient to come back in about `weeks` weeks; changes the request while it is still pending. */
 export function requestFollowUp(appointmentId: string, body: FollowUpRequest): Promise<FollowUp> {
   return request(`/appointments/${encodeURIComponent(appointmentId)}/follow-up`, { method: 'PUT', body })
+}
+
+// ---- service approvals (KAN-59)
+
+/** A visit's approval requests, for its own doctor. */
+export function getVisitApprovals(appointmentId: string): Promise<ServiceApproval[]> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/approvals`)
+}
+
+export function requestApproval(appointmentId: string, body: ApprovalRequest): Promise<ServiceApproval> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/approvals`, { method: 'POST', body })
+}
+
+/** For admins: requests with this status (pending by default). Never names the patient. */
+export function listApprovals(status: ApprovalStatus = 'PENDING'): Promise<ServiceApproval[]> {
+  return request('/admin/approvals', { query: { status } })
+}
+
+export function decideApproval(approvalId: string, body: ApprovalDecision): Promise<ServiceApproval> {
+  return request(`/admin/approvals/${encodeURIComponent(approvalId)}/decision`, { method: 'POST', body })
 }
 
 // ---- referrals (KAN-58)

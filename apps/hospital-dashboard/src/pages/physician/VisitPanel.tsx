@@ -19,6 +19,7 @@ import { completeVisit, getVisitNotes, getVisitReferrals, type Appointment } fro
 import { color } from '../../theme.ts'
 import { formatTime } from '../../time.ts'
 import { currentLanguage, errorMessage, localized } from '../../translations/i18n.ts'
+import { ApprovalsSection } from './ApprovalsSection.tsx'
 import { DocumentsSection } from './DocumentsSection.tsx'
 import { ReferralsSection } from './ReferralsSection.tsx'
 import { FollowUpSection } from './FollowUpSection.tsx'
@@ -38,7 +39,7 @@ export function VisitPanel({ appointment, onClose, onToast, onFinished }: VisitP
   const { t } = useTranslation()
   const lang = currentLanguage()
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<'notes' | 'tests' | 'followUp' | 'referrals' | 'documents'>('notes')
+  const [tab, setTab] = useState<'notes' | 'tests' | 'followUp' | 'referrals' | 'approvals' | 'documents'>('notes')
   const [confirmNoNotes, setConfirmNoNotes] = useState(false)
   // A visit booked for a referral shows who referred the patient and why (KAN-58).
   const referrals = useQuery({ queryKey: ['referrals', appointment.id], queryFn: () => getVisitReferrals(appointment.id) })
@@ -115,11 +116,12 @@ export function VisitPanel({ appointment, onClose, onToast, onFinished }: VisitP
           <span style={{ overflowWrap: 'anywhere' }}>{referredBy.reason}</span>
         </Alert>
       )}
-      <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ px: 1.5, borderBottom: `1px solid ${color.rule}` }}>
+      <Tabs value={tab} onChange={(_e, v) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ px: 1.5, borderBottom: `1px solid ${color.rule}` }}>
         <Tab value="notes" label={t('visit.tabNotes')} />
         <Tab value="tests" label={t('visit.tabTests')} />
         <Tab value="followUp" label={t('visit.tabFollowUp')} />
         <Tab value="referrals" label={t('visit.tabReferrals')} />
+        <Tab value="approvals" label={t('visit.tabApprovals')} />
         <Tab value="documents" label={t('visit.tabDocuments')} />
       </Tabs>
       <Box sx={{ flex: 1, overflowY: { lg: 'auto' }, p: 2.5 }} role="tabpanel">
@@ -131,6 +133,8 @@ export function VisitPanel({ appointment, onClose, onToast, onFinished }: VisitP
           <FollowUpSection appointment={appointment} onToast={onToast} />
         ) : tab === 'referrals' ? (
           <ReferralsSection appointment={appointment} onToast={onToast} />
+        ) : tab === 'approvals' ? (
+          <ApprovalsSection appointment={appointment} onToast={onToast} />
         ) : (
           <DocumentsSection appointment={appointment} onToast={onToast} />
         )}

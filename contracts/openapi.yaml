@@ -53,6 +53,7 @@ tags:
   - name: Follow-ups
   - name: Documents
   - name: Referrals
+  - name: Approvals
   - name: Queue
   - name: Journey
   - name: Visit notes
@@ -1773,6 +1774,66 @@ paths:
         '409':
           $ref: '#/components/responses/InvalidTransition'
 
+  /appointments/{appointmentId}/approvals:
+    get:
+      tags: [Approvals]
+      summary: A visit's service approval requests
+      description: The visit's own doctor (KAN-59), newest first, with each decision.
+      operationId: getVisitApprovals
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: The requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceApproval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Approvals]
+      summary: Ask for approval of a service
+      description: |
+        The visit's own doctor, once the visit is `IN_CONSULTATION` or `COMPLETED`. Admins review it, so the
+        service and reason must not hold clinical notes. Admins never see who the patient is.
+      operationId: requestApproval
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequest'
+      responses:
+        '201':
+          description: Asked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceApproval'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
   /doctors/me/to-do:
     get:
       tags: [Follow-ups]
@@ -2961,6 +3022,76 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /admin/approvals:
+    get:
+      tags: [Approvals]
+      summary: Service approval requests
+      description: |
+        For admins (KAN-59). `PENDING` (the default) oldest first; `APPROVED` or `REJECTED` newest decision first;
+        at most 200. No patient is named.
+      operationId: listApprovals
+      x-service: core
+      x-roles: [ADMIN]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ApprovalStatus'
+      responses:
+        '200':
+          description: The requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceApproval'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/approvals/{approvalId}/decision:
+    post:
+      tags: [Approvals]
+      summary: Approve or reject a request
+      description: Only while it is pending; a rejection needs a comment. Audited.
+      operationId: decideApproval
+      x-service: core
+      x-roles: [ADMIN]
+      parameters:
+        - name: approvalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecision'
+      responses:
+        '200':
+          description: Decided
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceApproval'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
   /admin/audit-log:
     get:
       tags:
@@ -3708,6 +3839,82 @@ components:
           description: Place in the doctor's line in this clinic; 1 is next
         peopleAhead:
           type: integer
+
+    # ---- service approvals (KAN-59)
+    ApprovalStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED]
+    ApprovalRequest:
+      type: object
+      required: [service, reason]
+      properties:
+        service:
+          type: string
+          minLength: 1
+          maxLength: 200
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Read by admins; no clinical notes
+    ApprovalDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [APPROVED, REJECTED]
+        comment:
+          type: string
+          maxLength: 500
+          description: Required when rejecting
+    ServiceApproval:
+      type: object
+      required: [id, appointmentId, service, reason, status, doctor, department, createdAt, decidedBy, decidedAt, decisionComment]
+      description: Never names the patient, since admins see it.
+      properties:
+        id:
+          type: string
+          format: uuid
+        appointmentId:
+          type: string
+          format: uuid
+        service:
+          type: string
+        reason:
+          type: string
+        status:
+          $ref: '#/components/schemas/ApprovalStatus'
+        doctor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        department:
+          $ref: '#/components/schemas/LocalizedText'
+        createdAt:
+          type: string
+          format: date-time
+        decidedBy:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+        decidedAt:
+          type: [string, 'null']
+          format: date-time
+        decisionComment:
+          type: [string, 'null']
 
     # ---- referrals (KAN-58)
     ReferralRequest:
@@ -4640,6 +4847,8 @@ components:
         - DOCUMENT_ISSUED
         - TEMPLATE_CHANGED
         - REFERRAL_CHANGED
+        - APPROVAL_REQUESTED
+        - APPROVAL_DECIDED
         - OTHER
       description: What happened, grouped from the dotted names the services store (`auth.login`,
         `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record

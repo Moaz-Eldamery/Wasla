@@ -132,6 +132,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       │                    test (KAN-43); imports the appointments module for follow-ups
     │       │                    documents.controller.ts, documents.service.ts, documents.dto.ts,
     │       │                    documents.views.ts and documents.service.spec.ts (KAN-57)
+    │       │                    approvals.controller.ts, approvals.service.ts, approvals.dto.ts and
+    │       │                    approvals.service.spec.ts (KAN-59); exported for the admin module
     │       │                    admin-reporting: admin.controller.ts (all /admin/*, ADMIN only),
     │       │                    hospital-setup, statistics and audit-log services,
     │       │                    audit-actions.ts (stored action names → screen actions)
@@ -230,7 +232,7 @@ The Milestone 1 design is a logical view. Risk TR-1 says to keep the logical arc
 | Design component | In the prototype | Differs from the design? |
 |---|---|---|
 | Patients App | `apps/patient-app` | No |
-| Hospital Dashboard | `apps/hospital-dashboard` | No (approval-reviewer view not built: out of scope) |
+| Hospital Dashboard | `apps/hospital-dashboard` | No. The approval reviewer is an admin, on the admin screens' Approvals section (KAN-59), not a separate role |
 | API Gateway + Rate Limiter + Request Validator | Traefik, configured in `docker-compose.yml`. Per-user/OTP limits in `services/auth/src/authentication`; schema validation in each service | Single copy instead of two |
 | Auth Layer | `services/auth`, forward-auth from Traefik on every request, fails closed | Single copy instead of two |
 | Core Backend (6 modules) | `services/core/src/modules` | Single copy instead of two |

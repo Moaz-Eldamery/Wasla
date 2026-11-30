@@ -269,6 +269,25 @@ What the patient sees at each stage of a visit. Data, not code: change the text 
 | next_step_en | text | no | |
 | location | JourneyLocation | no | where the "go here" location comes from |
 
+### core.service_approvals
+A doctor asks for a service to be approved for a visit; an admin decides (KAN-59). Admins never see the patient.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| appointment_id | uuid | no | → `core.appointments.id` |
+| doctor_id | uuid | no | → `auth.accounts.id`, the visit's doctor who asked |
+| service | text | no | 1 to 200 characters (checked by the API) |
+| reason | text | no | 1 to 1,000 characters (checked by the API) |
+| status | ApprovalStatus | no | default `PENDING` |
+| decided_by_id | uuid | yes | → `auth.accounts.id`, the admin who decided |
+| decided_at | timestamptz | yes | |
+| decision_comment | text | yes | required by the API when rejecting |
+| created_at | timestamptz | no | default now |
+| updated_at | timestamptz | no | |
+
+Indexes: (`status`, `created_at`); `appointment_id`. Check `service_approvals_decision` (raw SQL): `decided_by_id` and `decided_at` are set exactly when the status isn't `PENDING`.
+
 ### core.referrals
 A doctor refers a patient from a visit to another clinical department (KAN-58). Its status isn't stored: pending while `booked_appointment_id` is null, booked once a visit is linked, completed when that visit is `COMPLETED`, cancelled once `cancelled_at` is set.
 
@@ -399,6 +418,7 @@ The `wasla_ai` runtime role has `SELECT`, `INSERT`, and `UPDATE` on these two ta
 | JourneyLocation | core | `APPOINTMENT_CLINIC`, `TEST_CLINIC`, `NONE` |
 | AuditOutcome | core | `SUCCESS`, `DENIED`, `FAILED` |
 | DocumentKind | core | `PRESCRIPTION`, `MEDICAL_REPORT`, `SICK_NOTE` |
+| ApprovalStatus | core | `PENDING`, `APPROVED`, `REJECTED` |
 
 ## Raw SQL in the first migration
 
@@ -415,6 +435,7 @@ Prisma can't express these, so they are written by hand at the end of `database/
 
 - `20261106152244_staff_email_login`: checks `accounts_login_identifier` and `accounts_email_lowercase` on `auth.accounts` (see that table). It also gives staff accounts that existed before it a placeholder email, `staff-<id>@wasla.invalid`, to be replaced with the person's real work email.
 - `20261124133000_schedules_walk_ins_follow_ups`: check `slots_status_reason` on `core.slots` (see that table).
+- `20261130230000_service_approvals`: check `service_approvals_decision` on `core.service_approvals` (see that table).
 - `20261130223000_document_templates`: revokes `UPDATE` and `DELETE` on `core.issued_documents` from `wasla_core`.
 
 ## Not drafted yet

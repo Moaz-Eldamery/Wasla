@@ -36,6 +36,7 @@ const SCREENS: { path: string; heading: RegExp }[] = [
   { path: '/admin/hospital', heading: /./ },
   { path: '/admin/audit', heading: /./ },
   { path: '/admin/assistant', heading: /./ },
+  { path: '/admin/approvals', heading: /Approvals|الموافقات/ },
 ]
 
 function gateway(user: User | null) {
@@ -61,6 +62,7 @@ function gateway(user: User | null) {
     'GET /doctors/me/to-do': () => ({ body: { resultsToReview: [], notesToFinish: [], followUps: [] } }),
     'GET /lab/tests': () => ({ body: [] }),
     'GET /referrals': () => ({ body: [] }),
+    'GET /admin/approvals': () => ({ body: [] }),
     'GET /admin/departments': () => ({ body: adminDepartments() }),
     'GET /admin/statistics': () => ({ body: statistics() }),
     'GET /auth/staff': () => ({ body: staffList }),

@@ -107,3 +107,24 @@ export class AuditLogQuery {
   @Matches(/^[1-9][0-9]{0,18}$/, { message: 'must be a nextCursor from an earlier page' })
   cursor?: string;
 }
+
+const trimText = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+
+/** Body of `POST /admin/approvals/{approvalId}/decision`. A rejection needs a comment. */
+export class ApprovalDecisionDto {
+  @IsIn(['APPROVED', 'REJECTED'])
+  decision: 'APPROVED' | 'REJECTED';
+
+  @IsOptional()
+  @Transform(trimText)
+  @IsString()
+  @MaxLength(500)
+  comment?: string;
+}
+
+/** Query of `GET /admin/approvals`. */
+export class ApprovalListQuery {
+  @IsOptional()
+  @IsIn(['PENDING', 'APPROVED', 'REJECTED'])
+  status?: 'PENDING' | 'APPROVED' | 'REJECTED';
+}

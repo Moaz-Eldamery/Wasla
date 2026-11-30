@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AppointmentsModule } from '../appointments/appointments.module.js';
+import { ApprovalsController } from './approvals.controller.js';
+import { ApprovalsService } from './approvals.service.js';
 import { ClinicalController } from './clinical.controller.js';
 import { ClinicalService } from './clinical.service.js';
 import { DocumentsController } from './documents.controller.js';
@@ -11,8 +13,8 @@ import { VisitNotesService } from './visit-notes.service.js';
 
 @Module({
   imports: [AppointmentsModule],
-  controllers: [ClinicalController, VisitNotesController, DoctorToDoController, DocumentsController],
-  providers: [ClinicalService, VisitNotesService, DoctorToDoService, DocumentsService],
-  exports: [ClinicalService, VisitNotesService],
+  controllers: [ClinicalController, VisitNotesController, DoctorToDoController, DocumentsController, ApprovalsController],
+  providers: [ClinicalService, VisitNotesService, DoctorToDoService, DocumentsService, ApprovalsService],
+  exports: [ClinicalService, VisitNotesService, ApprovalsService],
 })
 export class ClinicalModule {}

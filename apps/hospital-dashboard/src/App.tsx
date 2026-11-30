@@ -9,6 +9,7 @@ import { NotAllowed } from './components/NotAllowed.tsx'
 import type { StaffRole } from './lib/api.ts'
 import { LoginPage } from './LoginPage.tsx'
 import { AdminLayout } from './pages/admin/AdminLayout.tsx'
+import { ApprovalsPage } from './pages/admin/ApprovalsPage.tsx'
 import { AuditPage } from './pages/admin/AuditPage.tsx'
 import { ChatPage } from './pages/admin/ChatPage.tsx'
 import { HospitalPage } from './pages/admin/HospitalPage.tsx'
@@ -124,6 +125,7 @@ export default function App() {
         <Route path="staff" element={<StaffPage />} />
         <Route path="hospital" element={<HospitalPage />} />
         <Route path="audit" element={<AuditPage />} />
+        <Route path="approvals" element={<ApprovalsPage />} />
         <Route path="*" element={<Navigate to="statistics" replace />} />
       </Route>
       <Route

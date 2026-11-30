@@ -83,6 +83,8 @@ model Account {
   documentsIssued    IssuedDocument[]
   referralsAsPatient Referral[]         @relation("ReferralPatient")
   referralsMade      Referral[]         @relation("ReferralDoctor")
+  approvalsAsked     ServiceApproval[]  @relation("ApprovalDoctor")
+  approvalsDecided   ServiceApproval[]  @relation("ApprovalReviewer")
 
   @@map("accounts")
   @@schema("auth")
@@ -287,6 +289,7 @@ model Appointment {
   documents         IssuedDocument[]
   referralsMade     Referral[]         @relation("ReferralFrom")
   referralBooking   Referral?          @relation("ReferralBooked")
+  approvals         ServiceApproval[]
 
   @@index([patientId])
   @@index([slotId])
@@ -505,5 +508,40 @@ model Referral {
   @@index([departmentId, cancelledAt, bookedAppointmentId])
   @@index([appointmentId])
   @@map("referrals")
+  @@schema("core")
+}
+
+// KAN-59: where a service approval stands.
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@schema("core")
+}
+
+// KAN-59: a doctor asks for approval of a service for a visit; an admin
+// approves or rejects it. Admins see the service, reason, doctor and
+// department, never the patient or the visit's medical records.
+model ServiceApproval {
+  id              String         @id @default(uuid()) @db.Uuid
+  appointmentId   String         @map("appointment_id") @db.Uuid
+  doctorId        String         @map("doctor_id") @db.Uuid
+  service         String
+  reason          String
+  status          ApprovalStatus @default(PENDING)
+  decidedById     String?        @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime?      @map("decided_at") @db.Timestamptz(3)
+  decisionComment String?        @map("decision_comment")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+  doctor      Account     @relation("ApprovalDoctor", fields: [doctorId], references: [id])
+  decidedBy   Account?    @relation("ApprovalReviewer", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([appointmentId])
+  @@map("service_approvals")
   @@schema("core")
 }

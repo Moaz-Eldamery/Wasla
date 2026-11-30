@@ -176,7 +176,8 @@
     "close": "Close visit",
     "tabFollowUp": "Follow-up",
     "tabDocuments": "Documents",
-    "tabReferrals": "Referrals"
+    "tabReferrals": "Referrals",
+    "tabApprovals": "Approvals"
   },
   "notes": {
     "clinical": "Clinical notes",
@@ -309,7 +310,8 @@
       "assistant": "Assistant",
       "staff": "Staff",
       "hospital": "Departments & clinics",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "approvals": "Approvals"
     }
   },
   "staffRoles": {
@@ -601,7 +603,9 @@
       "OTHER": "Other",
       "DOCUMENT_ISSUED": "Document issued",
       "TEMPLATE_CHANGED": "Document template changed",
-      "REFERRAL_CHANGED": "Referral made, booked or cancelled"
+      "REFERRAL_CHANGED": "Referral made, booked or cancelled",
+      "APPROVAL_REQUESTED": "Approval asked for",
+      "APPROVAL_DECIDED": "Approval decided"
     }
   },
   "walkIn": {
@@ -790,5 +794,53 @@
     "chooseSlot": "Free slots",
     "confirmBook": "Book this time",
     "booked": "{{name}} is booked for {{when}}."
+  },
+  "approvals": {
+    "title": "Approvals",
+    "intro": "Doctors ask here for a service to be approved. Approve it, or reject it with a reason the doctor will see. Patients are never named here.",
+    "filter": "Show requests",
+    "status": {
+      "PENDING": "Waiting",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected"
+    },
+    "empty": {
+      "PENDING": "Nothing is waiting for a decision.",
+      "APPROVED": "Nothing approved yet.",
+      "REJECTED": "Nothing rejected yet."
+    },
+    "askedBy": "Asked by {{doctor}} · {{department}} · {{when}}",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approveNamed": "Approve {{service}}",
+    "rejectNamed": "Reject {{service}}",
+    "decided": {
+      "APPROVED": "Approved by {{name}} · {{when}}",
+      "REJECTED": "Rejected by {{name}} · {{when}}"
+    },
+    "confirm": {
+      "APPROVED": "Approve “{{service}}”?",
+      "REJECTED": "Reject “{{service}}”?"
+    },
+    "done": {
+      "APPROVED": "“{{service}}” approved.",
+      "REJECTED": "“{{service}}” rejected."
+    },
+    "commentRequired": "Why it’s rejected",
+    "commentOptional": "Comment (optional)",
+    "commentHint": "The doctor sees this.",
+    "sayWhy": "Say why, so the doctor knows what to do next.",
+    "askTitle": "Ask for approval",
+    "askIntro": "The hospital’s admins decide. They don’t see who the patient is, so don’t include clinical notes or the patient’s name.",
+    "service": "Service",
+    "serviceRequired": "Name the service.",
+    "reason": "Why it’s needed",
+    "reasonHint": "Admins read this. No clinical notes.",
+    "ask": "Ask for approval",
+    "asked": "Approval asked for “{{service}}”.",
+    "askedTitle": "Requests for this visit",
+    "noneAsked": "No requests for this visit.",
+    "comment": "Admin: {{comment}}",
+    "notYet": "You can ask for approvals once the patient is with you."
   }
 }

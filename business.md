@@ -10,7 +10,7 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
 | Receptionist | Website | Appointments, check-in and queue for their assigned clinics. **No medical details** |
 | Doctor | Website | Their own patients' visits: notes, test orders, results, releasing results |
 | Lab / radiology | Website | Tests ordered for their department; uploads results |
-| Admin | Website | Staff, departments, clinics, statistics, the AI chatbot. **No medical records** |
+| Admin | Website | Staff, departments, clinics, statistics, the AI chatbot, service approvals. **No medical records** |
 
 - Every request checks both the role **and** whether the record belongs to that user. Someone else's record returns "not found", so its existence isn't leaked.
 - Important actions (logins, bookings, including failed ones, reading medical records, releasing results, role changes, refused access) are written to an audit log. The log can't be edited or deleted.
@@ -145,6 +145,13 @@ Only these moves are allowed. For example, a visit can't be completed before it 
 - The **receiving doctor** sees who referred the patient, from which department and why, on the booked visit. They never see the referring doctor's notes.
 - Creating, booking and cancelling a referral are audited (the reason is not copied into the log).
 - Patients don't see referrals in the app yet; that comes later.
+
+## Service approvals (KAN-59)
+- During or after a visit (`IN_CONSULTATION` or `COMPLETED`), the visit's own doctor can ask for a service to be approved: the service (1 to 200 characters) and why it's needed (1 to 1,000). Admins read both, so they must not hold clinical notes or the patient's name.
+- **Admins** review the requests under **Approvals**: pending ones oldest first. Each shows the service, the reason, the requesting doctor, the visit's department and when it was asked, and **never the patient**.
+- An admin **approves** it, or **rejects** it with a comment (required for a rejection, up to 500 characters; optional for an approval). A request is decided once and can't be changed afterwards.
+- The doctor sees each request on the visit's Approvals tab: waiting, approved or rejected, with the admin's comment.
+- Asking and deciding are audited.
 
 ## Documents: prescriptions, medical reports and sick notes (KAN-57)
 - Each doctor keeps their **own templates** (kind, title and text, up to 10,000 characters). Only that doctor sees, changes or deletes them; another doctor's template is "not found".
