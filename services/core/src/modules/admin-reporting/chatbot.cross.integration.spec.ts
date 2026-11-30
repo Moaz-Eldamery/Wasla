@@ -118,7 +118,7 @@ describe('Core-to-AI chatbot HTTP integration with test-only providers', () => {
       imports: [SharedModule, AdminReportingModule],
     })
       .overrideProvider(PrismaService)
-      .useValue({})
+      .useValue({ department: { findMany: vi.fn().mockResolvedValue([]) } })
       .overrideProvider(AuditService)
       .useValue({ record: vi.fn().mockResolvedValue(undefined) })
       .compile();

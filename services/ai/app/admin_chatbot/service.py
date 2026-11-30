@@ -3,6 +3,7 @@
 import os
 import unicodedata
 from collections.abc import Callable
+from datetime import date
 from typing import Protocol
 
 import psycopg
@@ -18,8 +19,12 @@ from app.admin_chatbot.schemas import (
     ChatbotAnswer,
     ChatLanguage,
     ClaudeDecision,
+    Department,
     LocalizedText,
+    StatisticsQuery,
+    StatisticsQueryAnswer,
 )
+from app.admin_chatbot.statistics_intent import looks_like_statistics
 from app.privacy import redact_direct_identifiers
 
 NO_INFORMATION = {
@@ -28,6 +33,16 @@ NO_INFORMATION = {
 }
 MINIMUM_RELEVANCE = 0.65
 RETRIEVAL_LIMIT = 5
+
+
+class StatisticsIntent(Protocol):
+    def choose(
+        self,
+        question: str,
+        language: ChatLanguage,
+        today: date,
+        departments: list[Department],
+    ) -> StatisticsQuery | None: ...
 
 
 class AnswerGenerator(Protocol):
@@ -51,14 +66,21 @@ class ChatbotService:
         answer_generator: AnswerGenerator,
         connection_factory: Callable[..., object] = psycopg.connect,
         minimum_relevance: float = MINIMUM_RELEVANCE,
+        statistics_intent: StatisticsIntent | None = None,
     ) -> None:
         self.database_url = database_url
         self.embedding_provider = embedding_provider
         self.answer_generator = answer_generator
         self.connection_factory = connection_factory
         self.minimum_relevance = minimum_relevance
+        self.statistics_intent = statistics_intent
 
-    def answer(self, question: str) -> ChatbotAnswer:
+    def answer(
+        self,
+        question: str,
+        today: date | None = None,
+        departments: list[Department] | None = None,
+    ) -> ChatbotAnswer | StatisticsQueryAnswer:
         language = detect_language(question)
         refusal = screen_question(question)
         if refusal is not None:
@@ -66,6 +88,15 @@ class ChatbotService:
         safe_question = redact_direct_identifiers(question)
         if not safe_question.strip():
             return self._no_information(language)
+
+        if (
+            self.statistics_intent is not None
+            and today is not None
+            and looks_like_statistics(safe_question)
+        ):
+            query = self.statistics_intent.choose(safe_question, language, today, departments or [])
+            if query is not None:
+                return StatisticsQueryAnswer(language=language, query=query)
 
         with self.connection_factory(self.database_url, connect_timeout=5) as connection:
             matches = search_knowledge_base(
@@ -135,9 +166,11 @@ def configured_chatbot_service() -> ChatbotService:
     """Build providers lazily so importing the FastAPI app needs no API calls."""
     from app.admin_chatbot.answer_generator import ClaudeAnswerGenerator
     from app.admin_chatbot.embeddings import GeminiEmbeddingProvider
+    from app.admin_chatbot.statistics_intent import ClaudeStatisticsIntent
 
     return ChatbotService(
         database_url=os.environ["DATABASE_URL"],
         embedding_provider=GeminiEmbeddingProvider(),
         answer_generator=ClaudeAnswerGenerator(),
+        statistics_intent=ClaudeStatisticsIntent(),
     )

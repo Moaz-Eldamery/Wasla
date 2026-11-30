@@ -25,6 +25,10 @@ The admin assistant answers from the approved hospital-information knowledge bas
 - `safety.py`: the fixed screen run before any provider call (KAN-32). Refuses requests for
   patient data and medical questions in Arabic and English with a fixed bilingual message;
   naming a condition to ask for its department is allowed.
+- `statistics_intent.py`: statistics questions (KAN-52). A keyword check spots them; Claude then
+  only chooses a fixed query (measure, department from the list the core sends, Cairo date
+  range ≤ 92 days), which is validated and returned to the core to run. Claude never sees or
+  writes a number.
 - `service.py`: screens the question with `safety.py` (and honours a Claude refusal), redacts identifiers with `app/privacy.py`, detects language, applies the relevance threshold, selects a grounded
   answer or localized no-information response, and builds bilingual sources.
 - `router.py`: internal `POST /internal/admin/chatbot/answer` endpoint.

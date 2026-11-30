@@ -38,7 +38,7 @@ describe('Admin chatbot mocked Core-to-AI integration', () => {
       imports: [SharedModule, AdminReportingModule],
     })
       .overrideProvider(PrismaService)
-      .useValue({})
+      .useValue({ department: { findMany: vi.fn().mockResolvedValue([]) } })
       .overrideProvider(AuditService)
       .useValue({ record: vi.fn().mockResolvedValue(undefined) })
       .compile();
@@ -67,9 +67,12 @@ describe('Admin chatbot mocked Core-to-AI integration', () => {
       'http://mock-ai:8000/internal/admin/chatbot/answer',
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({
-          question: 'What are the main reception hours?',
-        }),
+      }),
+    );
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toEqual(
+      expect.objectContaining({
+        question: 'What are the main reception hours?',
+        departments: [],
       }),
     );
   });

@@ -778,7 +778,7 @@ export interface paths {
         put?: never;
         /**
          * Ask the admin assistant a question
-         * @description The core forwards the question to the AI service. Answers in the question's language, only from the knowledge base, with sources.
+         * @description The core forwards the question to the AI service. Answers in the question's language, only from the knowledge base, with sources. A statistics question ("no-show rate in Cardiology last week") is answered from the same numbers as `GET /admin/statistics`, written from a fixed template, with the single source `{entryId: statistics}`.
          */
         post: operations["askChatbot"];
         delete?: never;

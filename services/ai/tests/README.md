@@ -19,6 +19,8 @@ Tests for the AI service. Run with `uv run pytest` from `services/ai`.
   blocks no normal question and catches every medical and patient-data one; with
   `WASLA_LIVE_EVAL=1` it runs all 100 against the real providers and enforces the pass marks
   (CI job `chatbot-eval`).
+- `test_statistics_intent.py`: statistics questions: the keyword check, Claude's query choice
+  and its validation, and that the service returns the query without retrieval (KAN-52).
 - `test_chatbot.py`: the chatbot service with fakes: grounding, fallbacks, redaction and
   refusals (KAN-32).
 - Planned: the release gates for the wait-time model and symptom checker (KAN-48, KAN-50).
