@@ -233,6 +233,25 @@ The uploaded result file for a test. The file itself is in the private MinIO buc
 | uploaded_by_id | uuid | no | → `auth.accounts.id` |
 | uploaded_at | timestamptz | no | default now |
 
+### core.result_explanations
+Plain-language explanations of a result, one row per version (KAN-51, migration `20261130135000_result_explanations`). Rows are never deleted and their text is never edited: a doctor's edit is a new version. The patient sees only the newest `APPROVED` version, and only once the test is `RELEASED`. Read/write for `wasla_core` through `init.sh`'s defaults.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| test_order_id | uuid | no | → `core.test_orders.id` |
+| version | int | no | 1, 2, 3… per test |
+| status | ExplanationStatus | no | default `DRAFT`; set once to `APPROVED` or `REJECTED` |
+| source | ExplanationSource | no | `AI` (drafted from the PDF) or `DOCTOR` (written or edited) |
+| text_en, text_ar | text | no | the explanation in both languages |
+| flagged_numbers | jsonb | no | default `[]`; `[{value, language}]` numbers in an AI draft that don't match the report. Must be empty to approve |
+| created_by_id | uuid | no | → `auth.accounts.id`, the doctor who asked for or wrote it |
+| created_at | timestamptz | no | default now |
+| reviewed_by_id | uuid | yes | → `auth.accounts.id`, who approved or rejected it |
+| reviewed_at | timestamptz | yes | |
+
+Indexes / constraints: unique (`test_order_id`, `version`).
+
 ### core.journey_stages
 What the patient sees at each stage of a visit. Data, not code: change the text here, not in the apps. Seeded by migration `20261106083500_journey_stages` with all six stages (`BOOKED`, `CHECKED_IN`, `WITH_DOCTOR`, `TEST_ORDERED`, `RESULT_READY`, `DONE`).
 
@@ -310,6 +329,8 @@ The `wasla_ai` runtime role has `SELECT`, `INSERT`, and `UPDATE` on these two ta
 | SlotStatus | core | `OPEN`, `BLOCKED`, `CANCELLED` |
 | AppointmentStatus | core | `BOOKED`, `CHECKED_IN`, `IN_CONSULTATION`, `COMPLETED`, `CANCELLED`, `NO_SHOW` |
 | TestStatus | core | `REQUESTED`, `IN_PROGRESS`, `AWAITING_REVIEW`, `RELEASED` |
+| ExplanationStatus | core | `DRAFT`, `APPROVED`, `REJECTED` |
+| ExplanationSource | core | `AI`, `DOCTOR` |
 | JourneyStageCode | core | `BOOKED`, `CHECKED_IN`, `WITH_DOCTOR`, `TEST_ORDERED`, `RESULT_READY`, `DONE` |
 | JourneyLocation | core | `APPOINTMENT_CLINIC`, `TEST_CLINIC`, `NONE` |
 | AuditOutcome | core | `SUCCESS`, `DENIED`, `FAILED` |

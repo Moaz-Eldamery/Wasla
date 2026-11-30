@@ -22,6 +22,7 @@ Tests for the AI service. Run with `uv run pytest` from `services/ai`.
 - `test_statistics_intent.py`: statistics questions: the keyword check, Claude's query choice
   and its validation, and that the service returns the query without retrieval (KAN-52).
 - `test_symptom_checker.py`: the symptom checker with fakes: referral-only retrieval, redaction, departments limited to the list, Claude's urgent flag, and the route (KAN-49).
+- `test_result_explanation.py`: result explanations with a hand-built PDF: identity lines never reach Claude, the number check, scans get no draft, and the route hides errors (KAN-51).
 - `test_chatbot.py`: the chatbot service with fakes: grounding, fallbacks, redaction and
   refusals (KAN-32).
 - `symptom_checker_test_set.json`: the KAN-50 test set: 100 made-up descriptions (80 routine

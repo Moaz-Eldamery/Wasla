@@ -1400,6 +1400,171 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+  /tests/{testId}/explanation:
+    parameters:
+      - $ref: '#/components/parameters/TestId'
+    get:
+      tags: [Tests and results]
+      summary: The result's plain-language explanation, every version
+      description: >-
+        Only the test's own doctor (the same check as releasing the result). Newest version first.
+        Every edit, approval and rejection is kept.
+      operationId: getResultExplanation
+      x-service: core
+      x-roles: [DOCTOR]
+      responses:
+        '200':
+          description: The explanation's versions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultExplanation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Tests and results]
+      summary: Write or edit the explanation (a new version)
+      description: The doctor's own text, in both languages. Saved as a new `DRAFT` version with source `DOCTOR`.
+      operationId: writeResultExplanation
+      x-service: core
+      x-roles: [DOCTOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  $ref: '#/components/schemas/LocalizedText'
+      responses:
+        '200':
+          description: The explanation's versions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultExplanation'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`INVALID_TRANSITION`: the result has not been uploaded yet.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /tests/{testId}/explanation/draft:
+    parameters:
+      - $ref: '#/components/parameters/TestId'
+    post:
+      tags: [Tests and results]
+      summary: Ask the AI to draft an explanation of a PDF result
+      description: >-
+        The core sends the PDF and the test's name to the AI service, which reads only the PDF's
+        text, removes lines that identify the patient, and drafts English and Arabic text with no
+        diagnosis or treatment advice. Every number and unit is checked against the report;
+        mismatches are listed in `flaggedNumbers` and block approval. Images and scanned PDFs get no
+        draft (`EXPLANATION_NEEDS_PDF`): the doctor writes one.
+      operationId: draftResultExplanation
+      x-service: core
+      x-roles: [DOCTOR]
+      responses:
+        '200':
+          description: The explanation's versions, with the new AI draft first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultExplanation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`EXPLANATION_NEEDS_PDF` (an image, or a PDF without text) or `INVALID_TRANSITION` (no result yet).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '`AI_UNAVAILABLE`: the AI service is down. Writing an explanation and releasing the result still work.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /tests/{testId}/explanation/{version}/approve:
+    parameters:
+      - $ref: '#/components/parameters/TestId'
+      - $ref: '#/components/parameters/ExplanationVersion'
+    post:
+      tags: [Tests and results]
+      summary: Approve a draft; the patient sees it once the result is released
+      operationId: approveResultExplanation
+      x-service: core
+      x-roles: [DOCTOR]
+      responses:
+        '200':
+          description: The explanation's versions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultExplanation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`EXPLANATION_HAS_MISMATCHES` (edit it first) or `INVALID_TRANSITION` (not a draft).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /tests/{testId}/explanation/{version}/reject:
+    parameters:
+      - $ref: '#/components/parameters/TestId'
+      - $ref: '#/components/parameters/ExplanationVersion'
+    post:
+      tags: [Tests and results]
+      summary: Reject a draft
+      operationId: rejectResultExplanation
+      x-service: core
+      x-roles: [DOCTOR]
+      responses:
+        '200':
+          description: The explanation's versions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultExplanation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`INVALID_TRANSITION`: not a draft.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   # ---------------------------------------------------------------- chatbot (core → ai)
   /admin/chatbot/messages:
     post:
@@ -2433,6 +2598,13 @@ components:
       schema:
         type: string
         format: uuid
+    ExplanationVersion:
+      name: version
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
     CairoDate:
       name: date
       in: query
@@ -2552,6 +2724,8 @@ components:
         - FILE_TYPE_NOT_ALLOWED
         - FILE_TOO_LARGE
         - AI_UNAVAILABLE
+        - EXPLANATION_NEEDS_PDF
+        - EXPLANATION_HAS_MISMATCHES
         - INTERNAL
 
     LocalizedText:
@@ -3034,6 +3208,63 @@ components:
           oneOf:
             - $ref: '#/components/schemas/ResultFile'
             - type: 'null'
+        explanation:
+          description: >-
+            The doctor-approved plain-language explanation (newest approved version), only when
+            RELEASED and one was approved. Not medical advice.
+          oneOf:
+            - $ref: '#/components/schemas/LocalizedText'
+            - type: 'null'
+
+    ResultExplanation:
+      type: object
+      required: [testId, canDraft, versions]
+      properties:
+        testId:
+          type: string
+          format: uuid
+        canDraft:
+          type: boolean
+          description: Whether an AI draft can be requested (the result is a PDF).
+        versions:
+          type: array
+          description: Newest first.
+          items:
+            $ref: '#/components/schemas/ExplanationVersion'
+
+    ExplanationVersion:
+      type: object
+      required: [version, status, source, text, flaggedNumbers, createdAt, reviewedAt]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        status:
+          type: string
+          enum: [DRAFT, APPROVED, REJECTED]
+        source:
+          type: string
+          enum: [AI, DOCTOR]
+        text:
+          $ref: '#/components/schemas/LocalizedText'
+        flaggedNumbers:
+          type: array
+          description: Numbers (with units) in the AI draft that don't match the report. Must be empty to approve.
+          items:
+            type: object
+            required: [value, language]
+            properties:
+              value:
+                type: string
+              language:
+                type: string
+                enum: [ar, en]
+        createdAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          type: [string, 'null']
+          format: date-time
 
     # ---- chatbot
     ChatbotAnswer:

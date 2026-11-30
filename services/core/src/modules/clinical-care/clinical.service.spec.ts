@@ -4,6 +4,7 @@ import type { Caller } from '../../shared/caller.js';
 import type { FileStorageService } from '../../shared/file-storage.service.js';
 import type { PrismaService } from '../../shared/prisma.service.js';
 import type { RecordAccessService } from '../../shared/record-access.service.js';
+import type { ResultExplanationsService } from './result-explanations.service.js';
 import { ClinicalService } from './clinical.service.js';
 
 const caller: Caller = { id: 'staff', type: 'STAFF', roles: ['LAB'] };
@@ -69,13 +70,17 @@ function setup(status = 'IN_PROGRESS') {
     remove: vi.fn(),
     get: vi.fn().mockResolvedValue(Readable.from('file')),
   };
+  const explanations = {
+    approvedFor: vi.fn().mockResolvedValue(new Map()),
+  };
   const service = new ClinicalService(
     prisma as unknown as PrismaService,
     audit as unknown as AuditService,
     access as unknown as RecordAccessService,
     storage as unknown as FileStorageService,
+    explanations as unknown as ResultExplanationsService,
   );
-  return { prisma, audit, access, storage, service };
+  return { prisma, audit, access, storage, service, explanations };
 }
 
 describe('clinical result transactions', () => {

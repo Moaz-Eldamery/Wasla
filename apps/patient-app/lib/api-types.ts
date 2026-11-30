@@ -767,6 +767,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tests/{testId}/explanation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testId: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The result's plain-language explanation, every version
+         * @description Only the test's own doctor (the same check as releasing the result). Newest version first. Every edit, approval and rejection is kept.
+         */
+        get: operations["getResultExplanation"];
+        put?: never;
+        /**
+         * Write or edit the explanation (a new version)
+         * @description The doctor's own text, in both languages. Saved as a new `DRAFT` version with source `DOCTOR`.
+         */
+        post: operations["writeResultExplanation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tests/{testId}/explanation/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testId: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the AI to draft an explanation of a PDF result
+         * @description The core sends the PDF and the test's name to the AI service, which reads only the PDF's text, removes lines that identify the patient, and drafts English and Arabic text with no diagnosis or treatment advice. Every number and unit is checked against the report; mismatches are listed in `flaggedNumbers` and block approval. Images and scanned PDFs get no draft (`EXPLANATION_NEEDS_PDF`): the doctor writes one.
+         */
+        post: operations["draftResultExplanation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tests/{testId}/explanation/{version}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testId: components["parameters"]["TestId"];
+                version: components["parameters"]["ExplanationVersion"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a draft; the patient sees it once the result is released */
+        post: operations["approveResultExplanation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tests/{testId}/explanation/{version}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testId: components["parameters"]["TestId"];
+                version: components["parameters"]["ExplanationVersion"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a draft */
+        post: operations["rejectResultExplanation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/chatbot/messages": {
         parameters: {
             query?: never;
@@ -1068,7 +1156,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "RATE_LIMITED" | "PHONE_TAKEN" | "EMAIL_TAKEN" | "PHONE_NOT_VERIFIED" | "INVALID_CREDENTIALS" | "CODE_INVALID" | "CODE_EXPIRED" | "SLOT_TAKEN" | "SLOT_UNAVAILABLE" | "INVALID_TRANSITION" | "QUEUE_EMPTY" | "ALREADY_IN_CONSULTATION" | "VERSION_CONFLICT" | "NOT_YET_AVAILABLE" | "FILE_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "AI_UNAVAILABLE" | "INTERNAL";
+        ErrorCode: "VALIDATION_FAILED" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "RATE_LIMITED" | "PHONE_TAKEN" | "EMAIL_TAKEN" | "PHONE_NOT_VERIFIED" | "INVALID_CREDENTIALS" | "CODE_INVALID" | "CODE_EXPIRED" | "SLOT_TAKEN" | "SLOT_UNAVAILABLE" | "INVALID_TRANSITION" | "QUEUE_EMPTY" | "ALREADY_IN_CONSULTATION" | "VERSION_CONFLICT" | "NOT_YET_AVAILABLE" | "FILE_TYPE_NOT_ALLOWED" | "FILE_TOO_LARGE" | "AI_UNAVAILABLE" | "EXPLANATION_NEEDS_PDF" | "EXPLANATION_HAS_MISMATCHES" | "INTERNAL";
         LocalizedText: {
             ar: string;
             en: string;
@@ -1312,6 +1400,34 @@ export interface components {
             releasedAt?: string | null;
             /** @description Only when RELEASED. Download it with `GET /tests/{testId}/result/file`. */
             file?: components["schemas"]["ResultFile"] | null;
+            /** @description The doctor-approved plain-language explanation (newest approved version), only when RELEASED and one was approved. Not medical advice. */
+            explanation?: components["schemas"]["LocalizedText"] | null;
+        };
+        ResultExplanation: {
+            /** Format: uuid */
+            testId: string;
+            /** @description Whether an AI draft can be requested (the result is a PDF). */
+            canDraft: boolean;
+            /** @description Newest first. */
+            versions: components["schemas"]["ExplanationVersion"][];
+        };
+        ExplanationVersion: {
+            version: number;
+            /** @enum {string} */
+            status: "DRAFT" | "APPROVED" | "REJECTED";
+            /** @enum {string} */
+            source: "AI" | "DOCTOR";
+            text: components["schemas"]["LocalizedText"];
+            /** @description Numbers (with units) in the AI draft that don't match the report. Must be empty to approve. */
+            flaggedNumbers: {
+                value: string;
+                /** @enum {string} */
+                language: "ar" | "en";
+            }[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            reviewedAt: string | null;
         };
         ChatbotAnswer: {
             /**
@@ -1557,6 +1673,7 @@ export interface components {
         ClinicId: string;
         DepartmentId: string;
         TestId: string;
+        ExplanationVersion: number;
         /** @description Cairo calendar day. Defaults to today in Cairo. */
         CairoDate: string;
         StaffId: string;
@@ -2921,6 +3038,185 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getResultExplanation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testId: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The explanation's versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultExplanation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    writeResultExplanation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testId: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    text: components["schemas"]["LocalizedText"];
+                };
+            };
+        };
+        responses: {
+            /** @description The explanation's versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultExplanation"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `INVALID_TRANSITION`: the result has not been uploaded yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    draftResultExplanation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testId: components["parameters"]["TestId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The explanation's versions, with the new AI draft first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultExplanation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `EXPLANATION_NEEDS_PDF` (an image, or a PDF without text) or `INVALID_TRANSITION` (no result yet). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `AI_UNAVAILABLE`: the AI service is down. Writing an explanation and releasing the result still work. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    approveResultExplanation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testId: components["parameters"]["TestId"];
+                version: components["parameters"]["ExplanationVersion"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The explanation's versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultExplanation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `EXPLANATION_HAS_MISMATCHES` (edit it first) or `INVALID_TRANSITION` (not a draft). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rejectResultExplanation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                testId: components["parameters"]["TestId"];
+                version: components["parameters"]["ExplanationVersion"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The explanation's versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultExplanation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `INVALID_TRANSITION`: not a draft. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     askChatbot: {

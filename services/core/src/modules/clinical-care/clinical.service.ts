@@ -15,6 +15,7 @@ import {
   toFileView,
   toTestView,
 } from './clinical.views.js';
+import { ResultExplanationsService } from './result-explanations.service.js';
 import { validateResultUpload, type ResultUpload } from './result-upload.js';
 
 function invalidTransition(): ApiError {
@@ -35,6 +36,7 @@ export class ClinicalService {
     private readonly audit: AuditService,
     private readonly access: RecordAccessService,
     private readonly storage: FileStorageService,
+    private readonly explanations: ResultExplanationsService,
   ) {}
 
   async orderTest(caller: Caller, appointmentId: string, input: OrderTestDto) {
@@ -257,6 +259,10 @@ export class ClinicalService {
         { caller, action: 'result.read', outcome: 'SUCCESS' },
         tx,
       );
+      const explained = await this.explanations.approvedFor(
+        tests.filter((t) => t.status === 'RELEASED').map((t) => t.id),
+        tx,
+      );
       return tests.map((test) => ({
         testId: test.id,
         appointmentId: test.appointmentId,
@@ -268,6 +274,7 @@ export class ClinicalService {
             ? (test.releasedAt?.toISOString() ?? null)
             : null,
         file: test.status === 'RELEASED' ? toFileView(test.resultFile) : null,
+        explanation: test.status === 'RELEASED' ? (explained.get(test.id) ?? null) : null,
       }));
     });
   }

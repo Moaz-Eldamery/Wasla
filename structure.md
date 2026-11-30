@@ -117,6 +117,9 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       │                    visit-notes.controller.ts, visit-notes.service.ts,
     │       │                    visit-notes.dto.ts, visit-notes.views.ts and
     │       │                    visit-notes.service.spec.ts (KAN-11)
+    │       │                    result-explanations.controller.ts, result-explanations.service.ts,
+    │       │                    result-explanations.dto.ts, result-explanations.views.ts and
+    │       │                    result-explanations.service.spec.ts (KAN-51)
     │       │                    admin-reporting: admin.controller.ts (all /admin/*, ADMIN only),
     │       │                    hospital-setup, statistics and audit-log services,
     │       │                    audit-actions.ts (stored action names → screen actions)

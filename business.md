@@ -124,6 +124,11 @@ The AI is a helper, never a decision-maker, and the rest of the system must work
   - Release gate (KAN-50): a fixed set of 100 made-up descriptions (80 routine, 20 urgent; half Arabic, half English). All 20 urgent ones must be caught by the fixed list, or the symptom checker doesn't ship (CI blocks it), and at least 72 of the 80 routine ones must get an acceptable department. The expected answers need a doctor's review; until then the set is marked "clinical review pending".
   - Until it is built, the patient app's Assistant tab is a placeholder. It shows a greeting saying the assistant is coming soon, the input is disabled, and nothing is sent anywhere. A fixed banner gives the emergency number (123).
 - **Result explanations:** the AI drafts a plain-language explanation. A doctor must approve it before the patient sees it. Every number and unit must match the original result.
+  - The test's own doctor (the one who may release it) asks for an AI draft once the result is uploaded, or writes one. Only PDFs with text get an AI draft: the AI reads only the PDF's text, with the lines that identify the patient (name, date of birth, file number, phone, address, ID) removed. Images and scanned PDFs get no AI draft; the doctor writes the explanation.
+  - The draft is in English and Arabic, says what each test measures and whether the value is inside or outside the printed reference range, and never diagnoses or advises treatment.
+  - A fixed check compares every number (and its unit) in both languages with the report. A draft with mismatches is flagged and can't be approved until the doctor edits it.
+  - Every draft, edit, approval and rejection is kept as a version and written to the audit log. Nothing is deleted.
+  - The patient sees the newest approved version under the result, only after the result is released. Releasing a result never waits for an explanation.
 - **Wait-time estimate:** uses a learned model only if it beats the simple estimate (people ahead × average visit length) by at least 10%. Otherwise it uses the simple estimate.
 - Nothing that identifies a patient (name, phone, ID) is ever sent to the AI.
 

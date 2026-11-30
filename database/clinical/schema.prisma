@@ -69,14 +69,16 @@ model Account {
   sessions Session[]
   otpCodes OtpCode[]
 
-  staffClinics       StaffClinic[]
-  slotsAsDoctor      Slot[]
-  appointments       Appointment[]
-  noteVersions       VisitNoteVersion[]
-  testsOrdered       TestOrder[]        @relation("TestOrderedBy")
-  testsReleased      TestOrder[]        @relation("TestReleasedBy")
-  resultFilesUploads TestResultFile[]
-  auditEntries       AuditLog[]
+  staffClinics         StaffClinic[]
+  slotsAsDoctor        Slot[]
+  appointments         Appointment[]
+  noteVersions         VisitNoteVersion[]
+  testsOrdered         TestOrder[]         @relation("TestOrderedBy")
+  testsReleased        TestOrder[]         @relation("TestReleasedBy")
+  resultFilesUploads   TestResultFile[]
+  explanationsMade     ResultExplanation[] @relation("ExplanationCreatedBy")
+  explanationsReviewed ResultExplanation[] @relation("ExplanationReviewedBy")
+  auditEntries         AuditLog[]
 
   @@map("accounts")
   @@schema("auth")
@@ -151,6 +153,21 @@ enum TestStatus {
   IN_PROGRESS
   AWAITING_REVIEW
   RELEASED
+
+  @@schema("core")
+}
+
+enum ExplanationStatus {
+  DRAFT
+  APPROVED
+  REJECTED
+
+  @@schema("core")
+}
+
+enum ExplanationSource {
+  AI
+  DOCTOR
 
   @@schema("core")
 }
@@ -307,11 +324,12 @@ model TestOrder {
   releasedAt    DateTime?  @map("released_at") @db.Timestamptz(3)
   releasedById  String?    @map("released_by_id") @db.Uuid
 
-  appointment Appointment     @relation(fields: [appointmentId], references: [id])
-  clinic      Clinic          @relation(fields: [clinicId], references: [id])
-  orderedBy   Account         @relation("TestOrderedBy", fields: [orderedById], references: [id])
-  releasedBy  Account?        @relation("TestReleasedBy", fields: [releasedById], references: [id])
-  resultFile  TestResultFile?
+  appointment  Appointment         @relation(fields: [appointmentId], references: [id])
+  clinic       Clinic              @relation(fields: [clinicId], references: [id])
+  orderedBy    Account             @relation("TestOrderedBy", fields: [orderedById], references: [id])
+  releasedBy   Account?            @relation("TestReleasedBy", fields: [releasedById], references: [id])
+  resultFile   TestResultFile?
+  explanations ResultExplanation[]
 
   @@index([appointmentId])
   @@index([clinicId, status])
@@ -333,6 +351,32 @@ model TestResultFile {
   uploadedBy Account   @relation(fields: [uploadedById], references: [id])
 
   @@map("test_result_files")
+  @@schema("core")
+}
+
+/// Plain-language explanation of a result, one row per version (KAN-51). Never
+/// edited: an edit is a new version. The patient sees only the newest APPROVED
+/// version, and only once the test is RELEASED.
+model ResultExplanation {
+  id             String            @id @default(uuid()) @db.Uuid
+  testOrderId    String            @map("test_order_id") @db.Uuid
+  version        Int
+  status         ExplanationStatus @default(DRAFT)
+  source         ExplanationSource
+  textEn         String            @map("text_en")
+  textAr         String            @map("text_ar")
+  flaggedNumbers Json              @default("[]") @map("flagged_numbers")
+  createdById    String            @map("created_by_id") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  reviewedById   String?           @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?         @map("reviewed_at") @db.Timestamptz(3)
+
+  testOrder  TestOrder @relation(fields: [testOrderId], references: [id])
+  createdBy  Account   @relation("ExplanationCreatedBy", fields: [createdById], references: [id])
+  reviewedBy Account?  @relation("ExplanationReviewedBy", fields: [reviewedById], references: [id])
+
+  @@unique([testOrderId, version])
+  @@map("result_explanations")
   @@schema("core")
 }
 

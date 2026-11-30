@@ -17,6 +17,8 @@ export type ErrorCode =
   | 'VERSION_CONFLICT'
   | 'NOT_YET_AVAILABLE'
   | 'AI_UNAVAILABLE'
+  | 'EXPLANATION_NEEDS_PDF'
+  | 'EXPLANATION_HAS_MISMATCHES'
   | 'INTERNAL';
 
 export interface ErrorDetail {
