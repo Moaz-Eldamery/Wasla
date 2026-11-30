@@ -2,6 +2,7 @@
 // contracts/openapi.yaml), and the Prisma select that loads a queue item.
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { AppointmentStatus } from '../../generated/prisma/enums.js';
+import type { AppointmentView } from '../appointments/appointments.service.js';
 
 /** No medical details: receptionists see the board too. */
 export interface QueueItemView {
@@ -11,6 +12,9 @@ export interface QueueItemView {
   doctorName: string;
   checkedInAt: Date;
   startedAt: Date | null;
+  /** When a receptionist moved them to the front of the line (KAN-55), and why. */
+  movedUpAt: Date | null;
+  moveUpReason: string | null;
 }
 
 export interface QueueBoardView {
@@ -23,12 +27,24 @@ export interface QueuePositionView {
   appointmentId: string;
   status: AppointmentStatus;
   peopleAhead: number | null;
+  /** peopleAhead × the doctor's average visit length; always shown as an estimate. */
+  estimatedWaitMinutes: number | null;
+}
+
+/** What the desk prints for a walk-in (`WalkInTicket`). */
+export interface WalkInTicketView {
+  appointment: AppointmentView;
+  /** Place in the doctor's line in this clinic: 1 is next. */
+  queueNumber: number;
+  peopleAhead: number;
 }
 
 export const queueItemSelect = {
   id: true,
   checkedInAt: true,
   startedAt: true,
+  movedUpAt: true,
+  moveUpReason: true,
   patient: { select: { name: true } },
   slot: { select: { doctor: { select: { id: true, name: true } } } },
 } satisfies Prisma.AppointmentSelect;
@@ -46,5 +62,7 @@ export function toQueueItemView(a: QueueItemRow): QueueItemView {
     // Only checked-in and in-consultation appointments are on the board, and both have it.
     checkedInAt: a.checkedInAt!,
     startedAt: a.startedAt,
+    movedUpAt: a.movedUpAt,
+    moveUpReason: a.moveUpReason,
   };
 }

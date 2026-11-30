@@ -282,6 +282,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/walk-in-patients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register a patient at the desk (receptionist)
+         * @description For a patient who came without the app (KAN-37). Creates a patient account with an
+         *     unverified phone and no password anyone knows, so it can't log in. If the patient signs up
+         *     in the app later with this phone, sign-up starts that unverified account over and they keep
+         *     its visits. A phone that already belongs to a patient returns that patient unchanged (`200`).
+         *     `/auth/*` skips the gateway's auth check, so the auth service checks the session and role itself.
+         */
+        post: operations["registerWalkInPatient"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/departments": {
         parameters: {
             query?: never;
@@ -452,6 +476,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clinics/{clinicId}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A clinic's slots, with their bookings (receptionist)
+         * @description Every slot (open, blocked and cancelled) between two Cairo days, both included, with the
+         *     booking that holds it. Only for receptionists assigned to this clinic. No medical details.
+         *     Defaults to 7 days from today; `to` is at most 30 days after `from`.
+         */
+        get: operations["listClinicSlots"];
+        put?: never;
+        /**
+         * Create a doctor's slots (receptionist)
+         * @description The same run of slots on each listed day: back to back from `startTime`, each `slotMinutes`
+         *     long, the last one ending by `endTime` (Cairo wall-clock times). At most 200 slots at once.
+         *     The doctor must be an active doctor assigned to this (active, clinical) clinic.
+         *     Times in the past, and times overlapping any of the doctor's other slots in any clinic
+         *     (unless cancelled, but never at the exact start of a cancelled one), are skipped and counted.
+         */
+        post: operations["createClinicSlots"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/slots/{slotId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block a free slot, with a reason (OPEN → BLOCKED)
+         * @description Takes the slot off booking. Only while nobody holds it and it hasn't ended; a booked slot is cancelled instead.
+         */
+        post: operations["blockSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/slots/{slotId}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a blocked slot again (BLOCKED → OPEN) */
+        post: operations["unblockSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/slots/{slotId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a slot, with a reason (OPEN or BLOCKED → CANCELLED)
+         * @description A `BOOKED` appointment on it is cancelled too, with the same reason, so the patient sees why
+         *     (`Appointment.cancelReason`). A patient who has already checked in can't have their slot
+         *     cancelled (`409`). Only before the slot ends.
+         */
+        post: operations["cancelSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments/{appointmentId}/check-in": {
         parameters: {
             query?: never;
@@ -474,6 +587,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/{appointmentId}/no-show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a checked-in patient as a no-show, with a reason (CHECKED_IN → NO_SHOW)
+         * @description Receptionist of the appointment's clinic (KAN-26), for a patient who checked in but wasn't
+         *     there when called. The patient leaves their doctor's line. A follow-up that was booked into
+         *     this visit is pending again. Any status other than `CHECKED_IN` is `409 INVALID_TRANSITION`.
+         */
+        post: operations["markNoShow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{appointmentId}/move-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a waiting patient to the front of their doctor's line, with a reason
+         * @description Receptionist of the appointment's clinic (KAN-55). The patient becomes next in their own
+         *     doctor's line in this clinic; if several were moved up, the latest move is first. The reason
+         *     is audited and shown on the queue board. Only while `CHECKED_IN` (`409 INVALID_TRANSITION`
+         *     otherwise, also when the doctor called them in meanwhile).
+         */
+        post: operations["movePatientUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clinics/{clinicId}/queue": {
         parameters: {
             query?: never;
@@ -484,12 +642,35 @@ export interface paths {
         /**
          * Queue board for a clinic
          * @description Receptionists and doctors assigned to this clinic. Who is waiting and who is with the doctor,
-         *     for every doctor of the clinic. Each doctor has their own line: their own waiting patients, in
-         *     check-in order. No medical details.
+         *     for every doctor of the clinic. Each doctor has their own line: their own waiting patients,
+         *     those moved to the front first (latest move first), then in check-in order. No medical details.
          */
         get: operations["getClinicQueue"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinics/{clinicId}/walk-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book and check in a walk-in patient (receptionist)
+         * @description Books one of today's slots in this clinic for the patient and checks them in at once
+         *     (the appointment starts as `CHECKED_IN`). The slot must be open, free and not over yet;
+         *     it may already have started. Returns the ticket to print: the patient's place in their
+         *     doctor's line here. Only for receptionists assigned to this clinic.
+         */
+        post: operations["createWalkIn"];
         delete?: never;
         options?: never;
         head?: never;
@@ -507,7 +688,8 @@ export interface paths {
         put?: never;
         /**
          * Call the next patient (CHECKED_IN → IN_CONSULTATION)
-         * @description Calls the earliest checked-in patient booked with the calling doctor in this clinic. The doctor
+         * @description Calls the first patient in the calling doctor's line in this clinic: anyone moved up (KAN-55),
+         *     otherwise the earliest checked in. The doctor
          *     must be assigned to the clinic (`404` otherwise) and sees one patient at a time, in any clinic.
          */
         post: operations["callNextPatient"];
@@ -563,6 +745,55 @@ export interface paths {
         };
         /** Where the patient is in their visit and what to do next */
         get: operations["getJourney"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{appointmentId}/follow-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The visit's follow-up request
+         * @description Only the visit's own doctor. `404` when none was requested.
+         */
+        get: operations["getFollowUp"];
+        /**
+         * Ask the patient to come back
+         * @description Creates the visit's follow-up request, or changes it while the patient hasn't booked it.
+         *     Only the visit's own doctor, once the visit is `IN_CONSULTATION` or `COMPLETED`.
+         *     `dueOn` is the visit's Cairo day plus `weeks`. The request stays pending until the patient
+         *     books with the same doctor; that booking is linked to it.
+         */
+        put: operations["requestFollowUp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/doctors/me/to-do": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The doctor's to-do list
+         * @description The calling doctor's own work: results waiting for review (`AWAITING_REVIEW`), visits from the
+         *     last 30 days (`IN_CONSULTATION` or `COMPLETED`) with no notes or no patient summary, and
+         *     follow-ups the patient hasn't booked yet.
+         */
+        get: operations["getDoctorToDo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -700,6 +931,8 @@ export interface paths {
         /**
          * Upload the result file (IN_PROGRESS → AWAITING_REVIEW)
          * @description One PDF, JPEG or PNG, at most 10 MB. Uploading again before release replaces the file.
+         *     The lab may flag a critical result as urgent, with a reason (KAN-56): the doctor's to-do list
+         *     shows it first. Uploading again replaces the flag too. The patient never sees it.
          */
         post: operations["uploadTestResult"];
         delete?: never;
@@ -1174,6 +1407,168 @@ export interface components {
             startedAt?: string | null;
             /** Format: date-time */
             completedAt?: string | null;
+            /** @description Why it was cancelled, when staff cancelled its slot. Null otherwise. */
+            cancelReason?: string | null;
+            /** @description Why the receptionist marked it as a no-show. Null otherwise. */
+            noShowReason?: string | null;
+        };
+        /** @enum {string} */
+        SlotStatus: "OPEN" | "BLOCKED" | "CANCELLED";
+        /** @description A slot on the clinic's schedule. No medical details. */
+        ScheduleSlot: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            clinicId: string;
+            doctor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /** Format: date-time */
+            startsAt: string;
+            /** Format: date-time */
+            endsAt: string;
+            status: components["schemas"]["SlotStatus"];
+            /** @description Why staff blocked or cancelled it. Null while open. */
+            reason: string | null;
+            /** @description The booking holding the slot (any status but cancelled), or null when free */
+            appointment: null | {
+                /** Format: uuid */
+                id: string;
+                status: components["schemas"]["AppointmentStatus"];
+                patient: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                };
+            };
+        };
+        CreateSlotsRequest: {
+            /** Format: uuid */
+            doctorId: string;
+            /** @description Cairo days, each once */
+            days: string[];
+            /**
+             * @description Cairo wall-clock time, `HH:MM`
+             * @example 09:00
+             */
+            startTime: string;
+            /**
+             * @description Cairo wall-clock time, `HH:MM`, after `startTime`
+             * @example 13:00
+             */
+            endTime: string;
+            slotMinutes: number;
+        };
+        CreateSlotsResult: {
+            created: components["schemas"]["ScheduleSlot"][];
+            /** @description Times left out because they were in the past or overlapped one of the doctor's slots */
+            skipped: number;
+        };
+        SlotReasonRequest: {
+            reason: string;
+        };
+        /** @description Why staff did something to a patient's place in line (no-show, moving up). */
+        ReasonRequest: {
+            reason: string;
+        };
+        WalkInPatientRequest: {
+            name: string;
+            phone: components["schemas"]["Phone"];
+        };
+        WalkInPatient: {
+            patient: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                phone: components["schemas"]["Phone"];
+            };
+            /** @description True when the phone already belonged to a patient; nothing was changed */
+            existing: boolean;
+        };
+        WalkInRequest: {
+            /** Format: uuid */
+            patientId: string;
+            /** Format: uuid */
+            slotId: string;
+        };
+        WalkInTicket: {
+            appointment: components["schemas"]["Appointment"];
+            /** @description Place in the doctor's line in this clinic; 1 is next */
+            queueNumber: number;
+            peopleAhead: number;
+        };
+        FollowUpRequest: {
+            /** @description Come back in about this many weeks */
+            weeks: number;
+            /** @description Shown to the patient with the request */
+            note?: string;
+        };
+        FollowUp: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The visit it was requested in
+             */
+            appointmentId: string;
+            patient: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            doctor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /**
+             * Format: date
+             * @description Cairo day to come back by
+             */
+            dueOn: string;
+            note: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The visit the patient booked for it; null while pending */
+            bookedAppointment: null | {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                startsAt: string;
+            };
+        };
+        DoctorToDo: {
+            resultsToReview: {
+                /** Format: uuid */
+                testId: string;
+                testName: string;
+                /** Format: uuid */
+                appointmentId: string;
+                patientName: string;
+                /** Format: date-time */
+                visitStartsAt: string;
+                /** Format: date-time */
+                uploadedAt: string | null;
+                urgent: boolean;
+                urgentReason: string | null;
+            }[];
+            notesToFinish: {
+                /** Format: uuid */
+                appointmentId: string;
+                patientName: string;
+                /** Format: date-time */
+                startsAt: string;
+                status: components["schemas"]["AppointmentStatus"];
+                /**
+                 * @description `NOTES`: nothing saved yet. `SUMMARY`: notes saved, but no summary for the patient.
+                 * @enum {string}
+                 */
+                missing: "NOTES" | "SUMMARY";
+            }[];
+            /** @description Pending only, soonest due first */
+            followUps: components["schemas"]["FollowUp"][];
         };
         QueueItem: {
             /** Format: uuid */
@@ -1186,11 +1581,18 @@ export interface components {
             checkedInAt: string;
             /** Format: date-time */
             startedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When a receptionist moved this patient to the front of their doctor's line (KAN-55)
+             */
+            movedUpAt?: string | null;
+            /** @description The reason they gave. Null if never moved */
+            moveUpReason?: string | null;
         };
         QueueBoard: {
             /** Format: uuid */
             clinicId: string;
-            /** @description CHECKED_IN, earliest check-in first */
+            /** @description CHECKED_IN, those moved up first (latest move first), then earliest check-in first */
             waiting: components["schemas"]["QueueItem"][];
             /** @description IN_CONSULTATION, earliest start first */
             inConsultation: components["schemas"]["QueueItem"][];
@@ -1200,10 +1602,17 @@ export interface components {
             appointmentId: string;
             status: components["schemas"]["AppointmentStatus"];
             /**
-             * @description Patients waiting for the same doctor in the same clinic who checked in earlier.
-             *     Only while CHECKED_IN; `null` otherwise
+             * @description Patients waiting for the same doctor in the same clinic who are ahead in line: those moved
+             *     up (KAN-55), then those who checked in earlier. Only while CHECKED_IN; `null` otherwise
              */
             peopleAhead: number | null;
+            /**
+             * @description An estimate, always shown as one (KAN-26): `peopleAhead` × the doctor's average visit
+             *     length (call-in to completion, rounded up to whole minutes) over their visits completed in
+             *     the last 30 days, or 15 minutes while they have fewer than 5. Only while CHECKED_IN;
+             *     `null` otherwise
+             */
+            estimatedWaitMinutes: number | null;
         };
         /** @enum {string} */
         JourneyStageCode: "BOOKED" | "CHECKED_IN" | "WITH_DOCTOR" | "TEST_ORDERED" | "RESULT_READY" | "DONE";
@@ -1267,6 +1676,10 @@ export interface components {
             startedAt?: string | null;
             /** Format: date-time */
             releasedAt?: string | null;
+            /** @description The lab flagged the result as critical when uploading it (KAN-56). Staff only */
+            urgent: boolean;
+            /** @description Why the lab flagged it. Null unless `urgent` */
+            urgentReason: string | null;
             file?: components["schemas"]["ResultFile"] | null;
         };
         ResultFile: {
@@ -1431,7 +1844,7 @@ export interface components {
          * @description What happened, grouped from the dotted names the services store (`auth.login`, `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record (appointment, queue, journey, test). `OTHER` is a stored name the core does not group yet. The mapping is in `services/core/src/modules/admin-reporting/audit-actions.ts`.
          * @enum {string}
          */
-        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "OTHER";
+        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "QUEUE_MOVED" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "OTHER";
         /** @enum {string} */
         AuditEntityType: "ACCOUNT" | "APPOINTMENT" | "SLOT" | "TEST_ORDER" | "DEPARTMENT" | "CLINIC";
         AuditEntry: {
@@ -1519,6 +1932,7 @@ export interface components {
         AppointmentId: string;
         ClinicId: string;
         DepartmentId: string;
+        SlotId: string;
         TestId: string;
         /** @description Cairo calendar day. Defaults to today in Cairo. */
         CairoDate: string;
@@ -2109,6 +2523,51 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    registerWalkInPatient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalkInPatientRequest"];
+            };
+        };
+        responses: {
+            /** @description The phone already belongs to this patient */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkInPatient"];
+                };
+            };
+            /** @description Patient registered */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkInPatient"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `PHONE_TAKEN`: the number belongs to a staff member or a deactivated account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listDepartments: {
         parameters: {
             query?: {
@@ -2358,6 +2817,164 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    listClinicSlots: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                /** @description Only this doctor's slots */
+                doctorId?: string;
+            };
+            header?: never;
+            path: {
+                clinicId: components["parameters"]["ClinicId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Slots, earliest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleSlot"][];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createClinicSlots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinicId: components["parameters"]["ClinicId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSlotsRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateSlotsResult"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `SLOT_UNAVAILABLE`: the clinic or its department is inactive, or not clinical */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    blockSlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slotId: components["parameters"]["SlotId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Blocked */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleSlot"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    unblockSlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slotId: components["parameters"]["SlotId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Open again */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleSlot"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    cancelSlot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slotId: components["parameters"]["SlotId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleSlot"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
     checkIn: {
         parameters: {
             query?: never;
@@ -2378,6 +2995,68 @@ export interface operations {
                     "application/json": components["schemas"]["Appointment"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    markNoShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Marked as a no-show */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    movePatientUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Moved to the front */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -2407,6 +3086,45 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    createWalkIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinicId: components["parameters"]["ClinicId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalkInRequest"];
+            };
+        };
+        responses: {
+            /** @description Booked and checked in */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkInTicket"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `SLOT_TAKEN` (someone else holds it) or `SLOT_UNAVAILABLE` (blocked, cancelled, over, or not today) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     callNextPatient: {
@@ -2522,6 +3240,84 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUp"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    requestFollowUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FollowUpRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FollowUp"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    getDoctorToDo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The to-do list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DoctorToDo"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getVisitNotes: {
@@ -2774,6 +3570,14 @@ export interface operations {
             content: {
                 "multipart/form-data": {
                     file: string;
+                    /**
+                     * @description A critical result the doctor should see first (KAN-56)
+                     * @default false
+                     * @enum {string}
+                     */
+                    urgent?: "true" | "false";
+                    /** @description Required when `urgent` is `true`; ignored otherwise */
+                    urgentReason?: string;
                 };
             };
         };

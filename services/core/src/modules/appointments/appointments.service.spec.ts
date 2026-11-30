@@ -54,6 +54,7 @@ function openSlot(holders: { id: string; patientId: string }[] = []) {
   return {
     status: 'OPEN',
     startsAt: LATER,
+    doctorId: 'e0000000-0000-4000-8000-000000000001',
     clinic: { active: true, department: { active: true } },
     doctor: { active: true },
     appointments: holders,
@@ -62,7 +63,9 @@ function openSlot(holders: { id: string; patientId: string }[] = []) {
 
 function setup() {
   const prisma = {
-    slot: { findUnique: vi.fn() },
+    slot: { findUnique: vi.fn(), findFirst: vi.fn() },
+    account: { findFirst: vi.fn() },
+    followUpRequest: { findFirst: vi.fn().mockResolvedValue(null), updateMany: vi.fn() },
     appointment: {
       create: vi.fn(),
       findFirst: vi.fn(),
@@ -263,5 +266,93 @@ describe('AppointmentsService.listDoctorDay', () => {
 
     const where = prisma.appointment.findMany.mock.calls[0][0].where;
     expect(where.slot.startsAt.gte).toEqual(new Date('2026-11-04T22:00:00Z'));
+  });
+});
+
+describe('AppointmentsService.book and follow-ups', () => {
+  it("links the patient's pending follow-up with that doctor to the new booking", async () => {
+    const { prisma, service } = setup();
+    prisma.slot.findUnique.mockResolvedValue(openSlot());
+    prisma.appointment.create.mockResolvedValue(appointmentRow(alice.id));
+    prisma.followUpRequest.findFirst.mockResolvedValue({ id: 'f0000000-0000-4000-8000-000000000001' });
+
+    await service.book(alice, SLOT, NOW);
+
+    expect(prisma.followUpRequest.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          patientId: alice.id,
+          doctorId: 'e0000000-0000-4000-8000-000000000001',
+          bookedAppointmentId: null,
+        }),
+      }),
+    );
+    expect(prisma.followUpRequest.updateMany).toHaveBeenCalledWith({
+      where: { id: 'f0000000-0000-4000-8000-000000000001', bookedAppointmentId: null },
+      data: { bookedAppointmentId: APPT },
+    });
+  });
+});
+
+describe('AppointmentsService.bookWalkIn', () => {
+  // 10:00 UTC is noon in Cairo; the slot started at 11:45 and ends at 12:15 Cairo time.
+  const walkInSlot = (overrides: Record<string, unknown> = {}) => ({
+    status: 'OPEN',
+    startsAt: new Date('2026-11-05T09:45:00Z'),
+    endsAt: new Date('2026-11-05T10:15:00Z'),
+    doctorId: 'e0000000-0000-4000-8000-000000000001',
+    clinic: { active: true, department: { active: true } },
+    doctor: { active: true },
+    appointments: [],
+    ...overrides,
+  });
+
+  it('books a slot that has started but not ended, checked in at once, audited twice', async () => {
+    const { prisma, audit, service } = setup();
+    prisma.staffClinic.findUnique.mockResolvedValue({ clinicId: clinic.id });
+    prisma.account.findFirst.mockResolvedValue({ id: alice.id });
+    prisma.slot.findFirst.mockResolvedValue(walkInSlot());
+    prisma.appointment.create.mockResolvedValue({ ...appointmentRow(alice.id), status: 'CHECKED_IN', checkedInAt: NOW });
+
+    const result = await service.bookWalkIn(receptionist, clinic.id, { patientId: alice.id, slotId: SLOT }, NOW);
+
+    expect(result.status).toBe('CHECKED_IN');
+    expect(prisma.appointment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { patientId: alice.id, slotId: SLOT, status: 'CHECKED_IN', bookedAt: NOW, checkedInAt: NOW },
+      }),
+    );
+    const actions = audit.record.mock.calls.map(([entry]) => (entry as { action: string }).action);
+    expect(actions).toEqual(['appointment.book', 'appointment.check_in']);
+  });
+
+  it('refuses a slot on another day, or one that is over, with SLOT_UNAVAILABLE', async () => {
+    const { prisma, service } = setup();
+    prisma.staffClinic.findUnique.mockResolvedValue({ clinicId: clinic.id });
+    prisma.account.findFirst.mockResolvedValue({ id: alice.id });
+
+    prisma.slot.findFirst.mockResolvedValue(walkInSlot({ startsAt: LATER, endsAt: new Date(LATER.getTime() + 900_000) }));
+    expect(await apiErrorCode(service.bookWalkIn(receptionist, clinic.id, { patientId: alice.id, slotId: SLOT }, NOW))).toBe('SLOT_UNAVAILABLE');
+
+    prisma.slot.findFirst.mockResolvedValue(walkInSlot({ endsAt: new Date('2026-11-05T09:59:00Z') }));
+    expect(await apiErrorCode(service.bookWalkIn(receptionist, clinic.id, { patientId: alice.id, slotId: SLOT }, NOW))).toBe('SLOT_UNAVAILABLE');
+    expect(prisma.appointment.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a slot someone holds with SLOT_TAKEN', async () => {
+    const { prisma, service } = setup();
+    prisma.staffClinic.findUnique.mockResolvedValue({ clinicId: clinic.id });
+    prisma.account.findFirst.mockResolvedValue({ id: alice.id });
+    prisma.slot.findFirst.mockResolvedValue(walkInSlot({ appointments: [{ id: APPT }] }));
+
+    expect(await apiErrorCode(service.bookWalkIn(receptionist, clinic.id, { patientId: alice.id, slotId: SLOT }, NOW))).toBe('SLOT_TAKEN');
+  });
+
+  it("hides a clinic the receptionist doesn't work in, and audits the attempt", async () => {
+    const { prisma, audit, service } = setup();
+    prisma.staffClinic.findUnique.mockResolvedValue(null);
+
+    expect(await apiErrorCode(service.bookWalkIn(receptionist, clinic.id, { patientId: alice.id, slotId: SLOT }, NOW))).toBe('NOT_FOUND');
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'appointment.walk_in', outcome: 'DENIED' }));
   });
 });

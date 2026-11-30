@@ -16,6 +16,7 @@ import {
   type QueueBoardView,
   type QueueItemView,
   type QueuePositionView,
+  type WalkInTicketView,
 } from './queue.views.js';
 
 /** A doctor's line in a clinic: their checked-in patients there (business.md). */
@@ -26,15 +27,43 @@ function line(
   return { status: 'CHECKED_IN', slot: { clinicId, doctorId } };
 }
 
-/** Check-in order. The ID breaks ties, so everyone agrees on who is first. */
-const CHECK_IN_ORDER = [
+/**
+ * The order of a doctor's line: whoever a receptionist moved to the front
+ * (KAN-55), the latest move first, then everyone else in check-in order. The
+ * ID breaks ties, so everyone agrees on who is first.
+ */
+const QUEUE_ORDER = [
+  { movedUpAt: { sort: 'desc', nulls: 'last' } },
   { checkedInAt: 'asc' },
   { id: 'asc' },
 ] satisfies Prisma.AppointmentOrderByWithRelationInput[];
 
+/** Who is ahead of this patient in their doctor's line, in `QUEUE_ORDER`. */
+function aheadOf(me: {
+  id: string;
+  checkedInAt: Date;
+  movedUpAt: Date | null;
+}): Prisma.AppointmentWhereInput[] {
+  const sameMove = { movedUpAt: me.movedUpAt };
+  return [
+    me.movedUpAt ? { movedUpAt: { gt: me.movedUpAt } } : { movedUpAt: { not: null } },
+    { ...sameMove, checkedInAt: { lt: me.checkedInAt } },
+    { ...sameMove, checkedInAt: me.checkedInAt, id: { lt: me.id } },
+  ];
+}
+
 function invalidTransition(message: string): ApiError {
   return new ApiError(409, 'INVALID_TRANSITION', message);
 }
+
+/** The wait estimate (KAN-26): the doctor's visits over this many days... */
+export const WAIT_HISTORY_DAYS = 30;
+/** ...count only once there are at least this many of them... */
+export const WAIT_MIN_VISITS = 5;
+/** ...otherwise a visit is assumed to take this long. */
+export const DEFAULT_VISIT_MINUTES = 15;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * IQueue: check-in, calling the next patient, finishing the visit, and
@@ -134,7 +163,7 @@ export class QueueService {
 
       const next = await tx.appointment.findFirst({
         where: line(clinicId, caller.id),
-        orderBy: CHECK_IN_ORDER,
+        orderBy: QUEUE_ORDER,
         select: { id: true },
       });
       if (!next) throw new ApiError(409, 'QUEUE_EMPTY', 'No one is waiting.');
@@ -194,6 +223,104 @@ export class QueueService {
   }
 
   /**
+   * CHECKED_IN → NO_SHOW (KAN-26), by a receptionist of the appointment's
+   * clinic, with a reason. The patient leaves their doctor's line, and a
+   * follow-up booked into this visit is waiting to be booked again.
+   */
+  async markNoShow(
+    caller: Caller,
+    appointmentId: string,
+    reason: string,
+  ): Promise<AppointmentView> {
+    const appointment = await this.prisma.appointment.findUnique({
+      where: { id: appointmentId },
+      select: { status: true, slot: { select: { clinicId: true } } },
+    });
+    if (!appointment) throw notFound();
+    if (!(await this.isAssigned(caller.id, appointment.slot.clinicId))) {
+      throw await this.denied(
+        caller,
+        'appointment.no_show',
+        'appointment',
+        appointmentId,
+      );
+    }
+
+    if (appointment.status !== 'CHECKED_IN') {
+      throw invalidTransition(
+        `Only a checked-in patient can be marked as a no-show, not a ${appointment.status} one.`,
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await this.move(
+        tx,
+        caller,
+        appointmentId,
+        'CHECKED_IN',
+        'NO_SHOW',
+        { noShowReason: reason },
+        'appointment.no_show',
+      );
+      await tx.followUpRequest.updateMany({
+        where: { bookedAppointmentId: appointmentId },
+        data: { bookedAppointmentId: null },
+      });
+    });
+    return this.appointments.view(appointmentId);
+  }
+
+  /**
+   * Moves a waiting patient to the front of their doctor's line (KAN-55), by
+   * a receptionist of the appointment's clinic, with a reason. Audited; the
+   * reason shows on the queue board.
+   */
+  async moveToFront(
+    caller: Caller,
+    appointmentId: string,
+    reason: string,
+    now: Date = new Date(),
+  ): Promise<AppointmentView> {
+    const appointment = await this.prisma.appointment.findUnique({
+      where: { id: appointmentId },
+      select: { status: true, slot: { select: { clinicId: true } } },
+    });
+    if (!appointment) throw notFound();
+    if (!(await this.isAssigned(caller.id, appointment.slot.clinicId))) {
+      throw await this.denied(caller, 'queue.move_up', 'appointment', appointmentId);
+    }
+    if (appointment.status !== 'CHECKED_IN') {
+      throw invalidTransition(
+        `Only a waiting patient can be moved up, not a ${appointment.status} one.`,
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.appointment.updateMany({
+        where: { id: appointmentId, status: 'CHECKED_IN' },
+        data: { movedUpAt: now, moveUpReason: reason },
+      });
+      if (count === 0) {
+        throw invalidTransition(
+          'This patient is no longer waiting. Reload and try again.',
+        );
+      }
+      await this.audit.record(
+        {
+          caller,
+          action: 'queue.move_up',
+          entityType: 'appointment',
+          entityId: appointmentId,
+          outcome: 'SUCCESS',
+          details: { reason },
+        },
+        tx,
+      );
+    });
+    return this.appointments.view(appointmentId);
+  }
+
+  /**
    * Changes the status only if it is still `from`, so of two simultaneous
    * changes exactly one goes through. Audited in the same transaction.
    */
@@ -228,6 +355,28 @@ export class QueueService {
     );
   }
 
+  /**
+   * A walk-in (KAN-37): books today's slot for the patient at the desk and
+   * checks them in at once (IAppointments), then gives their ticket: where
+   * they are in their doctor's line.
+   */
+  async walkIn(
+    caller: Caller,
+    clinicId: string,
+    input: { patientId: string; slotId: string },
+    now: Date = new Date(),
+  ): Promise<WalkInTicketView> {
+    const appointment = await this.appointments.bookWalkIn(caller, clinicId, input, now);
+    const peopleAhead = await this.prisma.appointment.count({
+      where: {
+        ...line(clinicId, appointment.doctor.id),
+        id: { not: appointment.id },
+        checkedInAt: { lte: now },
+      },
+    });
+    return { appointment, queueNumber: peopleAhead + 1, peopleAhead };
+  }
+
   // ---------------------------------------------------------------- seeing the queue
 
   /**
@@ -243,7 +392,7 @@ export class QueueService {
     }
 
     const [waiting, inConsultation] = await Promise.all([
-      this.items({ status: 'CHECKED_IN', slot: { clinicId } }, CHECK_IN_ORDER),
+      this.items({ status: 'CHECKED_IN', slot: { clinicId } }, QUEUE_ORDER),
       this.items({ status: 'IN_CONSULTATION', slot: { clinicId } }, [
         { startedAt: 'asc' },
       ]),
@@ -258,6 +407,7 @@ export class QueueService {
   async getPosition(
     caller: Caller,
     appointmentId: string,
+    now: Date = new Date(),
   ): Promise<QueuePositionView> {
     const appointment = await this.prisma.appointment.findUnique({
       where: { id: appointmentId },
@@ -266,6 +416,7 @@ export class QueueService {
         status: true,
         patientId: true,
         checkedInAt: true,
+        movedUpAt: true,
         slot: { select: { clinicId: true, doctorId: true } },
       },
     });
@@ -279,21 +430,49 @@ export class QueueService {
       );
     }
 
-    const { id, status, checkedInAt, slot } = appointment;
+    const { id, status, checkedInAt, movedUpAt, slot } = appointment;
     if (status !== 'CHECKED_IN' || !checkedInAt) {
-      return { appointmentId: id, status, peopleAhead: null };
+      return { appointmentId: id, status, peopleAhead: null, estimatedWaitMinutes: null };
     }
 
-    const peopleAhead = await this.prisma.appointment.count({
+    const [peopleAhead, visitMinutes] = await Promise.all([
+      this.prisma.appointment.count({
+        where: {
+          ...line(slot.clinicId, slot.doctorId),
+          OR: aheadOf({ id, checkedInAt, movedUpAt }),
+        },
+      }),
+      this.averageVisitMinutes(slot.doctorId, now),
+    ]);
+    return {
+      appointmentId: id,
+      status,
+      peopleAhead,
+      estimatedWaitMinutes: peopleAhead * visitMinutes,
+    };
+  }
+
+  /**
+   * How long one of this doctor's visits takes, in whole minutes (rounded
+   * up): from calling the patient in to completing the visit, over their
+   * visits completed in the last 30 days. Too few of them, and it is 15.
+   */
+  async averageVisitMinutes(doctorId: string, now: Date = new Date()): Promise<number> {
+    const visits = await this.prisma.appointment.findMany({
       where: {
-        ...line(slot.clinicId, slot.doctorId),
-        OR: [
-          { checkedInAt: { lt: checkedInAt } },
-          { checkedInAt, id: { lt: id } },
-        ],
+        status: 'COMPLETED',
+        slot: { doctorId },
+        startedAt: { not: null },
+        completedAt: { gte: new Date(now.getTime() - WAIT_HISTORY_DAYS * DAY_MS), lte: now },
       },
+      select: { startedAt: true, completedAt: true },
     });
-    return { appointmentId: id, status, peopleAhead };
+    if (visits.length < WAIT_MIN_VISITS) return DEFAULT_VISIT_MINUTES;
+    const totalMs = visits.reduce(
+      (sum, v) => sum + Math.max(0, v.completedAt!.getTime() - v.startedAt!.getTime()),
+      0,
+    );
+    return Math.max(1, Math.ceil(totalMs / visits.length / 60_000));
   }
 
   private async items(

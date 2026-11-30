@@ -15,7 +15,11 @@ import {
   toFileView,
   toTestView,
 } from './clinical.views.js';
-import { validateResultUpload, type ResultUpload } from './result-upload.js';
+import {
+  validateResultUpload,
+  validateResultUrgency,
+  type ResultUpload,
+} from './result-upload.js';
 
 function invalidTransition(): ApiError {
   return new ApiError(
@@ -142,7 +146,16 @@ export class ClinicalService {
     });
   }
 
-  async uploadResult(caller: Caller, testId: string, upload?: ResultUpload) {
+  /**
+   * Stores the result file (IN_PROGRESS → AWAITING_REVIEW). The lab may flag
+   * it as urgent, with a reason (KAN-56); uploading again replaces the flag.
+   */
+  async uploadResult(
+    caller: Caller,
+    testId: string,
+    upload?: ResultUpload,
+    fields?: Record<string, unknown>,
+  ) {
     // Ownership is checked before storage is touched and again under the row lock.
     const current = await this.access.test(
       caller,
@@ -157,6 +170,7 @@ export class ClinicalService {
       throw invalidTransition();
     }
     const file = validateResultUpload(upload);
+    const urgency = validateResultUrgency(fields);
     const storageKey = `results/${randomUUID()}`;
     let oldKey: string | undefined;
     let committed = false;
@@ -194,7 +208,7 @@ export class ClinicalService {
         });
         const updated = await tx.testOrder.update({
           where: { id: testId },
-          data: { status: 'AWAITING_REVIEW' },
+          data: { status: 'AWAITING_REVIEW', ...urgency },
           select: testOrderSelect,
         });
         await this.record(caller, 'result.upload', testId, tx);

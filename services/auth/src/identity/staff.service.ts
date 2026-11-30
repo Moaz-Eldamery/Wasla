@@ -90,9 +90,14 @@ export class StaffService {
    * without its auth check (all of /auth/* does), so they check it here.
    */
   async requireAdmin(token: string | null, path: string, ip?: string): Promise<SessionUser> {
+    return this.requireRole(token, 'ADMIN', path, ip);
+  }
+
+  /** The signed-in staff member with `role` behind a token: 401 without a session, an audited 403 without the role. */
+  async requireRole(token: string | null, role: StaffRole, path: string, ip?: string): Promise<SessionUser> {
     const user = await this.sessions.validate(token);
     if (!user) throw unauthenticated();
-    if (user.type !== 'STAFF' || !user.roles.includes('ADMIN')) {
+    if (user.type !== 'STAFF' || !user.roles.includes(role)) {
       await this.audit.record({
         actor: { id: user.id, type: user.type },
         action: 'access.forbidden',

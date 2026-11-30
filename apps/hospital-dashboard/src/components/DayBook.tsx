@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
-import { forwardRef, type ReactNode } from 'react'
+import { forwardRef, Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Appointment } from '../lib/api.ts'
 import { color } from '../theme.ts'
@@ -47,7 +47,12 @@ export const DayBook = forwardRef<HTMLDivElement, DayBookProps>(function DayBook
 
   const renderEntry = (entry: DayEntry, key: string) => {
     if (entry.kind === 'now') {
-      return <NowLine key={key} ref={nowRef} time={formatTime(now, lang)} label={nowLabel} betweenHours={entry.betweenHours} />
+      // A list may only hold list items, so the line sits in one (KAN-31).
+      return (
+        <Box key={key} role="listitem">
+          <NowLine ref={nowRef} time={formatTime(now, lang)} label={nowLabel} betweenHours={entry.betweenHours} />
+        </Box>
+      )
     }
     if (entry.kind === 'appointment') {
       return (
@@ -66,7 +71,7 @@ export const DayBook = forwardRef<HTMLDivElement, DayBookProps>(function DayBook
   return (
     <Box role="list" aria-label={t('daybook.label')}>
       {bands.map((band, bandIndex) => (
-        <Box key={band.hour} role="presentation">
+        <Fragment key={band.hour}>
           {band.before.map((entry, i) => renderEntry(entry, `before-${band.hour}-${i}`))}
           <Box
             role="listitem"
@@ -79,16 +84,18 @@ export const DayBook = forwardRef<HTMLDivElement, DayBookProps>(function DayBook
             <Typography component="time" variant="body2" sx={{ pt: 1.75, color: color.muted, fontWeight: 600 }}>
               {formatHour(band.hour, lang)}
             </Typography>
-            <Box role="list" sx={{ py: 0.75, minWidth: 0 }}>
+            <Box sx={{ py: 0.75, minWidth: 0 }}>
               {band.empty && (
                 <Typography variant="body2" sx={{ py: 1.25, color: color.muted }}>
                   {t('daybook.emptyHour')}
                 </Typography>
               )}
-              {band.items.map((entry, i) => renderEntry(entry, `in-${band.hour}-${i}`))}
+              {band.items.length > 0 && (
+                <Box role="list">{band.items.map((entry, i) => renderEntry(entry, `in-${band.hour}-${i}`))}</Box>
+              )}
             </Box>
           </Box>
-        </Box>
+        </Fragment>
       ))}
     </Box>
   )

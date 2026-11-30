@@ -1,13 +1,14 @@
 import type { AuditService } from '../audit.service.js';
 import type { OtpService } from '../authentication/otp.service.js';
 import { verifyPassword } from '../authentication/password.js';
+import type { SessionUser } from '../authentication/session.service.js';
 import type { PrismaService } from '../prisma.service.js';
 import { IdentityService } from './identity.service.js';
 
 const PHONE = '+201000000001';
 
 function setup(existing: object | null) {
-  const saved = { id: 'acc-1', phone: PHONE };
+  const saved = { id: 'acc-1', phone: PHONE, name: 'Walk In' };
   const prisma = {
     account: {
       findUnique: vi.fn().mockResolvedValue(existing),
@@ -22,7 +23,7 @@ function setup(existing: object | null) {
     otp as unknown as OtpService,
     audit as unknown as AuditService,
   );
-  return { prisma, otp, service };
+  return { prisma, otp, audit, service };
 }
 
 describe('IdentityService.registerPatient', () => {
@@ -61,5 +62,45 @@ describe('IdentityService.registerPatient', () => {
     });
     expect(prisma.account.update).not.toHaveBeenCalled();
     expect(otp.send).not.toHaveBeenCalled();
+  });
+});
+
+describe('IdentityService.registerWalkIn', () => {
+  const receptionist: SessionUser = { id: 'rec-1', type: 'STAFF', roles: ['RECEPTIONIST'], name: 'Desk', phone: null, email: 'desk@wasla.test' };
+
+  it('creates an unverified patient nobody knows the password of, sends no code, and audits it', async () => {
+    const { prisma, otp, audit, service } = setup(null);
+
+    const result = await service.registerWalkIn(receptionist, 'Walk In', PHONE);
+
+    const data = prisma.account.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ type: 'PATIENT', name: 'Walk In', phone: PHONE });
+    expect(data).not.toHaveProperty('phoneVerifiedAt');
+    expect(typeof data.passwordHash).toBe('string');
+    expect(otp.send).not.toHaveBeenCalled();
+    expect(result).toEqual({ patient: { id: 'acc-1', name: 'Walk In', phone: PHONE }, existing: false });
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ actor: { id: 'rec-1', type: 'STAFF' }, action: 'auth.register_walk_in', entityId: 'acc-1' }),
+    );
+  });
+
+  it('returns the patient who already has this phone, unchanged', async () => {
+    const { prisma, service } = setup({ id: 'acc-9', type: 'PATIENT', name: 'Known Patient', active: true });
+
+    const result = await service.registerWalkIn(receptionist, 'Other Name', PHONE);
+
+    expect(result).toEqual({ patient: { id: 'acc-9', name: 'Known Patient', phone: PHONE }, existing: true });
+    expect(prisma.account.create).not.toHaveBeenCalled();
+    expect(prisma.account.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a staff member's phone, or a deactivated account's", async () => {
+    for (const existing of [
+      { id: 'staff', type: 'STAFF', name: 'Staff', active: true },
+      { id: 'gone', type: 'PATIENT', name: 'Gone', active: false },
+    ]) {
+      const { service } = setup(existing);
+      await expect(service.registerWalkIn(receptionist, 'Walk In', PHONE)).rejects.toMatchObject({ code: 'PHONE_TAKEN' });
+    }
   });
 });

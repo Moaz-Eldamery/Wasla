@@ -13,7 +13,7 @@ Code several modules use, as files (not sub-folders): the database client, who i
 - `audit.service.ts`: appends to `core.audit_log`, optionally inside a transaction.
 - `api-error.ts`: `ApiError` (the contract's error body), `notFound()`, and `IdPipe` for `:id` parameters.
 - `api-exception.filter.ts`: turns every error into the contract's error body; unknown errors become 500 `INTERNAL`.
-- `cairo-time.ts`: Cairo calendar days ↔ UTC instants, daylight saving included. Test: `cairo-time.spec.ts`.
+- `cairo-time.ts`: Cairo calendar days and wall-clock times ↔ UTC instants, daylight saving included. Test: `cairo-time.spec.ts`.
 - `validators.ts`: `IsCairoDay`, for `YYYY-MM-DD` query parameters (`@Validate(IsCairoDay)`).
 - `clinic.views.ts`: the contract's `Clinic` shape, `clinicSelect` and `toClinicView()`, used by every module that returns a clinic (appointments, patient journey).
 

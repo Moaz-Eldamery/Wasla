@@ -1,6 +1,7 @@
 import {
   addDays,
   cairoDayRange,
+  cairoInstant,
   cairoToday,
   daysBetween,
   isCairoDay,
@@ -31,6 +32,11 @@ describe('cairo-time', () => {
     expect(start.toISOString()).toBe('2026-10-28T21:00:00.000Z');
     expect(end.toISOString()).toBe('2026-10-29T22:00:00.000Z');
     expect((end.getTime() - start.getTime()) / 3_600_000).toBe(25);
+  });
+
+  it('turns a Cairo wall-clock time into an instant, in winter and summer', () => {
+    expect(cairoInstant('2026-11-24', 9 * 60 + 30).toISOString()).toBe('2026-11-24T07:30:00.000Z');
+    expect(cairoInstant('2026-07-01', 9 * 60).toISOString()).toBe('2026-07-01T06:00:00.000Z');
   });
 
   it("gives Cairo's date, not UTC's", () => {

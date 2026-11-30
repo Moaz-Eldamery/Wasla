@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -37,6 +37,7 @@ interface VisitDetails {
   journey: Journey;
   hasTests: boolean;
   peopleAhead: number | null;
+  estimatedWaitMinutes: number | null;
 }
 
 /**
@@ -78,16 +79,15 @@ export default function VisitScreen() {
           getAppointmentJourney(appointmentId),
           listMyResults(),
         ]);
-        const peopleAhead =
-          journey.stage === 'CHECKED_IN'
-            ? (await getQueuePosition(appointmentId)).peopleAhead
-            : null;
+        const position =
+          journey.stage === 'CHECKED_IN' ? await getQueuePosition(appointmentId) : null;
         if (!isCurrent()) return;
         setDetails({
           appointmentId,
           journey,
           hasTests: results.some((r) => r.appointmentId === appointmentId),
-          peopleAhead,
+          peopleAhead: position?.peopleAhead ?? null,
+          estimatedWaitMinutes: position?.estimatedWaitMinutes ?? null,
         });
         setErrorMessage(null);
       } catch (err) {
@@ -150,9 +150,15 @@ export default function VisitScreen() {
     [loadDetails, showError],
   );
 
-  useEffect(() => {
-    void loadVisits(null);
-  }, [loadVisits]);
+  // Tabs stay mounted, so reload every time My Visit comes into view: a visit
+  // booked on the Book tab has to show up here. Keeps the visit the patient picked.
+  const selectedIdRef = useRef<string | null>(null);
+  selectedIdRef.current = selectedId;
+  useFocusEffect(
+    useCallback(() => {
+      void loadVisits(selectedIdRef.current);
+    }, [loadVisits]),
+  );
 
   const shownDetails = details && details.appointmentId === selectedId ? details : null;
   const isActive = shownDetails ? isActiveStage(shownDetails.journey.stage) : false;
@@ -244,6 +250,7 @@ export default function VisitScreen() {
                     journey={shownDetails.journey}
                     hasTests={shownDetails.hasTests}
                     peopleAhead={shownDetails.peopleAhead}
+                    estimatedWaitMinutes={shownDetails.estimatedWaitMinutes}
                   />
                   {shownDetails.journey.stage === 'DONE' ? (
                     <Pressable

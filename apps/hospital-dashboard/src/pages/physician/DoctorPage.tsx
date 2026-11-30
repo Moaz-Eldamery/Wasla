@@ -7,6 +7,8 @@ import Paper from '@mui/material/Paper'
 import Select from '@mui/material/Select'
 import Skeleton from '@mui/material/Skeleton'
 import Snackbar from '@mui/material/Snackbar'
+import Tab from '@mui/material/Tab'
+import Tabs from '@mui/material/Tabs'
 import Typography from '@mui/material/Typography'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -19,7 +21,9 @@ import { UpdatedAt } from '../../components/UpdatedAt.tsx'
 import {
   ApiError,
   callNextPatient,
+  getAppointment,
   getClinicQueue,
+  getDoctorToDo,
   listDoctorAppointments,
   listMyClinics,
   type Appointment,
@@ -29,6 +33,7 @@ import { color } from '../../theme.ts'
 import { cairoDate, REFRESH_MS } from '../../time.ts'
 import { currentLanguage, errorMessage, localized } from '../../translations/i18n.ts'
 import { useNow } from '../../useNow.ts'
+import { ToDoPanel } from './ToDoPanel.tsx'
 import { VisitPanel } from './VisitPanel.tsx'
 
 const CLINIC_KEY = 'wasla.doctor.clinic'
@@ -49,6 +54,7 @@ export function DoctorPage() {
   const nowRef = useRef<HTMLDivElement>(null)
   const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null)
   const [openedId, setOpenedId] = useState<string | null>(null)
+  const [sideTab, setSideTab] = useState<'queue' | 'todo'>('queue')
   const notify = (message: string, error = false) => setToast({ message, error })
 
   const clinics = useQuery({ queryKey: ['me', 'clinics'], queryFn: listMyClinics })
@@ -74,9 +80,18 @@ export function DoctorPage() {
     refetchInterval: REFRESH_MS,
   })
 
+  const todo = useQuery({ queryKey: ['doctor', 'todo'], queryFn: getDoctorToDo, refetchInterval: REFRESH_MS })
+  const todoCount = todo.data ? todo.data.resultsToReview.length + todo.data.notesToFinish.length + todo.data.followUps.length : 0
+
   const list = appointments.data ?? []
   const current = list.find((a) => a.status === 'IN_CONSULTATION')
-  const opened = list.find((a) => a.id === openedId)
+  // A to-do item can open a visit from another day, which isn't in today's list.
+  const openedElsewhere = useQuery({
+    queryKey: ['doctor', 'appointment', openedId],
+    queryFn: () => getAppointment(openedId!),
+    enabled: Boolean(openedId) && !list.some((a) => a.id === openedId),
+  })
+  const opened = list.find((a) => a.id === openedId) ?? (openedElsewhere.data?.id === openedId ? openedElsewhere.data : undefined)
   const shown = current ?? opened
 
   const refreshAll = () => {
@@ -253,12 +268,31 @@ export function DoctorPage() {
                   <Typography variant="h2" component="h2">{t('doctor.noVisitTitle')}</Typography>
                   <Typography variant="body2" sx={{ color: color.muted, mt: 0.5, maxWidth: '46ch' }}>{t('doctor.noVisitBody')}</Typography>
                 </Box>
-                <Typography variant="body2" sx={{ px: 2.5, pt: 2, color: color.inkSoft, fontWeight: 600 }}>
-                  {t('doctor.waitingHere', { clinic: localized(clinic.name, lang) })}
-                </Typography>
-                <Box sx={{ flex: 1, overflowY: { lg: 'auto' } }}>
-                  <QueuePanel board={queue.data} loading={queue.isPending} error={queue.error} onRetry={() => void queue.refetch()} />
-                </Box>
+                <Tabs value={sideTab} onChange={(_e, v: 'queue' | 'todo') => setSideTab(v)} sx={{ px: 1.5, borderBottom: `1px solid ${color.rule}` }}>
+                  <Tab value="queue" label={t('doctor.tabQueue')} />
+                  <Tab
+                    value="todo"
+                    label={
+                      todoCount > 0
+                        ? t('doctor.tabToDoCount', { shown: todoCount.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB') })
+                        : t('doctor.tabToDo')
+                    }
+                  />
+                </Tabs>
+                {sideTab === 'queue' ? (
+                  <>
+                    <Typography variant="body2" sx={{ px: 2.5, pt: 2, color: color.inkSoft, fontWeight: 600 }}>
+                      {t('doctor.waitingHere', { clinic: localized(clinic.name, lang) })}
+                    </Typography>
+                    <Box sx={{ flex: 1, overflowY: { lg: 'auto' } }} role="tabpanel">
+                      <QueuePanel board={queue.data} loading={queue.isPending} error={queue.error} onRetry={() => void queue.refetch()} />
+                    </Box>
+                  </>
+                ) : (
+                  <Box sx={{ flex: 1, overflowY: { lg: 'auto' } }} role="tabpanel">
+                    <ToDoPanel todo={todo} onOpenVisit={setOpenedId} />
+                  </Box>
+                )}
               </>
             )}
           </Paper>

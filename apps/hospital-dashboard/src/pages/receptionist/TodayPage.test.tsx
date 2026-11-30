@@ -97,6 +97,91 @@ describe('Receptionist: today page', () => {
     expect(await screen.findByText(/That step isn't possible any more/)).toBeInTheDocument()
   })
 
+  it('marks a checked-in patient as a no-show, with a reason', async () => {
+    const karim = appointment('10:00', 'Karim Fathy', 'CHECKED_IN')
+    let noShow = false
+    const calls = fakeGateway({
+      'GET /auth/me': () => ({ body: receptionist }),
+      'GET /me/clinics': () => ({ body: [clinic] }),
+      'GET /clinics/clinic-3/appointments': () => ({ body: [noShow ? { ...karim, status: 'NO_SHOW' } : karim] }),
+      'GET /clinics/clinic-3/queue': () => ({ body: { clinicId: clinic.id, waiting: [], inConsultation: [] } }),
+      [`POST /appointments/${karim.id}/no-show`]: () => {
+        noShow = true
+        return { body: { ...karim, status: 'NO_SHOW', noShowReason: 'Not in the waiting area' } }
+      },
+    })
+    const user = userEvent.setup()
+
+    renderAt('/reception')
+    await user.click(await screen.findByRole('button', { name: 'Mark Karim Fathy as a no-show' }))
+
+    const dialog = await screen.findByRole('dialog', { name: 'Mark as a no-show' })
+    // A reason is required.
+    await user.click(within(dialog).getByRole('button', { name: 'Mark no-show' }))
+    expect(within(dialog).getByText('Write a reason.')).toBeInTheDocument()
+
+    await user.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Not in the waiting area')
+    await user.click(within(dialog).getByRole('button', { name: 'Mark no-show' }))
+
+    expect(await screen.findByText('Karim Fathy is marked as a no-show.')).toBeInTheDocument()
+    const post = calls.find((c) => c.method === 'POST' && c.path === `/appointments/${karim.id}/no-show`)
+    expect(JSON.parse(post!.init.body as string)).toEqual({ reason: 'Not in the waiting area' })
+    await waitFor(() => expect(screen.queryByRole('button', { name: /as a no-show$/ })).not.toBeInTheDocument())
+  })
+
+  it("moves a waiting patient to the front of their doctor's line, with a reason", async () => {
+    const karim = appointment('10:00', 'Karim Fathy', 'CHECKED_IN')
+    const mona = appointment('10:30', 'Mona Adel', 'CHECKED_IN')
+    const waiter = (a: typeof karim, checkedInAt: string, movedUp = false) => ({
+      appointmentId: a.id,
+      patientName: a.patient.name,
+      doctorId: 'doctor-1',
+      doctorName: 'Dr. Rania Mostafa',
+      checkedInAt,
+      startedAt: null,
+      movedUpAt: movedUp ? '2026-11-06T08:24:00Z' : null,
+      moveUpReason: movedUp ? 'Feeling faint' : null,
+    })
+    let moved = false
+    const calls = fakeGateway({
+      'GET /auth/me': () => ({ body: receptionist }),
+      'GET /me/clinics': () => ({ body: [clinic] }),
+      'GET /clinics/clinic-3/appointments': () => ({ body: [karim, mona] }),
+      'GET /clinics/clinic-3/queue': () => ({
+        body: {
+          clinicId: clinic.id,
+          inConsultation: [],
+          waiting: moved
+            ? [waiter(mona, '2026-11-06T08:10:00Z', true), waiter(karim, '2026-11-06T07:55:00Z')]
+            : [waiter(karim, '2026-11-06T07:55:00Z'), waiter(mona, '2026-11-06T08:10:00Z')],
+        },
+      }),
+      [`POST /appointments/${mona.id}/move-up`]: () => {
+        moved = true
+        return { body: mona }
+      },
+    })
+    const user = userEvent.setup()
+
+    renderAt('/reception')
+    const queue = await screen.findByRole('complementary')
+    // Karim is already next for Dr. Rania, so only Mona can be moved up.
+    expect(await within(queue).findByRole('button', { name: 'Move Mona Adel to the front of the line' })).toBeInTheDocument()
+    expect(within(queue).queryByRole('button', { name: 'Move Karim Fathy to the front of the line' })).not.toBeInTheDocument()
+
+    await user.click(within(queue).getByRole('button', { name: 'Move Mona Adel to the front of the line' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Move to the front of the line' })
+    await user.type(within(dialog).getByRole('textbox', { name: /Reason/ }), 'Feeling faint')
+    await user.click(within(dialog).getByRole('button', { name: 'Move to front' }))
+
+    expect(await screen.findByText('Mona Adel is next for their doctor.')).toBeInTheDocument()
+    const post = calls.find((c) => c.method === 'POST' && c.path === `/appointments/${mona.id}/move-up`)
+    expect(JSON.parse(post!.init.body as string)).toEqual({ reason: 'Feeling faint' })
+    // The board shows she was moved up, and why.
+    expect(await within(queue).findByText('Feeling faint')).toBeInTheDocument()
+    expect(within(queue).getByText(/Moved to the front at 10:24/)).toBeInTheDocument()
+  })
+
   it('tells a receptionist with no clinic what to do', async () => {
     fakeGateway({
       'GET /auth/me': () => ({ body: receptionist }),

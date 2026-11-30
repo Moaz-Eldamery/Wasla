@@ -1,55 +1,46 @@
 import MyLocationRounded from '@mui/icons-material/MyLocationRounded'
+import PersonAddAlt1Rounded from '@mui/icons-material/PersonAddAlt1Rounded'
+import VerticalAlignTopRounded from '@mui/icons-material/VerticalAlignTopRounded'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
-import Select from '@mui/material/Select'
 import Skeleton from '@mui/material/Skeleton'
 import Snackbar from '@mui/material/Snackbar'
 import Typography from '@mui/material/Typography'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useSearchParams } from 'react-router'
 import { AppShell } from '../../components/AppShell.tsx'
 import { DayBook } from '../../components/DayBook.tsx'
 import { QueuePanel } from '../../components/QueuePanel.tsx'
 import { UpdatedAt } from '../../components/UpdatedAt.tsx'
-import { checkIn, getClinicQueue, listClinicAppointments, listMyClinics, type Appointment, type Clinic } from '../../lib/api.ts'
+import { checkIn, getClinicQueue, listClinicAppointments, markNoShow, movePatientUp, type Appointment } from '../../lib/api.ts'
 import { color } from '../../theme.ts'
 import { cairoDate, REFRESH_MS } from '../../time.ts'
 import { useNow } from '../../useNow.ts'
 import { currentLanguage, errorMessage, localized } from '../../translations/i18n.ts'
-
-const CLINIC_KEY = 'wasla.reception.clinic'
-
-function rememberedClinic(): string | null {
-  try {
-    return localStorage.getItem(CLINIC_KEY)
-  } catch {
-    return null
-  }
-}
-
+import { PatientReasonDialog, type PatientReasonTarget } from './PatientReasonDialog.tsx'
+import { ReceptionTabs, useReceptionClinic } from './ReceptionFrame.tsx'
+import { WalkInDialog } from './WalkInDialog.tsx'
 
 /**
  * The receptionist's day (KAN-17): today's appointments for one clinic on the
- * day book, one-click check-in, and the clinic's queue beside it.
+ * day book, one-click check-in, and the clinic's queue beside it. A checked-in
+ * patient who isn't there when called is marked as a no-show (KAN-26), and a
+ * waiting patient can be moved to the front of their doctor's line (KAN-55).
  */
 export function TodayPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const [params, setParams] = useSearchParams()
   const now = useNow()
   const today = cairoDate(now)
   const nowRef = useRef<HTMLDivElement>(null)
   const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null)
+  const [walkInOpen, setWalkInOpen] = useState(false)
+  const [reasonTarget, setReasonTarget] = useState<PatientReasonTarget | null>(null)
 
-  const clinics = useQuery({ queryKey: ['me', 'clinics'], queryFn: listMyClinics })
-  const clinicList = clinics.data ?? []
-  const wanted = params.get('clinic') ?? rememberedClinic()
-  const clinic: Clinic | undefined = clinicList.find((c) => c.id === wanted) ?? clinicList[0]
+  const { clinics, clinic, controls } = useReceptionClinic()
   const clinicId = clinic?.id
 
   const appointments = useQuery({
@@ -78,6 +69,20 @@ export function TodayPage() {
     onSettled: refreshAll,
   })
 
+  const reasonMutation = useMutation({
+    mutationFn: ({ target, reason }: { target: PatientReasonTarget; reason: string }) =>
+      (target.kind === 'noShow' ? markNoShow : movePatientUp)(target.appointmentId, reason),
+    onSuccess: (_updated, { target }) => {
+      setReasonTarget(null)
+      setToast({ message: t(target.kind === 'noShow' ? 'noShow.done' : 'moveUp.done', { name: target.patientName }), error: false })
+    },
+    onSettled: refreshAll,
+  })
+  const openReason = (target: PatientReasonTarget) => {
+    reasonMutation.reset()
+    setReasonTarget(target)
+  }
+
   // Bring the "now" line into view once the day has loaded.
   const scrolledFor = useRef<string | null>(null)
   useEffect(() => {
@@ -85,15 +90,6 @@ export function TodayPage() {
     scrolledFor.current = clinicId ?? null
     nowRef.current?.scrollIntoView({ block: 'center' })
   }, [appointments.data, clinicId])
-
-  const chooseClinic = (id: string) => {
-    try {
-      localStorage.setItem(CLINIC_KEY, id)
-    } catch {
-      // Only remembered for this visit when storage is blocked.
-    }
-    setParams({ clinic: id }, { replace: true })
-  }
 
   const list = appointments.data ?? []
   const count = (status: Appointment['status']) =>
@@ -105,35 +101,6 @@ export function TodayPage() {
     done: count('COMPLETED'),
   }
   const pendingId = checkInMutation.isPending ? checkInMutation.variables?.id : undefined
-
-  const controls =
-    clinicList.length > 1 ? (
-      <Select
-        size="small"
-        value={clinicId ?? ''}
-        onChange={(e) => chooseClinic(e.target.value)}
-        inputProps={{ 'aria-label': t('shell.clinic') }}
-        sx={{
-          color: '#FFFFFF',
-          bgcolor: 'rgba(255,255,255,0.12)',
-          fontWeight: 600,
-          maxWidth: { xs: 190, sm: 320 },
-          '.MuiSelect-select': { overflow: 'hidden', textOverflow: 'ellipsis' },
-          '.MuiOutlinedInput-notchedOutline': { border: 0 },
-          '.MuiSvgIcon-root': { color: '#FFFFFF' },
-        }}
-      >
-        {clinicList.map((c) => (
-          <MenuItem key={c.id} value={c.id}>
-            {localized(c.name)}
-          </MenuItem>
-        ))}
-      </Select>
-    ) : clinic ? (
-      <Typography sx={{ fontWeight: 600, bgcolor: 'rgba(255,255,255,0.12)', px: 1.75, py: 0.75, borderRadius: '8px' }}>
-        {localized(clinic.name)}
-      </Typography>
-    ) : null
 
   return (
     <AppShell controls={controls}>
@@ -152,6 +119,14 @@ export function TodayPage() {
           <Alert severity="info">{t('reception.noClinics')}</Alert>
         </Box>
       ) : (
+        <>
+        <ReceptionTabs
+          actions={
+            <Button variant="contained" startIcon={<PersonAddAlt1Rounded />} onClick={() => setWalkInOpen(true)}>
+              {t('walkIn.open')}
+            </Button>
+          }
+        />
         <Box
           sx={{
             flex: 1,
@@ -159,7 +134,7 @@ export function TodayPage() {
             gridTemplateColumns: { xs: '1fr', lg: 'minmax(0,1fr) 400px' },
             gap: 3,
             p: { xs: 2, md: 3 },
-            height: { lg: 'calc(100vh - 64px)' },
+            height: { lg: 'calc(100vh - 64px - 62px)' },
             minHeight: 0,
           }}
         >
@@ -225,6 +200,24 @@ export function TodayPage() {
                         >
                           {pendingId === appointment.id ? t('reception.checkingIn') : t('reception.checkIn')}
                         </Button>
+                      ) : appointment.status === 'CHECKED_IN' ? (
+                        <Button
+                          variant="outlined"
+                          color="error"
+                          fullWidth
+                          sx={{ whiteSpace: 'nowrap' }}
+                          onClick={() =>
+                            openReason({
+                              kind: 'noShow',
+                              appointmentId: appointment.id,
+                              patientName: appointment.patient.name,
+                              doctorName: appointment.doctor.name,
+                            })
+                          }
+                          aria-label={t('noShow.buttonFor', { name: appointment.patient.name })}
+                        >
+                          {t('noShow.button')}
+                        </Button>
                       ) : null
                     }
                   />
@@ -246,10 +239,48 @@ export function TodayPage() {
               <UpdatedAt at={queue.dataUpdatedAt} refreshing={queue.isFetching} onRefresh={refreshAll} />
             </Box>
             <Box sx={{ flex: 1, overflowY: { lg: 'auto' } }}>
-              <QueuePanel board={queue.data} loading={queue.isPending} error={queue.error} onRetry={() => void queue.refetch()} />
+              <QueuePanel
+                board={queue.data}
+                loading={queue.isPending}
+                error={queue.error}
+                onRetry={() => void queue.refetch()}
+                renderWaitingAction={(item, firstInLine) =>
+                  firstInLine ? null : (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<VerticalAlignTopRounded />}
+                      sx={{ whiteSpace: 'nowrap' }}
+                      onClick={() =>
+                        openReason({ kind: 'moveUp', appointmentId: item.appointmentId, patientName: item.patientName, doctorName: item.doctorName })
+                      }
+                      aria-label={t('moveUp.buttonFor', { name: item.patientName })}
+                    >
+                      {t('moveUp.button')}
+                    </Button>
+                  )
+                }
+              />
             </Box>
           </Paper>
         </Box>
+        <PatientReasonDialog
+          target={reasonTarget}
+          pending={reasonMutation.isPending}
+          error={reasonMutation.isError ? errorMessage(reasonMutation.error) : null}
+          onClose={() => setReasonTarget(null)}
+          onConfirm={(reason) => reasonTarget && reasonMutation.mutate({ target: reasonTarget, reason })}
+        />
+        <WalkInDialog
+          open={walkInOpen}
+          clinic={clinic}
+          onClose={() => setWalkInOpen(false)}
+          onDone={(ticket) => {
+            setToast({ message: t('walkIn.done', { name: ticket.appointment.patient.name }), error: false })
+            refreshAll()
+          }}
+        />
+        </>
       )}
       <Snackbar
         open={Boolean(toast)}
