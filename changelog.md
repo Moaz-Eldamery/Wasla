@@ -1,3 +1,8 @@
+## 2026-11-30 15:36 +0200 · Moaz Mohamed
+Prompt: 2026-11-30 15:36 · Moaz Mohamed
+What: Merged main (Sprint 1 demo and deployment work) into dashboard-backend so the pull request can merge. The only real conflict was CORS_ORIGINS in .env.example: kept both localhost:8081 and 8082, matching the default in docker-compose.yml and structure.md, with main's comment wording. The log files merged by keeping both sides.
+Files: .env.example, changelog.md, prompt_log.md
+
 ## 2026-11-30 12:27 +0200 · Moaz Mohamed
 Prompt: 2026-11-30 11:51 · Moaz Mohamed
 What: KAN-31. Added an automated accessibility check (axe-core, new dev dependency) that opens every staff screen in English and Arabic and fails on serious or critical findings or the wrong text direction, plus keyboard-only tests. Fixed what it found: the day book's lists held non-list items (now line, "No appointments"), so screen readers got broken lists; and the lab's "choose a file" was a label for a hidden input that the keyboard couldn't reach, now a real button. Colour contrast and the Chrome/Firefox/Safari check still need a real browser.
@@ -57,6 +62,20 @@ Files: dev.sh, apps/patient-app/package.json, pnpm-lock.yaml, README.md, structu
 Prompt: 2026-11-17 18:41 · Moaz Mohamed
 What: Added dev.sh, which runs the whole thing with one command: starts the Docker backend, seeds demo data if the database is empty, then runs the staff website and the patient app together (--web opens the app in the browser, --mock uses the mock API instead of Docker). Documented it in README.md and structure.md.
 Files: dev.sh, README.md, structure.md
+## 2026-11-18 02:26 +0200 · omaima-elshaib
+Prompt: 2026-11-18 02:26 +0200 · omaima-elshaib
+What: Removed the unnecessary stabilization-session SDS document and its direct structure/history references while preserving source code and runtime fixes.
+Files: SDS.md, structure.md, changelog.md, prompt_log.md
+
+## 2026-11-18 02:20 +0200 · omaima-elshaib
+Prompt: 2026-11-18 02:20 +0200 · omaima-elshaib
+What: Removed the unnecessary stabilization-session SRS document and its direct structure/history references while preserving the remaining documentation and runtime fixes.
+Files: SRS.md, structure.md, changelog.md, prompt_log.md
+
+## 2026-11-18 01:57 +0200 · Moaz Mohamed
+Prompt: 2026-11-18 01:53 · Moaz Mohamed
+What: Read the actual Wasla Jira scope through Atlassian Rovo. Sprint 1 functional issues KAN-4 through KAN-22 are Done; KAN-6 and KAN-23 are Backlog and remain deferred. Added the formal test plan/report and Sprint 1 retrospective documents, then verified lint, unit tests, builds, AI checks, local services, and recorded database E2E skips honestly.
+Files: SPRINT-1-TEST-PLAN.md, SPRINT-1-TEST-REPORT.md, SPRINT-1-RETROSPECTIVE.md, structure.md, changelog.md, prompt_log.md
 
 ## 2026-11-07 19:41 +0200 · Moaz Mohamed
 Prompt: 2026-11-07 19:41 · Moaz Mohamed
@@ -490,3 +509,39 @@ Files: CLAUDE.md, prompt_log.md, changelog.md
 Prompt: 2026-11-04 15:00 · NourElghaly
 What: Added the agent workflow. CLAUDE.md explains the five project files and the update loop the agent follows on every prompt. Created starter versions of business.md (rules taken from the agreed backlog), schema.md (empty, no tables yet), structure.md, changelog.md and prompt_log.md.
 Files: CLAUDE.md, business.md, schema.md, structure.md, changelog.md, prompt_log.md
+## 2026-11-17 22:36 +02:00 · omaima-elshaib
+Prompt: 2026-11-17 22:19 +02:00 · omaima-elshaib
+What: Removed React Native Web-incompatible `direction` style properties from Patient App auth, booking, visit, results, assistant and dropdown screens while preserving row reversal and Arabic text alignment. Verified the live registration route after starting the stopped Gateway and Auth services.
+Files: apps/patient-app/app/(auth)/login.tsx, apps/patient-app/app/(auth)/sign-up.tsx, apps/patient-app/app/(auth)/verify-code.tsx, apps/patient-app/app/(tabs)/assistant.tsx, apps/patient-app/app/(tabs)/book.tsx, apps/patient-app/app/(tabs)/results.tsx, apps/patient-app/app/(tabs)/visit.tsx, apps/patient-app/components/Dropdown.tsx
+## 2026-11-17 23:00 +02:00 · omaima-elshaib
+Prompt: 2026-11-17 22:48 +02:00 · omaima-elshaib
+What: Fixed browser registration by enabling configurable CORS in the Auth service. The prior `OPTIONS /auth/register` preflight returned 404; Auth now accepts the Patient App web origin and returns 204 with the allowed headers. A real browser submission returned 201 and reached the verification screen.
+Files: services/auth/src/main.ts, docker-compose.yml, .env.example
+## 2026-11-17 23:03 +02:00 · omaima-elshaib
+Prompt: 2026-11-17 23:02 +02:00 · omaima-elshaib
+What: Completed the ownership pass by confirming the live CORS preflight, successful browser registration flow, running web launch, and passing Patient App/Auth tests.
+Files: prompt_log.md
+## 2026-11-18 00:01 +02:00 · omaima-elshaib
+Prompt: 2026-11-18 00:00 +02:00 · omaima-elshaib
+What: Fixed the two pre-push health issues: refreshed the Patient App generated API types and added the missing `email` field to the Hospital Dashboard admin test user fixture. The dashboard production build and affected dashboard tests pass, and the Patient App lint/type-generated-types check passes.
+Files: apps/patient-app/lib/api-types.ts, apps/hospital-dashboard/src/pages/admin/AdminPage.test.tsx
+## 2026-11-18 00:23 +02:00 · omaima-elshaib
+Prompt: 2026-11-18 00:23 +02:00 · omaima-elshaib
+What: Committing the pending Wasla source, configuration, Docker, deployment, documentation, test, and repair changes to the private GitHub repository while preserving the root .env and other ignored build artifacts locally.
+Files: all pending source, configuration, Docker, deployment, documentation, test, and project-log changes
+## 2026-11-18 01:16 +02:00 · omaima-elshaib
+Prompt: 2026-11-18 00:59 +02:00 · omaima-elshaib
+What: Stabilized end-to-end local operation by refreshing the dashboard contract types, enabling Core CORS for Patient App protected requests, bypassing forward-auth for Traefik Core OPTIONS preflights, fixing the mock staff-login response to return a staff identity, and starting Uptime Kuma.
+Files: apps/hospital-dashboard/src/lib/api-types.ts, contracts/mock.mjs, docker-compose.yml, services/core/src/main.ts
+## 2026-11-18 01:23 +02:00 · omaima-elshaib
+Prompt: 2026-11-18 01:22 +02:00 · omaima-elshaib
+What: Completed the final acceptance pass: verified Prism staff POST stability through Node and PowerShell, retained all prior runtime fixes, and confirmed the new stabilization changes remain distinct from the previously pushed commit.
+Files: prompt_log.md, changelog.md
+## 2026-11-18 01:35 +02:00 · omaima-elshaib
+Prompt: 2026-11-18 01:31 +02:00 · omaima-elshaib
+What: Completed the Sprint 1 acceptance pass with a full lint/unit/build run, Core-to-AI integration verification, Docker health checks, and browser workflow checks. Stabilized Core browser CORS and corrected the mock staff-login identity. Jira status verification was blocked because no Atlassian/Jira MCP was available; no Jira statuses were changed.
+Files: apps/hospital-dashboard/src/lib/api-types.ts, contracts/mock.mjs, docker-compose.yml, prompt_log.md, changelog.md, services/core/src/main.ts
+## 2026-11-18 02:02 +0200 · Moaz Mohamed
+Prompt: 2026-11-18 01:59 · Moaz Mohamed
+What: Reviewed current modifications against exact Jira acceptance criteria. Retained the previously authorized CORS changes as non-Sprint bug fixes, and corrected the KAN-65 SRS and SDS documents with the required change log, Jira board link, schema, API contract references, class diagram, and booking/check-in/result-release sequence diagrams.
+Files: changelog.md, prompt_log.md
