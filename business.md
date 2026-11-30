@@ -121,6 +121,7 @@ The AI is a helper, never a decision-maker, and the rest of the system must work
   - Only the symptom text (with identifiers removed) and the bookable clinical departments go to the AI. It picks one of those departments, or says it is unsure (the patient is told to ask reception: adults usually start with Internal Medicine, children under 18 with Pediatrics).
   - The patient sees fixed bilingual messages, never AI-written text, always "this is not a diagnosis" and the emergency number. The suggestion links to booking that department.
   - Symptoms are not stored or logged.
+  - Release gate (KAN-50): a fixed set of 100 made-up descriptions (80 routine, 20 urgent; half Arabic, half English). All 20 urgent ones must be caught by the fixed list, or the symptom checker doesn't ship (CI blocks it), and at least 72 of the 80 routine ones must get an acceptable department. The expected answers need a doctor's review; until then the set is marked "clinical review pending".
   - Until it is built, the patient app's Assistant tab is a placeholder. It shows a greeting saying the assistant is coming soon, the input is disabled, and nothing is sent anywhere. A fixed banner gives the emergency number (123).
 - **Result explanations:** the AI drafts a plain-language explanation. A doctor must approve it before the patient sees it. Every number and unit must match the original result.
 - **Wait-time estimate:** uses a learned model only if it beats the simple estimate (people ahead × average visit length) by at least 10%. Otherwise it uses the simple estimate.

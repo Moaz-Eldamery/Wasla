@@ -1,3 +1,8 @@
+## 2026-11-30 15:46 +0200 · NourElghaly
+Prompt: 2026-11-30 15:19 · NourElghaly
+What: KAN-50 symptom checker test set. 100 made-up descriptions (80 routine with acceptable departments, 20 urgent; half Arabic, half English), marked clinical review pending. A core test is the release gate for the fixed urgent list (all 20 urgent caught, none of the 80 routine flagged), and it found a real gap that is now fixed ("ألم شديد في الصدر" with a word between pain and chest). The live CI job also runs the 80 routine cases through retrieval and Claude and requires at least 72 correct.
+Files: services/ai/tests/symptom_checker_test_set.json, services/ai/tests/test_symptom_checker_test_set.py, services/core/src/modules/appointments/urgent-symptoms.test-set.spec.ts, services/core/src/modules/appointments/urgent-symptoms.ts, .github/workflows/ci.yml, services/ai/tests/README.md, services/core/src/modules/appointments/README.md, business.md
+
 ## 2026-11-30 15:44 +0200 · NourElghaly
 Prompt: 2026-11-30 15:19 · NourElghaly
 What: KAN-49 symptom checker backend. New patient endpoint POST /assistant/symptom-check: the core checks a fixed urgent-symptom list (English, Arabic, Egyptian Arabic) first and answers "call 123 now" without the AI, so it works when the AI is down; otherwise only the symptoms and bookable clinical departments go to the AI service, which retrieves the referral entries and lets Claude pick one listed department or say unsure (or flag an emergency). The patient gets fixed bilingual messages, "not a diagnosis", and the department to book; nothing is stored.

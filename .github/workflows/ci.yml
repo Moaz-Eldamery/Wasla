@@ -117,11 +117,11 @@ jobs:
         working-directory: services/ai
       - run: pnpm --filter @wasla/core test:integration
 
-  # KAN-33: the 100-question chatbot test set against the real providers. Runs only when
+  # KAN-33 and KAN-50: the chatbot and symptom-checker test sets against the real providers. Runs only when
   # the AI service or AI database changed and the repository has both API keys (forks and
   # repositories without the secrets skip it). Pass marks are in the test set file.
   chatbot-eval:
-    name: Chatbot test set (live providers)
+    name: AI test sets (live providers)
     needs: [ai]
     runs-on: ubuntu-latest
     env:
@@ -185,9 +185,9 @@ jobs:
         if: steps.gate.outputs.run == 'true'
         run: uv run python -m app.admin_chatbot.sync_knowledge_base
         working-directory: services/ai
-      - name: Run the 100 questions and check the pass marks
+      - name: Run both test sets and check the pass marks
         if: steps.gate.outputs.run == 'true'
-        run: uv run pytest tests/test_chatbot_test_set.py -s
+        run: uv run pytest tests/test_chatbot_test_set.py tests/test_symptom_checker_test_set.py -s
         working-directory: services/ai
 
   stack:

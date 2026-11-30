@@ -24,4 +24,11 @@ Tests for the AI service. Run with `uv run pytest` from `services/ai`.
 - `test_symptom_checker.py`: the symptom checker with fakes: referral-only retrieval, redaction, departments limited to the list, Claude's urgent flag, and the route (KAN-49).
 - `test_chatbot.py`: the chatbot service with fakes: grounding, fallbacks, redaction and
   refusals (KAN-32).
-- Planned: the release gates for the wait-time model and symptom checker (KAN-48, KAN-50).
+- `symptom_checker_test_set.json`: the KAN-50 test set: 100 made-up descriptions (80 routine
+  with their acceptable departments, 20 urgent), half Arabic and half English, the six seeded
+  clinical departments, and the pass marks (72 routine, 20 urgent). Marked `clinical_review:
+  pending` until a doctor reviews the expected answers.
+- `test_symptom_checker_test_set.py`: the set's shape; with `WASLA_LIVE_EVAL=1` the 80 routine
+  cases through the real retrieval and Claude (≥ 72 correct). The 20 urgent cases are checked
+  by the core's `urgent-symptoms.test-set.spec.ts`.
+- Planned: the release gate for the wait-time model (KAN-48).

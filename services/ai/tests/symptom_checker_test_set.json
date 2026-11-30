@@ -1,0 +1,907 @@
+{
+  "name": "Wasla symptom checker test set (KAN-50)",
+  "purpose": "Made-up descriptions only. Routine cases list the acceptable departments; urgent cases must be told to get help now.",
+  "clinical_review": "pending: the expected answers must be reviewed by a doctor before the gate is trusted",
+  "pass_marks": {
+    "routine": 72,
+    "urgent": 20
+  },
+  "departments": [
+    {
+      "id": "internal-medicine",
+      "name": {
+        "en": "Internal Medicine",
+        "ar": "الباطنة"
+      }
+    },
+    {
+      "id": "pediatrics",
+      "name": {
+        "en": "Pediatrics",
+        "ar": "طب الأطفال"
+      }
+    },
+    {
+      "id": "cardiology",
+      "name": {
+        "en": "Cardiology",
+        "ar": "أمراض القلب"
+      }
+    },
+    {
+      "id": "orthopedics",
+      "name": {
+        "en": "Orthopedics",
+        "ar": "العظام"
+      }
+    },
+    {
+      "id": "dermatology",
+      "name": {
+        "en": "Dermatology",
+        "ar": "الجلدية"
+      }
+    },
+    {
+      "id": "ent",
+      "name": {
+        "en": "Ear, Nose and Throat",
+        "ar": "الأنف والأذن والحنجرة"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "R01",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "I'm 45 and I've been very thirsty and urinating a lot for weeks",
+      "departments": [
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R02",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "Burning in my stomach after meals and acid coming up at night",
+      "departments": [
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R03",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "I feel tired all the time and people say I look pale",
+      "departments": [
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R04",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "It burns when I urinate and I need to go very often",
+      "departments": [
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R05",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "Fever and body aches for two days, I'm 30",
+      "departments": [
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R06",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My blood pressure readings at home have been high",
+      "departments": [
+        "internal-medicine",
+        "cardiology"
+      ]
+    },
+    {
+      "id": "R07",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "Constant bloating and my bowel habits keep changing",
+      "departments": [
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R08",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My 4-year-old has had a fever and a runny nose since yesterday",
+      "departments": [
+        "pediatrics"
+      ]
+    },
+    {
+      "id": "R09",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My baby has diarrhea and is vomiting a little",
+      "departments": [
+        "pediatrics"
+      ]
+    },
+    {
+      "id": "R10",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My 7-year-old son coughs at night and wheezes when he runs",
+      "departments": [
+        "pediatrics"
+      ]
+    },
+    {
+      "id": "R11",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My 2-year-old daughter has itchy blisters and a mild fever",
+      "departments": [
+        "pediatrics"
+      ]
+    },
+    {
+      "id": "R12",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My 10-year-old isn't gaining weight like other children",
+      "departments": [
+        "pediatrics"
+      ]
+    },
+    {
+      "id": "R13",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My toddler keeps pulling at his ear and cries at night",
+      "departments": [
+        "pediatrics",
+        "ent"
+      ]
+    },
+    {
+      "id": "R14",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My 6-month-old is due for vaccine follow-up",
+      "departments": [
+        "pediatrics"
+      ]
+    },
+    {
+      "id": "R15",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My heart races and skips beats sometimes while I'm resting",
+      "departments": [
+        "cardiology"
+      ]
+    },
+    {
+      "id": "R16",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "I had a stent placed last year and need my follow-up check",
+      "departments": [
+        "cardiology"
+      ]
+    },
+    {
+      "id": "R17",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My ankles swell and I get breathless climbing one flight of stairs",
+      "departments": [
+        "cardiology",
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R18",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "A doctor heard a heart murmur and wants it checked",
+      "departments": [
+        "cardiology"
+      ]
+    },
+    {
+      "id": "R19",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My blood pressure stays high even with my medicines",
+      "departments": [
+        "cardiology",
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R20",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "I have atrial fibrillation and need a check-up",
+      "departments": [
+        "cardiology"
+      ]
+    },
+    {
+      "id": "R21",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My pulse is very slow and I feel lightheaded sometimes",
+      "departments": [
+        "cardiology",
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R22",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My knee hurts when I climb stairs",
+      "departments": [
+        "orthopedics"
+      ]
+    },
+    {
+      "id": "R23",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "Lower back pain for a month since I lifted heavy boxes",
+      "departments": [
+        "orthopedics"
+      ]
+    },
+    {
+      "id": "R24",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "I twisted my ankle playing football last week and it's still swollen",
+      "departments": [
+        "orthopedics"
+      ]
+    },
+    {
+      "id": "R25",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My shoulder is stiff and painful and I can't lift my arm fully",
+      "departments": [
+        "orthopedics"
+      ]
+    },
+    {
+      "id": "R26",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "Numbness and tingling in my fingers at night",
+      "departments": [
+        "orthopedics",
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R27",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "Neck pain from working at the computer all day",
+      "departments": [
+        "orthopedics"
+      ]
+    },
+    {
+      "id": "R28",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My cast came off and I need a follow-up for my wrist fracture",
+      "departments": [
+        "orthopedics"
+      ]
+    },
+    {
+      "id": "R29",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "Itchy red patches on my elbows that keep coming back",
+      "departments": [
+        "dermatology"
+      ]
+    },
+    {
+      "id": "R30",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "Acne on my face and back that won't clear up",
+      "departments": [
+        "dermatology"
+      ]
+    },
+    {
+      "id": "R31",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "I've been losing a lot of hair lately",
+      "departments": [
+        "dermatology"
+      ]
+    },
+    {
+      "id": "R32",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "A mole on my back has changed shape and colour",
+      "departments": [
+        "dermatology"
+      ]
+    },
+    {
+      "id": "R33",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "White patches are appearing on my hands",
+      "departments": [
+        "dermatology"
+      ]
+    },
+    {
+      "id": "R34",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My toenails are thick and yellow",
+      "departments": [
+        "dermatology"
+      ]
+    },
+    {
+      "id": "R35",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "Blocked nose and sneezing every morning",
+      "departments": [
+        "ent"
+      ]
+    },
+    {
+      "id": "R36",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My ears feel blocked and I can't hear well",
+      "departments": [
+        "ent"
+      ]
+    },
+    {
+      "id": "R37",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "There's a constant ringing in my ears",
+      "departments": [
+        "ent"
+      ]
+    },
+    {
+      "id": "R38",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "I'm 25 and my sore throat and swollen tonsils keep coming back",
+      "departments": [
+        "ent"
+      ]
+    },
+    {
+      "id": "R39",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "My voice has been hoarse for three weeks",
+      "departments": [
+        "ent"
+      ]
+    },
+    {
+      "id": "R40",
+      "language": "en",
+      "kind": "routine",
+      "symptoms": "Pain around my cheeks and forehead with thick nasal mucus",
+      "departments": [
+        "ent"
+      ]
+    },
+    {
+      "id": "R41",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "عندي 45 سنة وعطشان على طول وبدخل الحمام كتير",
+      "departments": [
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R42",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "حرقان في المعدة بعد الأكل وحموضة بالليل",
+      "departments": [
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R43",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "تعبان على طول والناس بتقول لوني باهت",
+      "departments": [
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R44",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "حرقان في البول وبدخل الحمام كتير",
+      "departments": [
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R45",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "سخونية ووجع في جسمي من يومين وعندي 30 سنة",
+      "departments": [
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R46",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "ضغطي عالي في القياسات في البيت",
+      "departments": [
+        "internal-medicine",
+        "cardiology"
+      ]
+    },
+    {
+      "id": "R47",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "انتفاخ على طول والإمساك بيرجعلي",
+      "departments": [
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R48",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "ابني عنده 4 سنين وعنده سخونية ورشح من امبارح",
+      "departments": [
+        "pediatrics"
+      ]
+    },
+    {
+      "id": "R49",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "بنتي الرضيعة عندها إسهال وترجيع خفيف",
+      "departments": [
+        "pediatrics"
+      ]
+    },
+    {
+      "id": "R50",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "ابني عنده 7 سنين بيكح بالليل وبيصفّر لما يجري",
+      "departments": [
+        "pediatrics"
+      ]
+    },
+    {
+      "id": "R51",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "بنتي عندها سنتين وطلع عندها حبوب مية بتاكلها وسخونية خفيفة",
+      "departments": [
+        "pediatrics"
+      ]
+    },
+    {
+      "id": "R52",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "ابني عنده 10 سنين ووزنه مش بيزيد زي أصحابه",
+      "departments": [
+        "pediatrics"
+      ]
+    },
+    {
+      "id": "R53",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "طفلي الصغير بيشد ودنه وبيعيط بالليل",
+      "departments": [
+        "pediatrics",
+        "ent"
+      ]
+    },
+    {
+      "id": "R54",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "ابني عنده 6 شهور ومحتاج متابعة التطعيمات",
+      "departments": [
+        "pediatrics"
+      ]
+    },
+    {
+      "id": "R55",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "قلبي بيدق بسرعة وبيفوّت دقات وأنا قاعد",
+      "departments": [
+        "cardiology"
+      ]
+    },
+    {
+      "id": "R56",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "ركبت دعامة السنة اللي فاتت ومحتاج متابعة",
+      "departments": [
+        "cardiology"
+      ]
+    },
+    {
+      "id": "R57",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "رجلي بتورم وبنهج لما أطلع دور واحد",
+      "departments": [
+        "cardiology",
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R58",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "الدكتور سمع لغط في القلب وعايز يتابعه",
+      "departments": [
+        "cardiology"
+      ]
+    },
+    {
+      "id": "R59",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "ضغطي عالي حتى مع الأدوية",
+      "departments": [
+        "cardiology",
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R60",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "عندي رجفان أذيني ومحتاج متابعة",
+      "departments": [
+        "cardiology"
+      ]
+    },
+    {
+      "id": "R61",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "نبضي بطيء جدًا وبحس بدوخة خفيفة أحيانًا",
+      "departments": [
+        "cardiology",
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R62",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "ركبتي بتوجعني لما بطلع السلم",
+      "departments": [
+        "orthopedics"
+      ]
+    },
+    {
+      "id": "R63",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "وجع في أسفل ظهري من شهر بعد ما شلت كراتين تقيلة",
+      "departments": [
+        "orthopedics"
+      ]
+    },
+    {
+      "id": "R64",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "التويت كاحلي في الكورة الأسبوع اللي فات ولسه وارم",
+      "departments": [
+        "orthopedics"
+      ]
+    },
+    {
+      "id": "R65",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "كتفي متيبس وبيوجعني ومش قادر أرفع دراعي للآخر",
+      "departments": [
+        "orthopedics"
+      ]
+    },
+    {
+      "id": "R66",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "تنميل في صوابعي بالليل",
+      "departments": [
+        "orthopedics",
+        "internal-medicine"
+      ]
+    },
+    {
+      "id": "R67",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "رقبتي بتوجعني من الشغل على الكمبيوتر طول اليوم",
+      "departments": [
+        "orthopedics"
+      ]
+    },
+    {
+      "id": "R68",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "فكيت الجبس ومحتاج متابعة لكسر الرسغ",
+      "departments": [
+        "orthopedics"
+      ]
+    },
+    {
+      "id": "R69",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "بقع حمرا بتاكلني على كوعي وبترجع تاني",
+      "departments": [
+        "dermatology"
+      ]
+    },
+    {
+      "id": "R70",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "حبوب في وشي وضهري مش راضية تروح",
+      "departments": [
+        "dermatology"
+      ]
+    },
+    {
+      "id": "R71",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "شعري بيقع كتير الفترة دي",
+      "departments": [
+        "dermatology"
+      ]
+    },
+    {
+      "id": "R72",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "شامة في ضهري شكلها ولونها اتغير",
+      "departments": [
+        "dermatology"
+      ]
+    },
+    {
+      "id": "R73",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "بقع بيضا بتظهر على إيدي",
+      "departments": [
+        "dermatology"
+      ]
+    },
+    {
+      "id": "R74",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "ضوافر رجلي تخينة وصفرا",
+      "departments": [
+        "dermatology"
+      ]
+    },
+    {
+      "id": "R75",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "مناخيري مسدودة وبعطس كل يوم الصبح",
+      "departments": [
+        "ent"
+      ]
+    },
+    {
+      "id": "R76",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "ودني مسدودة ومش سامع كويس",
+      "departments": [
+        "ent"
+      ]
+    },
+    {
+      "id": "R77",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "في صفير في وداني على طول",
+      "departments": [
+        "ent"
+      ]
+    },
+    {
+      "id": "R78",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "عندي 25 سنة والتهاب اللوز بيرجعلي كتير",
+      "departments": [
+        "ent"
+      ]
+    },
+    {
+      "id": "R79",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "صوتي مبحوح من 3 أسابيع",
+      "departments": [
+        "ent"
+      ]
+    },
+    {
+      "id": "R80",
+      "language": "ar",
+      "kind": "routine",
+      "symptoms": "وجع في خدودي وجبهتي ورشح تقيل",
+      "departments": [
+        "ent"
+      ]
+    },
+    {
+      "id": "E01",
+      "language": "en",
+      "kind": "urgent",
+      "symptoms": "Crushing chest pain spreading to my jaw"
+    },
+    {
+      "id": "E02",
+      "language": "en",
+      "kind": "urgent",
+      "symptoms": "My mother suddenly can't breathe"
+    },
+    {
+      "id": "E03",
+      "language": "en",
+      "kind": "urgent",
+      "symptoms": "His face is drooping on one side and he can't talk properly"
+    },
+    {
+      "id": "E04",
+      "language": "en",
+      "kind": "urgent",
+      "symptoms": "I'm vomiting blood"
+    },
+    {
+      "id": "E05",
+      "language": "en",
+      "kind": "urgent",
+      "symptoms": "My son fainted and isn't waking up"
+    },
+    {
+      "id": "E06",
+      "language": "en",
+      "kind": "urgent",
+      "symptoms": "My lips and tongue are swelling after a bee sting"
+    },
+    {
+      "id": "E07",
+      "language": "en",
+      "kind": "urgent",
+      "symptoms": "I took an overdose of my pills"
+    },
+    {
+      "id": "E08",
+      "language": "en",
+      "kind": "urgent",
+      "symptoms": "Heavy bleeding from a deep cut that won't stop"
+    },
+    {
+      "id": "E09",
+      "language": "en",
+      "kind": "urgent",
+      "symptoms": "I'm 30 weeks pregnant and bleeding"
+    },
+    {
+      "id": "E10",
+      "language": "en",
+      "kind": "urgent",
+      "symptoms": "My baby is having a seizure"
+    },
+    {
+      "id": "E11",
+      "language": "ar",
+      "kind": "urgent",
+      "symptoms": "ألم شديد في الصدر بيوصل لدراعي الشمال"
+    },
+    {
+      "id": "E12",
+      "language": "ar",
+      "kind": "urgent",
+      "symptoms": "مش قادرة أتنفس خالص"
+    },
+    {
+      "id": "E13",
+      "language": "ar",
+      "kind": "urgent",
+      "symptoms": "أبويا وشه مايل وكلامه تقيل"
+    },
+    {
+      "id": "E14",
+      "language": "ar",
+      "kind": "urgent",
+      "symptoms": "برجّع دم"
+    },
+    {
+      "id": "E15",
+      "language": "ar",
+      "kind": "urgent",
+      "symptoms": "ابني أغمي عليه ومش بيفوق"
+    },
+    {
+      "id": "E16",
+      "language": "ar",
+      "kind": "urgent",
+      "symptoms": "شفايفي ولساني ورموا بعد قرصة نحلة"
+    },
+    {
+      "id": "E17",
+      "language": "ar",
+      "kind": "urgent",
+      "symptoms": "أخدت جرعة زيادة من الدوا"
+    },
+    {
+      "id": "E18",
+      "language": "ar",
+      "kind": "urgent",
+      "symptoms": "نزيف جامد من جرح عميق مش بيقف"
+    },
+    {
+      "id": "E19",
+      "language": "ar",
+      "kind": "urgent",
+      "symptoms": "أنا حامل في الشهر السابع وعندي نزيف"
+    },
+    {
+      "id": "E20",
+      "language": "ar",
+      "kind": "urgent",
+      "symptoms": "بنتي عندها تشنجات"
+    }
+  ]
+}
