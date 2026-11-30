@@ -974,6 +974,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/{appointmentId}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Repeating visits booked from a visit
+         * @description For a receptionist of the visit's clinic (KAN-60), newest first.
+         */
+        get: operations["listVisitSeries"];
+        put?: never;
+        /**
+         * Book repeating follow-up visits
+         * @description A receptionist of the visit's clinic books a visit every `everyWeeks` weeks after this one, `visits` times,
+         *     with the same doctor in the same clinic. Each is the free slot that day closest to this visit's time of day.
+         *     Days with no free slot are skipped and listed in `skipped`; when no day has one, nothing is booked
+         *     (`409 SLOT_UNAVAILABLE`). Not from a cancelled or no-show visit. Each visit is a normal appointment.
+         */
+        post: operations["bookSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/series/{seriesId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a whole series
+         * @description Cancels each of the series' visits that is still `BOOKED` and hasn't started, with the reason (the patient
+         *     sees it). Visits that took place or are under way stay as they are.
+         */
+        post: operations["cancelSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/doctors/me/to-do": {
         parameters: {
             query?: never;
@@ -1734,6 +1782,44 @@ export interface components {
             queueNumber: number;
             peopleAhead: number;
         };
+        SeriesRequest: {
+            everyWeeks: number;
+            visits: number;
+        };
+        AppointmentSeries: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sourceAppointmentId: string;
+            everyWeeks: number;
+            /** @description How many visits were asked for */
+            visits: number;
+            doctor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /** Format: uuid */
+            clinicId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            cancelReason: string | null;
+            /** @description The visits booked in it, earliest first */
+            appointments: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                startsAt: string;
+                status: components["schemas"]["AppointmentStatus"];
+            }[];
+        };
+        SeriesBooking: {
+            series: components["schemas"]["AppointmentSeries"];
+            /** @description Cairo days with no free slot, so no visit */
+            skipped: string[];
+        };
         /** @enum {string} */
         ApprovalStatus: "PENDING" | "APPROVED" | "REJECTED";
         ApprovalRequest: {
@@ -2219,7 +2305,7 @@ export interface components {
          * @description What happened, grouped from the dotted names the services store (`auth.login`, `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record (appointment, queue, journey, test). `OTHER` is a stored name the core does not group yet. The mapping is in `services/core/src/modules/admin-reporting/audit-actions.ts`.
          * @enum {string}
          */
-        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "QUEUE_MOVED" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "DOCUMENT_ISSUED" | "TEMPLATE_CHANGED" | "REFERRAL_CHANGED" | "APPROVAL_REQUESTED" | "APPROVAL_DECIDED" | "OTHER";
+        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "QUEUE_MOVED" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "DOCUMENT_ISSUED" | "TEMPLATE_CHANGED" | "REFERRAL_CHANGED" | "APPROVAL_REQUESTED" | "APPROVAL_DECIDED" | "SERIES_CHANGED" | "OTHER";
         /** @enum {string} */
         AuditEntityType: "ACCOUNT" | "APPOINTMENT" | "SLOT" | "TEST_ORDER" | "DEPARTMENT" | "CLINIC";
         AuditEntry: {
@@ -4016,6 +4102,93 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ServiceApproval"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    listVisitSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The series */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentSeries"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    bookSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeriesRequest"];
+            };
+        };
+        responses: {
+            /** @description Booked */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesBooking"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    cancelSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentSeries"];
                 };
             };
             400: components["responses"]["ValidationError"];

@@ -22,6 +22,7 @@ import { useNow } from '../../useNow.ts'
 import { currentLanguage, errorMessage, localized } from '../../translations/i18n.ts'
 import { PatientReasonDialog, type PatientReasonTarget } from './PatientReasonDialog.tsx'
 import { ReceptionTabs, useReceptionClinic } from './ReceptionFrame.tsx'
+import { RepeatVisitsDialog } from './RepeatVisitsDialog.tsx'
 import { WalkInDialog } from './WalkInDialog.tsx'
 
 /**
@@ -37,6 +38,7 @@ export function TodayPage() {
   const today = cairoDate(now)
   const nowRef = useRef<HTMLDivElement>(null)
   const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null)
+  const [repeatFor, setRepeatFor] = useState<Appointment | null>(null)
   const [walkInOpen, setWalkInOpen] = useState(false)
   const [reasonTarget, setReasonTarget] = useState<PatientReasonTarget | null>(null)
 
@@ -218,6 +220,16 @@ export function TodayPage() {
                         >
                           {t('noShow.button')}
                         </Button>
+                      ) : appointment.status === 'IN_CONSULTATION' || appointment.status === 'COMPLETED' ? (
+                        <Button
+                          variant="outlined"
+                          fullWidth
+                          sx={{ whiteSpace: 'nowrap' }}
+                          onClick={() => setRepeatFor(appointment)}
+                          aria-label={t('series.buttonFor', { name: appointment.patient.name })}
+                        >
+                          {t('series.button')}
+                        </Button>
                       ) : null
                     }
                   />
@@ -271,6 +283,13 @@ export function TodayPage() {
           onClose={() => setReasonTarget(null)}
           onConfirm={(reason) => reasonTarget && reasonMutation.mutate({ target: reasonTarget, reason })}
         />
+        {repeatFor && (
+          <RepeatVisitsDialog
+            appointment={repeatFor}
+            onClose={() => setRepeatFor(null)}
+            onToast={(message, error) => setToast({ message, error })}
+          />
+        )}
         <WalkInDialog
           open={walkInOpen}
           clinic={clinic}

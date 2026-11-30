@@ -54,6 +54,7 @@ tags:
   - name: Documents
   - name: Referrals
   - name: Approvals
+  - name: Series
   - name: Queue
   - name: Journey
   - name: Visit notes
@@ -1823,6 +1824,109 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ServiceApproval'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /appointments/{appointmentId}/series:
+    get:
+      tags: [Series]
+      summary: Repeating visits booked from a visit
+      description: For a receptionist of the visit's clinic (KAN-60), newest first.
+      operationId: listVisitSeries
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: The series
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AppointmentSeries'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Series]
+      summary: Book repeating follow-up visits
+      description: |
+        A receptionist of the visit's clinic books a visit every `everyWeeks` weeks after this one, `visits` times,
+        with the same doctor in the same clinic. Each is the free slot that day closest to this visit's time of day.
+        Days with no free slot are skipped and listed in `skipped`; when no day has one, nothing is booked
+        (`409 SLOT_UNAVAILABLE`). Not from a cancelled or no-show visit. Each visit is a normal appointment.
+      operationId: bookSeries
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeriesRequest'
+      responses:
+        '201':
+          description: Booked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesBooking'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /series/{seriesId}/cancel:
+    post:
+      tags: [Series]
+      summary: Cancel a whole series
+      description: |
+        Cancels each of the series' visits that is still `BOOKED` and hasn't started, with the reason (the patient
+        sees it). Visits that took place or are under way stay as they are.
+      operationId: cancelSeries
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentSeries'
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -3840,6 +3944,82 @@ components:
         peopleAhead:
           type: integer
 
+    # ---- repeating visits (KAN-60)
+    SeriesRequest:
+      type: object
+      required: [everyWeeks, visits]
+      properties:
+        everyWeeks:
+          type: integer
+          minimum: 1
+          maximum: 52
+        visits:
+          type: integer
+          minimum: 2
+          maximum: 12
+    AppointmentSeries:
+      type: object
+      required: [id, sourceAppointmentId, everyWeeks, visits, doctor, clinicId, createdAt, cancelledAt, cancelReason, appointments]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sourceAppointmentId:
+          type: string
+          format: uuid
+        everyWeeks:
+          type: integer
+        visits:
+          type: integer
+          description: How many visits were asked for
+        doctor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        clinicId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        cancelledAt:
+          type: [string, 'null']
+          format: date-time
+        cancelReason:
+          type: [string, 'null']
+        appointments:
+          type: array
+          description: The visits booked in it, earliest first
+          items:
+            type: object
+            required: [id, startsAt, status]
+            properties:
+              id:
+                type: string
+                format: uuid
+              startsAt:
+                type: string
+                format: date-time
+              status:
+                $ref: '#/components/schemas/AppointmentStatus'
+    SeriesBooking:
+      type: object
+      required: [series, skipped]
+      properties:
+        series:
+          $ref: '#/components/schemas/AppointmentSeries'
+        skipped:
+          type: array
+          description: Cairo days with no free slot, so no visit
+          items:
+            type: string
+            format: date
+
     # ---- service approvals (KAN-59)
     ApprovalStatus:
       type: string
@@ -4849,6 +5029,7 @@ components:
         - REFERRAL_CHANGED
         - APPROVAL_REQUESTED
         - APPROVAL_DECIDED
+        - SERIES_CHANGED
         - OTHER
       description: What happened, grouped from the dotted names the services store (`auth.login`,
         `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record

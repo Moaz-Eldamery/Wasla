@@ -215,6 +215,46 @@ describe('Receptionist: today page', () => {
     await waitFor(() => expect(within(queue).queryByText('Karim Fathy')).not.toBeInTheDocument())
   })
 
+  it('books repeat visits from a finished visit, and shows the days with nothing free (KAN-60)', async () => {
+    const omar = appointment('09:00', 'Omar Nabil', 'COMPLETED')
+    const series: unknown[] = []
+    const calls = fakeGateway({
+      'GET /auth/me': () => ({ body: receptionist }),
+      'GET /me/clinics': () => ({ body: [clinic] }),
+      'GET /clinics/clinic-3/appointments': () => ({ body: [omar] }),
+      'GET /clinics/clinic-3/queue': () => ({ body: { clinicId: clinic.id, waiting: [], inConsultation: [] } }),
+      [`GET /appointments/${omar.id}/series`]: () => ({ body: series }),
+      [`POST /appointments/${omar.id}/series`]: (_url, init) => {
+        const body = JSON.parse(String(init.body)) as { everyWeeks: number; visits: number }
+        const made = {
+          id: 'series-1', sourceAppointmentId: omar.id, ...body, doctor: { id: 'doctor-1', name: 'Dr. Rania Mostafa' },
+          clinicId: clinic.id, createdAt: NOW.toISOString(), cancelledAt: null, cancelReason: null,
+          appointments: [
+            { id: 'r1', startsAt: '2026-12-04T07:00:00Z', status: 'BOOKED' },
+            { id: 'r3', startsAt: '2027-01-01T07:15:00Z', status: 'BOOKED' },
+          ],
+        }
+        series.push(made)
+        return { status: 201, body: { series: made, skipped: ['2026-12-18'] } }
+      },
+    })
+    const user = userEvent.setup()
+    renderAt('/reception')
+
+    await user.click(await screen.findByRole('button', { name: 'Book repeat visits for Omar Nabil' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Repeat visits for Omar Nabil' })
+    expect(within(dialog).getByText('None yet.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('combobox', { name: 'Every' }))
+    await user.click(await screen.findByRole('option', { name: '2 weeks' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Book 3 visits' }))
+
+    expect(await screen.findByText('2 visits booked for Omar Nabil.')).toBeInTheDocument()
+    const post = calls.find((c) => c.method === 'POST' && c.path === `/appointments/${omar.id}/series`)
+    expect(JSON.parse(String(post!.init.body))).toEqual({ everyWeeks: 2, visits: 3 })
+    expect(within(dialog).getByText(/No free slot on Fri 18 Dec/)).toBeInTheDocument()
+    expect(await within(dialog).findByText('Every 2 weeks · 2 visits')).toBeInTheDocument()
+  })
+
   it('tells a receptionist with no clinic what to do', async () => {
     fakeGateway({
       'GET /auth/me': () => ({ body: receptionist }),

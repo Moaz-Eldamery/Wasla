@@ -183,11 +183,31 @@ A patient's booking of a slot, and the visit that follows. There is no queue tab
 | no_show_reason | text | yes | why the receptionist marked a no-show (KAN-26) |
 | moved_up_at | timestamptz | yes | when a receptionist last moved this waiting patient to the front of their doctor's line (KAN-55) |
 | move_up_reason | text | yes | the reason they gave; shown on the queue board |
+| series_id | uuid | yes | → `core.appointment_series.id` (`ON DELETE SET NULL`), the repeating series it was booked in (KAN-60); indexed |
 | updated_at | timestamptz | no | |
 
 Indexes / constraints:
 - `patient_id`; `slot_id`; (`status`, `checked_in_at`)
 - **unique `slot_id` where `status <> 'CANCELLED'`** (raw SQL): one active booking per slot, enforced by the database
+
+### core.appointment_series
+A repeating series of follow-up visits a receptionist booked from a visit (KAN-60). Each visit in it is a normal appointment with `series_id` set.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| source_appointment_id | uuid | no | → `core.appointments.id`, the visit it was booked from |
+| patient_id | uuid | no | → `auth.accounts.id` |
+| doctor_id | uuid | no | → `auth.accounts.id`, the same doctor for every visit |
+| clinic_id | uuid | no | → `core.clinics.id`, the same clinic for every visit |
+| every_weeks | int | no | 1 to 52 (raw SQL check) |
+| visits | int | no | how many were asked for, 2 to 12 (raw SQL check); days with no free slot were skipped |
+| created_by_id | uuid | no | → `auth.accounts.id`, the receptionist |
+| created_at | timestamptz | no | default now |
+| cancelled_at | timestamptz | yes | set when the whole series is cancelled |
+| cancel_reason | text | yes | the reason, also put on each visit it cancelled |
+
+Index: `source_appointment_id`.
 
 ### core.follow_up_requests
 A doctor asks the patient to come back in about N weeks (KAN-43). Pending until the patient books a visit with the same doctor; then `booked_appointment_id` points to it. Rules are in `business.md`.
@@ -435,6 +455,7 @@ Prisma can't express these, so they are written by hand at the end of `database/
 
 - `20261106152244_staff_email_login`: checks `accounts_login_identifier` and `accounts_email_lowercase` on `auth.accounts` (see that table). It also gives staff accounts that existed before it a placeholder email, `staff-<id>@wasla.invalid`, to be replaced with the person's real work email.
 - `20261124133000_schedules_walk_ins_follow_ups`: check `slots_status_reason` on `core.slots` (see that table).
+- `20261130231500_appointment_series`: checks `appointment_series_every_weeks` and `appointment_series_visits` on `core.appointment_series` (see that table).
 - `20261130230000_service_approvals`: check `service_approvals_decision` on `core.service_approvals` (see that table).
 - `20261130223000_document_templates`: revokes `UPDATE` and `DELETE` on `core.issued_documents` from `wasla_core`.
 

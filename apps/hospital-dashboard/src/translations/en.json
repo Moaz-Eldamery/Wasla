@@ -605,7 +605,8 @@
       "TEMPLATE_CHANGED": "Document template changed",
       "REFERRAL_CHANGED": "Referral made, booked or cancelled",
       "APPROVAL_REQUESTED": "Approval asked for",
-      "APPROVAL_DECIDED": "Approval decided"
+      "APPROVAL_DECIDED": "Approval decided",
+      "SERIES_CHANGED": "Repeat visits booked or cancelled"
     }
   },
   "walkIn": {
@@ -842,5 +843,34 @@
     "noneAsked": "No requests for this visit.",
     "comment": "Admin: {{comment}}",
     "notYet": "You can ask for approvals once the patient is with you."
+  },
+  "series": {
+    "button": "Repeat visits",
+    "buttonFor": "Book repeat visits for {{name}}",
+    "title": "Repeat visits for {{name}}",
+    "intro": "Books {{doctor}} again every few weeks, each time at the free slot closest to {{time}}. Each visit can be cancelled or moved on its own later.",
+    "every": "Every",
+    "weeks_one": "{{count}} week",
+    "weeks_other": "{{count}} weeks",
+    "visits": "Number of visits",
+    "book_one": "Book {{count}} visit",
+    "book_other": "Book {{count}} visits",
+    "booking": "Booking…",
+    "booked_one": "{{count}} visit booked for {{name}}.",
+    "booked_other": "{{count}} visits booked for {{name}}.",
+    "bookedTitle": "Booked",
+    "skipped": "No free slot on {{days}}, so no visit those days. Add slots on Doctor schedules, then book the rest.",
+    "existingTitle": "Series booked from this visit",
+    "none": "None yet.",
+    "summary_one": "Every {{weeks}} weeks · {{count}} visit",
+    "summary_other": "Every {{weeks}} weeks · {{count}} visits",
+    "wasCancelled": "Cancelled: {{reason}}",
+    "cancelSeries": "Cancel the series",
+    "cancelReason": "Reason",
+    "cancelHint": "The patient sees it on each cancelled visit.",
+    "cancelConfirm_one": "Cancel {{count}} upcoming visit",
+    "cancelConfirm_other": "Cancel {{count}} upcoming visits",
+    "cancelled": "Series cancelled.",
+    "close": "Close"
   }
 }

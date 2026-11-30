@@ -605,7 +605,8 @@
       "TEMPLATE_CHANGED": "تغيير قالب مستند",
       "REFERRAL_CHANGED": "تحويل (إنشاء أو حجز أو إلغاء)",
       "APPROVAL_REQUESTED": "طلب موافقة",
-      "APPROVAL_DECIDED": "قرار موافقة"
+      "APPROVAL_DECIDED": "قرار موافقة",
+      "SERIES_CHANGED": "حجز أو إلغاء زيارات متكررة"
     }
   },
   "walkIn": {
@@ -842,5 +843,34 @@
     "noneAsked": "لا توجد طلبات لهذه الزيارة.",
     "comment": "المسؤول: {{comment}}",
     "notYet": "يمكنك طلب الموافقات بعد دخول المريض إليك."
+  },
+  "series": {
+    "button": "زيارات متكررة",
+    "buttonFor": "حجز زيارات متكررة لـ {{name}}",
+    "title": "زيارات متكررة لـ {{name}}",
+    "intro": "يحجز مع {{doctor}} مرة كل بضعة أسابيع، في أقرب موعد متاح إلى {{time}}. يمكن إلغاء كل زيارة أو تغييرها وحدها لاحقًا.",
+    "every": "كل",
+    "weeks_one": "أسبوع",
+    "weeks_other": "{{count}} أسابيع",
+    "visits": "عدد الزيارات",
+    "book_one": "حجز زيارة واحدة",
+    "book_other": "حجز {{count}} زيارات",
+    "booking": "جارٍ الحجز…",
+    "booked_one": "تم حجز زيارة واحدة لـ {{name}}.",
+    "booked_other": "تم حجز {{count}} زيارات لـ {{name}}.",
+    "bookedTitle": "المحجوز",
+    "skipped": "لا توجد مواعيد متاحة في {{days}}، فلم تُحجز زيارة فيها. أضف مواعيد من جداول الأطباء ثم احجز الباقي.",
+    "existingTitle": "السلاسل المحجوزة من هذه الزيارة",
+    "none": "لا توجد بعد.",
+    "summary_one": "كل {{weeks}} أسابيع · زيارة واحدة",
+    "summary_other": "كل {{weeks}} أسابيع · {{count}} زيارات",
+    "wasCancelled": "ملغاة: {{reason}}",
+    "cancelSeries": "إلغاء السلسلة",
+    "cancelReason": "السبب",
+    "cancelHint": "يراه المريض على كل زيارة ملغاة.",
+    "cancelConfirm_one": "إلغاء زيارة قادمة",
+    "cancelConfirm_other": "إلغاء {{count}} زيارات قادمة",
+    "cancelled": "تم إلغاء السلسلة.",
+    "close": "إغلاق"
   }
 }

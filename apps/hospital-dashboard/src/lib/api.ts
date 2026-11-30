@@ -45,6 +45,9 @@ export type ServiceApproval = Schemas['ServiceApproval']
 export type ApprovalStatus = Schemas['ApprovalStatus']
 export type ApprovalRequest = Schemas['ApprovalRequest']
 export type ApprovalDecision = Schemas['ApprovalDecision']
+export type AppointmentSeries = Schemas['AppointmentSeries']
+export type SeriesBooking = Schemas['SeriesBooking']
+export type SeriesRequest = Schemas['SeriesRequest']
 
 // Admin screens: staff (auth service), hospital setup, statistics and the audit log (core).
 export type StaffMember = Schemas['StaffMember']
@@ -302,6 +305,22 @@ export async function getFollowUp(appointmentId: string): Promise<FollowUp | nul
 /** Asks the patient to come back in about `weeks` weeks; changes the request while it is still pending. */
 export function requestFollowUp(appointmentId: string, body: FollowUpRequest): Promise<FollowUp> {
   return request(`/appointments/${encodeURIComponent(appointmentId)}/follow-up`, { method: 'PUT', body })
+}
+
+// ---- repeating visits (KAN-60)
+
+/** The series booked from this visit, newest first. */
+export function listVisitSeries(appointmentId: string): Promise<AppointmentSeries[]> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/series`)
+}
+
+/** Books a visit every N weeks, K times, with the same doctor; days with nothing free come back in `skipped`. */
+export function bookSeries(appointmentId: string, body: SeriesRequest): Promise<SeriesBooking> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/series`, { method: 'POST', body })
+}
+
+export function cancelSeries(seriesId: string, reason: string): Promise<AppointmentSeries> {
+  return request(`/series/${encodeURIComponent(seriesId)}/cancel`, { method: 'POST', body: { reason } })
 }
 
 // ---- service approvals (KAN-59)

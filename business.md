@@ -137,6 +137,13 @@ Only these moves are allowed. For example, a visit can't be completed before it 
 - **The patient only sees a result after the doctor releases it.** Before that they see "waiting for review", with no content.
 - On the phone, a released result is downloaded with the patient's session and saved only in the app's private cache. The patient can open it or share the file themselves. Saved results are deleted from the phone when the session ends (logout or expired session).
 
+### Repeat visits (receptionist, KAN-60)
+- From a visit that took place or is still to come (not cancelled or a no-show), a receptionist of its clinic books a **series**: a visit every N weeks (1 to 52) after it, K times (2 to 12), with the **same doctor in the same clinic**.
+- For each date, Wasla books the doctor's free future slot that day closest to the first visit's time of day (the earlier one on a tie). A day with no free slot is **skipped** and listed, so the receptionist can add slots and book the rest. If no day has a free slot, nothing is booked.
+- Each visit in a series is a normal appointment: it is checked in, cancelled or moved on its own, and booking it links a pending follow-up as any booking does.
+- **Cancelling the series** (with a reason the patient sees) cancels each of its visits that is still `BOOKED` and hasn't started; visits that took place or are under way stay as they are. Follow-ups and referrals booked into the cancelled visits are pending again.
+- Booking and cancelling a series are audited, and each visit is audited as a booking or cancellation.
+
 ### Internal referrals (KAN-58)
 - During or after a visit (`IN_CONSULTATION` or `COMPLETED`), the visit's own doctor can refer the patient to **another active clinical department**, with a reason (1 to 500 characters). Several referrals per visit are allowed.
 - **Receptionists of that department** (assigned to any of its clinics) see it under **Referrals to book**, oldest first, with the patient, the referring doctor and their department, but **not the reason** (no medical details at the desk). They book one of the department's free future slots in a clinic they work in; that visit is linked to the referral.

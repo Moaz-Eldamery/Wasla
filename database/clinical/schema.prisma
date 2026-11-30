@@ -85,6 +85,9 @@ model Account {
   referralsMade      Referral[]         @relation("ReferralDoctor")
   approvalsAsked     ServiceApproval[]  @relation("ApprovalDoctor")
   approvalsDecided   ServiceApproval[]  @relation("ApprovalReviewer")
+  seriesAsPatient    AppointmentSeries[] @relation("SeriesPatient")
+  seriesAsDoctor     AppointmentSeries[] @relation("SeriesDoctor")
+  seriesCreated      AppointmentSeries[] @relation("SeriesCreatedBy")
 
   @@map("accounts")
   @@schema("auth")
@@ -221,6 +224,7 @@ model Clinic {
   staff      StaffClinic[]
   slots      Slot[]
   testOrders TestOrder[]
+  series     AppointmentSeries[]
 
   @@index([departmentId])
   @@map("clinics")
@@ -278,6 +282,8 @@ model Appointment {
   // their doctor's line, and why. Null if never moved.
   movedUpAt    DateTime?         @map("moved_up_at") @db.Timestamptz(3)
   moveUpReason String?           @map("move_up_reason")
+  // KAN-60: the repeating series this visit was booked in, if any.
+  seriesId     String?           @map("series_id") @db.Uuid
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   patient           Account            @relation(fields: [patientId], references: [id])
@@ -290,10 +296,13 @@ model Appointment {
   referralsMade     Referral[]         @relation("ReferralFrom")
   referralBooking   Referral?          @relation("ReferralBooked")
   approvals         ServiceApproval[]
+  series            AppointmentSeries? @relation("SeriesVisits", fields: [seriesId], references: [id], onDelete: SetNull)
+  seriesStarted     AppointmentSeries[] @relation("SeriesFrom")
 
   @@index([patientId])
   @@index([slotId])
   @@index([status, checkedInAt])
+  @@index([seriesId])
   @@map("appointments")
   @@schema("core")
 }
@@ -543,5 +552,33 @@ model ServiceApproval {
   @@index([status, createdAt])
   @@index([appointmentId])
   @@map("service_approvals")
+  @@schema("core")
+}
+
+// KAN-60: a repeating series of follow-up visits a receptionist booked from a
+// visit: every N weeks, K visits, with the same doctor in the same clinic. Each
+// visit is a normal appointment (appointments.series_id).
+model AppointmentSeries {
+  id                  String    @id @default(uuid()) @db.Uuid
+  sourceAppointmentId String    @map("source_appointment_id") @db.Uuid
+  patientId           String    @map("patient_id") @db.Uuid
+  doctorId            String    @map("doctor_id") @db.Uuid
+  clinicId            String    @map("clinic_id") @db.Uuid
+  everyWeeks          Int       @map("every_weeks")
+  visits              Int
+  createdById         String    @map("created_by_id") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  cancelledAt         DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason        String?   @map("cancel_reason")
+
+  source       Appointment   @relation("SeriesFrom", fields: [sourceAppointmentId], references: [id])
+  patient      Account       @relation("SeriesPatient", fields: [patientId], references: [id])
+  doctor       Account       @relation("SeriesDoctor", fields: [doctorId], references: [id])
+  createdBy    Account       @relation("SeriesCreatedBy", fields: [createdById], references: [id])
+  clinic       Clinic        @relation(fields: [clinicId], references: [id])
+  appointments Appointment[] @relation("SeriesVisits")
+
+  @@index([sourceAppointmentId])
+  @@map("appointment_series")
   @@schema("core")
 }
