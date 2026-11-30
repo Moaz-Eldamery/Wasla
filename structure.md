@@ -32,7 +32,7 @@ patient-app / hospital-dashboard
 - **Website:** React + Vite, MUI, TanStack Query, i18next.
 - **Tooling:** Node 24 LTS (at least 24.18, pinned in `.nvmrc`), pnpm monorepo, Docker Compose, GitHub Actions. Prism 5.16 serves the mock API from `contracts/openapi.yaml` plus the drafts in `contracts/drafts/` (`pnpm mock`, through `contracts/mock.mjs`); it needs Node 24.18 or newer.
 - **Lint and tests:**
-  - auth, core and the dashboard: oxlint and Vitest.
+  - auth, core and the dashboard: oxlint and Vitest. The dashboard also runs `axe-core` over every screen in its tests (KAN-31).
   - patient app: oxlint and Jest (jest-expo).
   - AI service: ruff and pytest.
   - Every JS/TS package has `lint` and `test` scripts. The root `pnpm lint` and `pnpm test` run them all.

@@ -1,5 +1,15 @@
+## 2026-11-30 12:12 +0200 · Moaz Mohamed
+Changes: none
+
+> for the kans assigned to me you said it is assigned to none. so can oyu make it assigned to me (Moaz)
+
+## 2026-11-30 12:00 +0200 · Moaz Mohamed
+Changes: none
+
+> can you also while you are wokring update the jira board by moving teh tickets from a place to another if it is done with that stage
+
 ## 2026-11-30 11:51 +0200 · Moaz Mohamed
-Changes: (pending)
+Changes: 2026-11-30 12:06, 2026-11-30 12:12, 2026-11-30 12:20, 2026-11-30 12:27
 
 > start working on KAN-26, KAN-31, KAN-55, and KAN-56. for each one create a commit and then after you finish send a pull request and i will approve it
 

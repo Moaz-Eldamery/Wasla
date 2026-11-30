@@ -1,3 +1,8 @@
+## 2026-11-30 12:27 +0200 · Moaz Mohamed
+Prompt: 2026-11-30 11:51 · Moaz Mohamed
+What: KAN-31. Added an automated accessibility check (axe-core, new dev dependency) that opens every staff screen in English and Arabic and fails on serious or critical findings or the wrong text direction, plus keyboard-only tests. Fixed what it found: the day book's lists held non-list items (now line, "No appointments"), so screen readers got broken lists; and the lab's "choose a file" was a label for a hidden input that the keyboard couldn't reach, now a real button. Colour contrast and the Chrome/Firefox/Safari check still need a real browser.
+Files: apps/hospital-dashboard/src/a11y.test.tsx, apps/hospital-dashboard/package.json, pnpm-lock.yaml, apps/hospital-dashboard/src/components/ (DayBook.tsx, README.md), apps/hospital-dashboard/src/pages/lab/ (ResultUpload.tsx, README.md), apps/hospital-dashboard/README.md, structure.md
+
 ## 2026-11-30 12:20 +0200 · Moaz Mohamed
 Prompt: 2026-11-30 11:51 · Moaz Mohamed
 What: KAN-56. When uploading a result the lab can tick "Urgent result" with a required reason (new multipart fields urgent and urgentReason on POST /tests/{id}/result, new test_orders.urgent and urgent_reason columns). The doctor's to-do list puts urgent results first with an Urgent label, red edge and the reason; the visit's tests and the lab's sent file show it too. The patient's result views never include the flag.

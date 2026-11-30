@@ -33,4 +33,5 @@ The site calls `/api/...` on its own origin, and the dev server forwards those c
 - `src/useNow.ts`: the current time, ticking every 30 seconds.
 - `src/index.css`: browser surfaces MUI doesn't draw: selection, focus ring, scrollbars and tabular numerals.
 - `src/test-setup.ts`: Vitest setup (jest-dom matchers, cleanup, storage reset, and a 5 s wait for elements, since a file's first render is slow while every file runs at once).
+- `src/a11y.test.tsx`: the accessibility check (KAN-31): every screen, in English and Arabic, run through axe (`axe-core`, a dev dependency) with no serious or critical findings and the right text direction; plus keyboard-only checks (Tab reaches the receptionist's actions, the lab's file picker opens with Enter). Colour contrast needs a real browser, so it isn't checked here.
 - `src/test-fixtures.ts`: fake data and a fake gateway (`fakeGateway`) for tests, including the admin screens' staff, departments, statistics and audit entries. Every name is made up.

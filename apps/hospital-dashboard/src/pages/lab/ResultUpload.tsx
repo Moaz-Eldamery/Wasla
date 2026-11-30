@@ -139,7 +139,22 @@ export function ResultUpload({ patientName, testName, sending, onSend }: ResultU
         <UploadFileRounded sx={{ fontSize: 36, color: color.brand }} />
         <Typography>
           {t('lab.dropHere')}{' '}
-          <Box component="label" htmlFor={inputId} sx={{ color: color.brand, fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '3px' }}>
+          {/* A real button, so the keyboard can reach it (KAN-31); the file input itself stays hidden. */}
+          <Box
+            component="button"
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            sx={{
+              all: 'unset',
+              color: color.brand,
+              fontWeight: 600,
+              cursor: 'pointer',
+              textDecoration: 'underline',
+              textUnderlineOffset: '3px',
+              borderRadius: '4px',
+              '&:focus-visible': { outline: `2px solid ${color.brand}`, outlineOffset: '2px' },
+            }}
+          >
             {t('lab.choose')}
           </Box>
         </Typography>
@@ -147,6 +162,7 @@ export function ResultUpload({ patientName, testName, sending, onSend }: ResultU
         <input
           ref={inputRef}
           id={inputId}
+          aria-label={t('lab.choose')}
           type="file"
           accept={RESULT_FILE_TYPES.join(',')}
           hidden
