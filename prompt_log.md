@@ -1,3 +1,18 @@
+## 2026-11-30 23:40 +0200 · Youssef Salem
+Changes: none
+
+> keeep working on this branch
+
+## 2026-11-30 23:35 +0200 · Youssef Salem
+Changes: none
+
+> why to open pr ?
+
+## 2026-11-30 23:19 +0200 · Youssef Salem
+Changes: 2026-11-30 23:26
+
+> lets start by 34
+
 ## 2026-11-30 22:11 +0200 · Moaz Mohamed
 Changes: none
 

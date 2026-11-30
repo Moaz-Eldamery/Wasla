@@ -118,15 +118,20 @@ jobs:
       - run: pnpm --filter @wasla/core test:integration
 
   stack:
-    name: Whole stack (docker compose smoke test)
+    name: Whole stack (docker compose smoke, AI-off degradation, 100-user load test)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
       - run: cp .env.example .env
       - run: docker compose config --quiet
       - name: Validate the production Compose overlay (configuration only)
         run: docker compose -f docker-compose.yml -f docker-compose.production.yml config --quiet
       - run: docker compose up --build --detach --wait
+      - name: Load demo data into the empty database
+        run: docker compose run --rm seed --past-visits 50 --patients 10
       - name: /auth/* reaches the auth service without a session
         run: curl --fail --silent --show-error http://localhost:8080/auth/health
       - name: Core routes are refused without a session (auth check fails closed)
@@ -145,6 +150,12 @@ jobs:
           token=$(curl --fail --silent --show-error -X POST http://localhost:8080/auth/login -H "$json" \
             -d "{\"phone\":\"$phone\",\"password\":\"ci-password-1\"}" | jq -r .token)
           curl --fail --silent --show-error http://localhost:8080/me/appointments -H "Authorization: Bearer $token"
+      - name: Stop AI service and verify main flows keep working (KAN-34)
+        run: |
+          docker compose stop ai
+          node ops/verify-ai-off.mjs
+      - name: Load test 100 concurrent users under 2s latency (KAN-34)
+        run: node ops/load-test.mjs
       - name: Logs
         if: failure()
         run: docker compose logs

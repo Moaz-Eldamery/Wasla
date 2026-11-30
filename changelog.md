@@ -1,3 +1,8 @@
+## 2026-11-30 23:26 +0200 · Youssef Salem
+Prompt: 2026-11-30 23:19 · Youssef Salem
+What: KAN-34. Added automated pre-release verification gates: full role-permission matrix e2e tests covering all five roles (PATIENT, RECEPTIONIST, DOCTOR, LAB, ADMIN) and unauthenticated callers on every core route and role-protected auth route, an AI-disabled degradation verification script (ops/verify-ai-off.mjs), and a 100-user concurrent load test asserting sub-2s latency (ops/load-test.mjs). Wired the AI-off and 100-user load checks into the CI stack job alongside the existing real-DB concurrent booking test in services/core/test/booking.e2e-spec.ts.
+Files: services/core/test/permissions.e2e-spec.ts, services/auth/test/permissions.e2e-spec.ts, ops/verify-ai-off.mjs, ops/load-test.mjs, .github/workflows/ci.yml, services/core/README.md, services/auth/README.md, .github/workflows/README.md
+
 ## 2026-11-30 22:10 +0200 · Moaz Mohamed
 Prompt: 2026-11-30 21:31 · Moaz Mohamed
 What: KAN-27. Live updates: every queue, visit, test and slot change now saves an event (IDs only) in a new core.outbox_events table in the same transaction; a poller in the core delivers it about every 500 ms to a Socket.IO server at /socket.io (through the gateway, long-polling so the session header is checked like any request). Staff hear about their assigned clinics, patients about their own visits plus "the line moved". The website reloads what is on screen on each change and after a reconnect (polling slowed to a 60 s safety net); the patient app's My Visit does the same instead of its 30 s polling. Messages are documented in contracts/events.md.
