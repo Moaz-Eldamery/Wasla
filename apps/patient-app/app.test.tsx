@@ -31,6 +31,18 @@ import { isRtlLanguage, setAppLanguage } from './translations/i18n';
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
 
+// No test opens a real live connection (KAN-27). Tests push changes with liveSend().
+const mockLiveHandlers = new Set<{ onChange(change: unknown): void; onReconnect(): void }>();
+jest.mock('./lib/socket', () => ({
+  connectLive: (handlers: { onChange(change: unknown): void; onReconnect(): void }) => {
+    mockLiveHandlers.add(handlers);
+    return () => mockLiveHandlers.delete(handlers);
+  },
+}));
+function liveSend(change: unknown): void {
+  for (const h of mockLiveHandlers) h.onChange(change);
+}
+
 jest.mock('expo-router', () => ({
   useRouter: () => ({
     push: mockPush,
@@ -447,7 +459,7 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
       expect(states('DONE', true)).toEqual(['done', 'done', 'done', 'done', 'done']);
     });
 
-    it('shows the checked-in step with people ahead and where to go, and refreshes every 30 seconds', async () => {
+    it('shows the checked-in step with people ahead and where to go, and keeps it current live and every minute', async () => {
       jest.useFakeTimers();
       try {
         const visit = appointmentWith(appointmentId, 'CHECKED_IN', '2026-11-08T09:00:00Z');
@@ -487,15 +499,17 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
         // A single visit needs no visit picker
         expect(screen.queryByTestId('visit-dropdown')).toBeNull();
 
-        // 30 seconds later, without the patient doing anything
+        // The doctor calls in the people ahead: the screen hears it live (KAN-27),
+        // without the patient doing anything and without waiting for a refresh.
         routes[`GET /appointments/${appointmentId}/queue-position`] = {
           appointmentId,
           status: 'CHECKED_IN',
           peopleAhead: 0,
           estimatedWaitMinutes: 0,
         };
+        expect(mockLiveHandlers.size).toBe(1);
         await act(async () => {
-          jest.advanceTimersByTime(VISIT_REFRESH_MS);
+          liveSend({ type: 'queue.changed' });
         });
         await waitFor(() =>
           expect(screen.getByTestId('people-ahead-count').props.children).toBe(0),
@@ -503,7 +517,7 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
         expect(screen.getByText('You are next!')).toBeTruthy();
         expect(screen.queryByTestId('wait-estimate')).toBeNull();
 
-        // Called in, then sent to the lab
+        // Called in, then sent to the lab; this time the safety-net refresh picks it up
         routes[`GET /appointments/${appointmentId}/journey`] = journeyAt(
           appointmentId,
           'TEST_ORDERED',

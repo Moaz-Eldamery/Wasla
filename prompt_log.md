@@ -1,3 +1,28 @@
+## 2026-11-30 22:11 +0200 · Moaz Mohamed
+Changes: none
+
+> after you finish the current KAN you are working on, please unassign any KAN that is not yet done on the jira board
+
+## 2026-11-30 22:06 +0200 · Moaz Mohamed
+Changes: none
+
+> finish the current KAN you are working on and then stop ok there a slight change in plans
+
+## 2026-11-30 21:32 +0200 · Moaz Mohamed
+Changes: none
+
+> for each of those create a commit and after you finish all of them create a pull request that i will approve. also do not forget to update the jira dashboard
+
+## 2026-11-30 21:31 +0200 · Moaz Mohamed
+Changes: 2026-11-30 21:56, 2026-11-30 22:10
+
+> start working on KAN-41, KAN-27, KAN-57 up to KAN-60 and KAN-54
+
+## 2026-11-30 21:28 +0200 · Moaz Mohamed
+Changes: none
+
+> what other dashboard KAN are left
+
 ## 2026-11-30 15:36 +0200 · Moaz Mohamed
 Changes: 2026-11-30 15:36
 

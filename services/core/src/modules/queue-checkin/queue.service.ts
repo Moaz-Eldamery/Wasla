@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { AppointmentStatus } from '../../generated/prisma/enums.js';
+import { publishEvent } from '../../events/outbox.js';
 import { ApiError, notFound } from '../../shared/api-error.js';
 import { AuditService } from '../../shared/audit.service.js';
 import { cairoToday } from '../../shared/cairo-time.js';
@@ -305,6 +306,7 @@ export class QueueService {
           'This patient is no longer waiting. Reload and try again.',
         );
       }
+      await publishEvent(tx, { type: 'appointment.changed', appointmentId });
       await this.audit.record(
         {
           caller,
@@ -342,6 +344,7 @@ export class QueueService {
         'This appointment was changed by someone else. Reload and try again.',
       );
     }
+    await publishEvent(tx, { type: 'appointment.changed', appointmentId });
     await this.audit.record(
       {
         caller,

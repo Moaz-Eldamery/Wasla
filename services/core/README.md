@@ -12,7 +12,7 @@ The NestJS core backend: the six business modules, live updates and events, in o
 - `vitest.config.ts`, `vitest.config.e2e.ts`: unit tests (`src/**/*.spec.ts`) and end-to-end tests (`test/*.e2e-spec.ts`).
 - `.oxlintrc.json`, `.prettierrc`: lint and formatting rules. Lint skips `src/generated/`.
 - `src/main.ts`: starts the service on `PORT` (3000).
-- `src/app.module.ts`: the root module: the shared module, the feature modules, health.
+- `src/app.module.ts`: the root module: the shared module, events and realtime (KAN-27), the feature modules, health.
 - `src/health.controller.ts`: `GET /health`, for Docker and Uptime Kuma. Test: `health.controller.spec.ts`.
 - `src/modules/admin-chatbot/`: `POST /admin/chatbot/messages`, restricted to `ADMIN`;
   forwards questions to the internal AI service with a bounded timeout and returns

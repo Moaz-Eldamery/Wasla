@@ -74,6 +74,7 @@ function setup() {
       findMany: vi.fn(),
     },
     staffClinic: { findUnique: vi.fn() },
+    outboxEvent: { create: vi.fn().mockResolvedValue({}) },
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };

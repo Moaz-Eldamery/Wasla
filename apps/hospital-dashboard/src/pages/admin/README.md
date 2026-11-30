@@ -85,6 +85,5 @@ The hospital admin's section of the staff website (KAN-20): statistics, the AI a
   - loading older entries
 - `ConfirmDialog.tsx`: the "are you sure" dialog for deactivating, reactivating and removing. It stays open with the server's reason if the change is refused.
 
-The KAN-6 worktree also contains an additional assistant screen at `/admin-chatbot`
-that calls the same Core chatbot endpoint. The primary admin assistant is
-`ChatPage.tsx` at `/admin/assistant`.
+- `AdminPage.tsx`: `/admin-chatbot`, a second, simpler assistant screen from KAN-6 that calls the same chatbot endpoint, outside the admin frame. The main admin assistant is `ChatPage.tsx` at `/admin/assistant`.
+- `AdminPage.test.tsx`: asking that screen a question and showing its answer and sources.

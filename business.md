@@ -121,7 +121,13 @@ Only these moves are allowed. For example, a visit can't be completed before it 
   - After the lab the patient goes back to the doctor (`RESULT_READY`, or `WITH_DOCTOR` once the visit has tests). That stays on the tests step, so the steps only move forward.
   - My Visit shows upcoming visits plus any of today's `COMPLETED` visits whose journey isn't `DONE` yet, so a patient sent to the lab after the doctor completes the visit keeps their directions.
   - My Visit reloads its list each time the patient opens the tab, so a visit just booked shows up at once.
-  - While a visit is active (checked in, with the doctor or at the lab) and My Visit is open, it refreshes every 30 seconds until live updates (KAN-27).
+  - While a visit is active (checked in, with the doctor or at the lab) and My Visit is open, it updates live (see below), and also refreshes every minute as a safety net.
+
+## Live updates (KAN-27)
+- Queue and visit changes show on open screens within a few seconds, without reloading: the patient's place in line and journey in My Visit, and on the website the queue board, the day lists, the doctor's day and to-do list, the lab worklist and the doctor schedules.
+- A live message only says what changed (by ID); the screen asks the server again, so it never shows anything the user couldn't already see. No names or medical content go over the live connection.
+- A patient hears about their own visits, plus "the line moved" when someone in their doctor's line changes. Staff hear about the clinics they are assigned to.
+- If the connection drops, it reconnects on its own and the screen reloads everything when it comes back. Each screen still refreshes every minute as a safety net.
 
 ## Tests and results
 - A doctor orders a test during a visit. It goes to a clinic of the lab or radiology department, and the lab staff assigned to that clinic see it.

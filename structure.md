@@ -25,7 +25,7 @@ patient-app / hospital-dashboard
 
 - **Gateway:** Traefik. Routing, TLS, per-IP rate limits, body size limit, forward-auth. Configured with labels in `docker-compose.yml`; no folder, no code.
 - **Auth service (the Auth Layer):** NestJS + TypeScript. Login, OTP (simulated SMS), sessions in Postgres (`auth` schema), the forward-auth check, per-user rate limits counted in Postgres.
-- **Core service:** NestJS + TypeScript, modular monolith (six modules), Socket.IO for live updates, transactional outbox in Postgres with a poller inside the core for async work. No Redis.
+- **Core service:** NestJS + TypeScript, modular monolith (six modules), Socket.IO for live updates (at `/socket.io` through the gateway, long-polling only so the session header is checked like any request; both apps use `socket.io-client`, KAN-27), transactional outbox in Postgres with a poller inside the core for async work. No Redis.
 - **AI service:** Python FastAPI, Claude API. Reachable only from the core, never from the internet.
 - **Database:** PostgreSQL 16 + pgvector, Prisma. One clinical database with `auth` and `core` schemas, plus a separate `wasla_ai` database. Each service has its own DB user (see `schema.md`).
 - **Mobile app:** React Native + Expo (expo-router), i18next. `expo-file-system` and `expo-sharing` open and share released result files. `react-native-web` lets it run in a browser (`expo start --web`).
@@ -75,7 +75,7 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │   ├── mock.mjs                 `pnpm mock`: joins openapi.yaml and the drafts, then runs Prism on :4010
 │   ├── drafts/                  endpoints a frontend is built against before they are agreed (none open now;
 │   │                            the admin draft moved into openapi.yaml with KAN-36/39/62)
-│   └── events.md                live-update messages and internal events   planned (KAN-27)
+│   └── events.md                live-update messages and internal events (KAN-27)
 │
 ├── database/                    everything about the database
 │   ├── init.sh                  runs once on first Postgres start: databases,
@@ -132,8 +132,9 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       │                    hospital-setup, statistics and audit-log services,
     │       │                    audit-actions.ts (stored action names → screen actions)
     │       │                    (KAN-36, KAN-39, KAN-62)
-    │       ├── realtime/        Socket.IO; only listens to events
-    │       ├── events/          outbox + publishing events
+    │       ├── realtime/        Socket.IO; only listens to events: realtime.service.ts (the server,
+    │       │                    rooms), audience.ts (who hears what) (KAN-27)
+    │       ├── events/          outbox.ts (publishEvent), outbox.poller.ts, events.module.ts (KAN-27)
     │       ├── shared/          code several modules use (database client, roles and
     │       │                    caller, audit, error format, clinic view, file storage,
     │       │                    validators (the Cairo-day check),

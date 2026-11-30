@@ -21,5 +21,5 @@ Screens for receptionists: today's appointments, check-in and the queue board, w
 - `ReceptionFrame.tsx`: what both screens share: the clinic from the URL or this browser (`useReceptionClinic`), the clinic's doctors (`useClinicDoctors`), and the Today / Doctor schedules tabs.
 - `schedule.ts`: pure helpers: moving between days, how many slots a run of times makes, writing a mobile number as `+20…`, and which slots a walk-in can take. Test: `schedule.test.ts`.
 - `TodayPage.test.tsx`: the whole page against a fake gateway:
-  - the now line, check-in, a refused check-in, a no-show with its reason, moving a patient to the front, no clinic, Arabic, and signed out
+  - the now line, check-in, a refused check-in, a no-show with its reason, moving a patient to the front, the queue board updating live and reloading after a reconnect (KAN-27), no clinic, Arabic, and signed out
 - `SchedulePage.test.tsx`: against a fake gateway: the week with a booked and a blocked slot, cancelling a booked slot with a reason, adding slots, and a whole walk-in up to printing the ticket.
