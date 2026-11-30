@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AuditService } from '../../shared/audit.service.js';
 import { PrismaService } from '../../shared/prisma.service.js';
 import { SharedModule } from '../../shared/shared.module.js';
-import { AdminChatbotModule } from './admin-chatbot.module.js';
+import { AdminReportingModule } from './admin-reporting.module.js';
 
 const ADMIN_ID = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
 const ENGLISH_QUESTION =
@@ -115,7 +115,7 @@ describe('Core-to-AI chatbot HTTP integration with test-only providers', () => {
     process.env.AI_SERVICE_URL = aiBaseUrl;
 
     const module: TestingModule = await Test.createTestingModule({
-      imports: [SharedModule, AdminChatbotModule],
+      imports: [SharedModule, AdminReportingModule],
     })
       .overrideProvider(PrismaService)
       .useValue({})

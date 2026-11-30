@@ -7,7 +7,6 @@ from typing import Protocol
 
 import psycopg
 
-from app.admin_chatbot.privacy import redact_direct_identifiers
 from app.admin_chatbot.retrieval import (
     KnowledgeBaseMatch,
     QueryEmbeddingProvider,
@@ -20,6 +19,7 @@ from app.admin_chatbot.schemas import (
     ClaudeDecision,
     LocalizedText,
 )
+from app.privacy import redact_direct_identifiers
 
 NO_INFORMATION = {
     "en": "I don't have that information",
@@ -117,7 +117,7 @@ class ChatbotService:
 
 def configured_chatbot_service() -> ChatbotService:
     """Build providers lazily so importing the FastAPI app needs no API calls."""
-    from app.admin_chatbot.claude import ClaudeAnswerGenerator
+    from app.admin_chatbot.answer_generator import ClaudeAnswerGenerator
     from app.admin_chatbot.embeddings import GeminiEmbeddingProvider
 
     return ChatbotService(

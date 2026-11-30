@@ -3,6 +3,7 @@ import { IdPipe } from '../../shared/api-error.js';
 import { CurrentCaller, type Caller } from '../../shared/caller.js';
 import { Roles } from '../../shared/roles.guard.js';
 import {
+  AskChatbotDto,
   AuditLogQuery,
   ClinicDto,
   DepartmentNameDto,
@@ -10,10 +11,11 @@ import {
   StatisticsQuery,
 } from './admin.dto.js';
 import { AuditLogService } from './audit-log.service.js';
+import { ChatbotService } from './chatbot.service.js';
 import { HospitalSetupService } from './hospital-setup.service.js';
 import { StatisticsService } from './statistics.service.js';
 
-/** The admin dashboard: hospital setup, statistics and the audit log. Admins only. */
+/** The admin dashboard: hospital setup, statistics, the audit log and the chatbot. Admins only. */
 @Controller('admin')
 @Roles('ADMIN')
 export class AdminController {
@@ -21,6 +23,7 @@ export class AdminController {
     private readonly setup: HospitalSetupService,
     private readonly statistics: StatisticsService,
     private readonly auditLog: AuditLogService,
+    private readonly chatbot: ChatbotService,
   ) {}
 
   // ---------------------------------------------------------------- departments
@@ -116,5 +119,13 @@ export class AdminController {
   @Get('audit-log')
   searchAuditLog(@Query() query: AuditLogQuery) {
     return this.auditLog.search(query);
+  }
+
+  // ---------------------------------------------------------------- chatbot (core → ai)
+
+  @Post('chatbot/messages')
+  @HttpCode(200)
+  askChatbot(@Body() body: AskChatbotDto) {
+    return this.chatbot.ask(body.question);
   }
 }

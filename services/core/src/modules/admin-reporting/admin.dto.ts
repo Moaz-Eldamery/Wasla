@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Length,
   Matches,
   MaxLength,
   Validate,
@@ -106,4 +107,12 @@ export class AuditLogQuery {
   @IsOptional()
   @Matches(/^[1-9][0-9]{0,18}$/, { message: 'must be a nextCursor from an earlier page' })
   cursor?: string;
+}
+
+/** Request body for `POST /admin/chatbot/messages`. */
+export class AskChatbotDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(1, 1000)
+  question: string;
 }

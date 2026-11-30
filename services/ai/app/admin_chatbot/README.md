@@ -12,10 +12,11 @@ The admin assistant answers from the approved hospital-information knowledge bas
 - `sync_knowledge_base.py`: explicit import command, run after applying the AI migration.
 - `retrieval.py`: embeds a question and searches active entries by cosine distance in
   the requested language (KAN-21).
-- `privacy.py`: redacts common directly identifying values and labeled patient names
-  before embedding and Claude calls; request contents are not logged.
-- `claude.py`: calls Claude with retrieved entries only, requiring a structured answer
-  and source IDs from the retrieved entries.
-- `service.py`: detects language, applies the relevance threshold, selects a grounded
+- `answer_generator.py`: the chatbot's prompt and answer tool. Sends Claude the retrieved
+  entries only, through `app/llm.py`, and accepts only source IDs from those entries.
+- `wasla_kan21_sample_knowledge_base.csv`, `wasla_kan21_sample_knowledge_base.json`: the
+  approved, synthetic hospital-information entries (36, Arabic and English) that
+  `knowledge_base.py` loads; the two files must match.
+- `service.py`: redacts identifiers with `app/privacy.py`, detects language, applies the relevance threshold, selects a grounded
   answer or localized no-information response, and builds bilingual sources.
 - `router.py`: internal `POST /internal/admin/chatbot/answer` endpoint.

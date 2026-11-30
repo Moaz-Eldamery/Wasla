@@ -10,7 +10,7 @@ export default defineConfig({
     include: ['**/*.spec.ts'],
     exclude: [
       ...configDefaults.exclude,
-      'src/modules/admin-chatbot/admin-chatbot.cross.integration.spec.ts',
+      'src/modules/admin-reporting/chatbot.cross.integration.spec.ts',
     ],
   },
 });

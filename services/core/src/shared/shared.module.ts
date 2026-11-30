@@ -5,6 +5,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
+import { AiClientService } from './ai-client.service.js';
 import { ApiError } from './api-error.js';
 import { ApiExceptionFilter } from './api-exception.filter.js';
 import { AuditService } from './audit.service.js';
@@ -35,8 +36,8 @@ function validationPipe(): ValidationPipe {
 }
 
 /**
- * What every module gets: the database client, the audit log, and the
- * app-wide role check, error format and validation.
+ * What every module gets: the database client, the audit log, file storage,
+ * the AI service client, and the app-wide role check, error format and validation.
  */
 @Global()
 @Module({
@@ -45,10 +46,17 @@ function validationPipe(): ValidationPipe {
     AuditService,
     RecordAccessService,
     FileStorageService,
+    AiClientService,
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_FILTER, useClass: ApiExceptionFilter },
     { provide: APP_PIPE, useFactory: validationPipe },
   ],
-  exports: [PrismaService, AuditService, RecordAccessService, FileStorageService],
+  exports: [
+    PrismaService,
+    AuditService,
+    RecordAccessService,
+    FileStorageService,
+    AiClientService,
+  ],
 })
 export class SharedModule {}

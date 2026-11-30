@@ -1,12 +1,12 @@
 # Shared code
 
-Code several modules use, as files (not sub-folders): the database client, who is calling and the role check, clinical record ownership, the audit log writer, the error format, Cairo time, private file storage (MinIO), and later the AI service client.
+Code several modules use, as files (not sub-folders): the database client, who is calling and the role check, clinical record ownership, the audit log writer, the error format, Cairo time, private file storage (MinIO), and the AI service client.
 
 **Rule:** Only the AI client here talks to the AI service.
 
 ## Files
 
-- `shared.module.ts`: global module. Provides the database client and audit writer, and turns on the role guard, the error filter and request validation for every route.
+- `shared.module.ts`: global module. Provides the database client, audit writer, record access, file storage and AI client, and turns on the role guard, the error filter and request validation for every route.
 - `prisma.service.ts`: the database client, connected as `wasla_core`. Only `select` the allowed account columns (see the file).
 - `caller.ts`: reads the gateway's `X-User-*` headers into a `Caller`, `hasRole()`, and the `@CurrentCaller()` parameter decorator. Test: `caller.spec.ts`.
 - `roles.guard.ts`: `@Roles(...)` and the guard behind it: 401 without valid identity headers, 403 (audited) for the wrong role.
@@ -19,5 +19,4 @@ Code several modules use, as files (not sub-folders): the database client, who i
 
 - `record-access.service.ts`: checks the ordering doctor, the visit's doctor/clinic assignment, the lab clinic assignment, or patient ownership and release state before accessing clinical records. `patientVisit()` checks ownership before the visit summary can be loaded. Denials are audited outside the caller's transaction so rollback cannot erase them. Test: `record-access.service.spec.ts`.
 - `file-storage.service.ts`: lazy MinIO client for private result uploads, reads and removal. Uses `MINIO_ENDPOINT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY` and `MINIO_RESULTS_BUCKET`; never creates public or signed links.
-
-Still to come: the AI service client (KAN-22).
+- `ai-client.service.ts`: `AiClientService.post()`, the only call to the AI service (`AI_SERVICE_URL`). Bounded timeout; any failure or a payload that fails the caller's check becomes 503 `AI_UNAVAILABLE`. Never logs what it sends or gets back. Covered by `modules/admin-reporting/chatbot.service.spec.ts`.

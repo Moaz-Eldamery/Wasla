@@ -5,7 +5,7 @@ export default defineConfig({
   test: {
     globals: true,
     root: './',
-    include: ['src/modules/admin-chatbot/*.cross.integration.spec.ts'],
+    include: ['src/modules/admin-reporting/*.cross.integration.spec.ts'],
     testTimeout: 30_000,
     hookTimeout: 30_000,
   },

@@ -1,15 +1,12 @@
-"""Claude-backed grounded answer generation for the admin knowledge base."""
+"""Grounded answer generation for the admin knowledge base, through the shared Claude client."""
 
 import json
-import os
 from typing import Any
-
-from anthropic import Anthropic
 
 from app.admin_chatbot.retrieval import KnowledgeBaseMatch
 from app.admin_chatbot.schemas import ChatLanguage, ClaudeDecision
+from app.llm import MODEL, ClaudeClient
 
-MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
 MAX_TOKENS = 700
 TOOL_NAME = "submit_grounded_answer"
 SYSTEM_PROMPT = """You answer questions about hospital administrative information.
@@ -21,11 +18,10 @@ only source IDs whose entries directly support the answer."""
 
 
 class ClaudeAnswerGenerator:
-    """Use Anthropic's Messages API and a forced tool for a validated decision."""
+    """Ask Claude for a validated decision grounded in the retrieved entries only."""
 
     def __init__(self, client: Any | None = None, model: str = MODEL) -> None:
-        self.client = client or Anthropic(timeout=20.0, max_retries=0)
-        self.model = model
+        self.claude = ClaudeClient(client, model)
 
     def generate(
         self,
@@ -61,38 +57,20 @@ class ClaudeAnswerGenerator:
                 "additionalProperties": False,
             },
         }
-        message = self.client.messages.create(
-            model=self.model,
-            max_tokens=MAX_TOKENS,
+        tool_input = self.claude.call_tool(
             system=SYSTEM_PROMPT,
-            tools=[tool],
-            tool_choice={"type": "tool", "name": TOOL_NAME},
-            messages=[
+            tool=tool,
+            content=json.dumps(
                 {
-                    "role": "user",
-                    "content": json.dumps(
-                        {
-                            "language": language,
-                            "question": question,
-                            "knowledge_base_entries": context,
-                        },
-                        ensure_ascii=False,
-                    ),
-                }
-            ],
-        )
-        tool_use = next(
-            (
-                block
-                for block in message.content
-                if getattr(block, "type", None) == "tool_use"
-                and getattr(block, "name", None) == TOOL_NAME
+                    "language": language,
+                    "question": question,
+                    "knowledge_base_entries": context,
+                },
+                ensure_ascii=False,
             ),
-            None,
+            max_tokens=MAX_TOKENS,
         )
-        if tool_use is None:
-            raise ValueError("Claude did not return the required structured answer")
-        decision = ClaudeDecision.model_validate(tool_use.input)
+        decision = ClaudeDecision.model_validate(tool_input)
         if any(source_id not in allowed_source_ids for source_id in decision.source_ids):
             raise ValueError("Claude returned a source outside the retrieved knowledge base")
         return decision

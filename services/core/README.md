@@ -9,15 +9,11 @@ The NestJS core backend: the six business modules, live updates and events, in o
 - `package.json`: dependencies and scripts (`start:dev`, `build`, `lint`, `test`, `test:e2e`). `postinstall` generates the Prisma client into `src/generated/` (gitignored).
 - `Dockerfile`: the service image. Builds from the repo root; copies `schema.prisma` in so install can generate the client.
 - `nest-cli.json`, `tsconfig.json`, `tsconfig.build.json`: Nest and TypeScript settings.
-- `vitest.config.ts`, `vitest.config.e2e.ts`: unit tests (`src/**/*.spec.ts`) and end-to-end tests (`test/*.e2e-spec.ts`).
+- `vitest.config.ts`, `vitest.config.e2e.ts`, `vitest.config.integration.ts`: unit tests (`src/**/*.spec.ts`), end-to-end tests (`test/*.e2e-spec.ts`) and the Core-to-AI chatbot test (`src/modules/admin-reporting/*.cross.integration.spec.ts`, left out of the unit run).
 - `.oxlintrc.json`, `.prettierrc`: lint and formatting rules. Lint skips `src/generated/`.
 - `src/main.ts`: starts the service on `PORT` (3000).
 - `src/app.module.ts`: the root module: the shared module, the feature modules, health.
 - `src/health.controller.ts`: `GET /health`, for Docker and Uptime Kuma. Test: `health.controller.spec.ts`.
-- `src/modules/admin-chatbot/`: `POST /admin/chatbot/messages`, restricted to `ADMIN`;
-  forwards questions to the internal AI service with a bounded timeout and returns
-  `AI_UNAVAILABLE` if that service fails. Unit/controller tests cover forwarding,
-  validation, and role authorization.
 - Run the Core-to-AI chatbot contract test with `pnpm --filter @wasla/core test:integration`
   after `uv sync --locked` in `services/ai`. It starts a local FastAPI fixture with
   test-only retrieval, Gemini, and Claude mocks; it does not call external providers.

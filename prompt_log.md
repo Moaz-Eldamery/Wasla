@@ -1,3 +1,28 @@
+## 2026-11-30 13:39 +0200 · NourElghaly
+Changes: none
+
+> commit and push these change
+
+## 2026-11-30 13:33 +0200 · NourElghaly
+Changes: 2026-11-30 13:37
+
+> strucutre.md is the definite strucutre, change it up
+
+## 2026-11-30 13:26 +0200 · NourElghaly
+Changes: none
+
+> i want to check if the ai features are ready to be implememted
+
+## 2026-11-30 13:25 +0200 · NourElghaly
+Changes: none
+
+> tell me my jira tasks please in my sprint backlog
+
+## 2026-11-30 13:24 +0200 · NourElghaly
+Changes: none
+
+> do you have the jira mcp server open? https://nourelghaly-csce3701.atlassian.net/jira/software/projects/KAN/boards/2?filter=&groupBy=none
+
 ## 2026-11-18 02:26 +0200 · omaima-elshaib
 Changes: 2026-11-18 02:26 +0200
 

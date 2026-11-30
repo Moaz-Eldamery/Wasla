@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.admin_chatbot.claude import MODEL, TOOL_NAME, ClaudeAnswerGenerator
+from app.admin_chatbot.answer_generator import MODEL, TOOL_NAME, ClaudeAnswerGenerator
 from app.admin_chatbot.retrieval import KnowledgeBaseMatch
 
 ENTRY = KnowledgeBaseMatch(

@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AiClientService } from '../../shared/ai-client.service.js';
 import { ApiError } from '../../shared/api-error.js';
-import { AdminChatbotService } from './admin-chatbot.service.js';
+import { ChatbotService } from './chatbot.service.js';
+
+const newService = () => new ChatbotService(new AiClientService());
 
 const answer = {
   status: 'ANSWERED',
@@ -14,7 +17,7 @@ const answer = {
   ],
 };
 
-describe('AdminChatbotService', () => {
+describe('ChatbotService (through AiClientService)', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
@@ -30,7 +33,7 @@ describe('AdminChatbotService', () => {
     vi.stubGlobal('fetch', fetchMock);
     vi.stubEnv('AI_SERVICE_URL', 'http://ai:8000');
 
-    const result = await new AdminChatbotService().ask('Where is reception?');
+    const result = await newService().ask('Where is reception?');
 
     expect(result).toEqual(answer);
     expect(fetchMock).toHaveBeenCalledWith(
@@ -49,7 +52,7 @@ describe('AdminChatbotService', () => {
       vi.fn().mockRejectedValue(new Error('sensitive question contents')),
     );
 
-    const error = await new AdminChatbotService()
+    const error = await newService()
       .ask('private content')
       .catch((value: unknown) => value);
 
@@ -79,7 +82,7 @@ describe('AdminChatbotService', () => {
       ),
     );
 
-    const error = await new AdminChatbotService()
+    const error = await newService()
       .ask('Question')
       .catch((value: unknown) => value);
 

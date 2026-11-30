@@ -12,11 +12,13 @@ The Python FastAPI AI service, managed with uv. This README also covers its own 
 - `Dockerfile`: the service image. Builds from the repo root.
 - `app/__init__.py`: makes `app` a package.
 - `app/main.py`: the FastAPI app; health and internal admin-chatbot routes.
-- `app/admin_chatbot/`: bilingual retrieval, identifier redaction, Claude grounding,
+- `app/llm.py`: `ClaudeClient`, the only code that calls Claude. One forced tool call per request, so every answer comes back structured. Every feature uses it.
+- `app/privacy.py`: `redact_direct_identifiers()`, removes emails, phone numbers, national IDs, UUIDs and labelled patient names before anything reaches an embedding model or Claude.
+- `app/admin_chatbot/`: the knowledge base, bilingual retrieval, Claude grounding,
   source attribution, and `POST /internal/admin/chatbot/answer` (KAN-21/KAN-22).
 
 Set `ANTHROPIC_API_KEY` and optionally `ANTHROPIC_MODEL` (defaults to
-`claude-sonnet-5-5`). Chatbot requests are not logged. Common direct identifiers are
+`claude-sonnet-5-5`), and `GEMINI_API_KEY` for the knowledge-base embeddings (Gemini is used for embeddings only). Chatbot requests are not logged. Common direct identifiers are
 redacted before query embedding and answer generation. The AI endpoint is internal to
 the core/AI Docker network.
 

@@ -7,7 +7,7 @@
 #   edge    gateway <-> auth, core
 #   data    auth, core <-> Postgres, MinIO                 (no internet)
 #   ai      core <-> AI service <-> Postgres (wasla_ai)    (no internet)
-#   egress  outbound internet for the AI service (Claude API) and Uptime Kuma
+#   egress  outbound internet for the AI service (Claude API, Gemini embeddings) and Uptime Kuma
 
 name: wasla
 

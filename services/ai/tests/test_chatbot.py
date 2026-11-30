@@ -1,10 +1,10 @@
 from contextlib import contextmanager
 
 from app.admin_chatbot.embeddings import EMBEDDING_DIMENSIONS
-from app.admin_chatbot.privacy import redact_direct_identifiers
 from app.admin_chatbot.retrieval import KnowledgeBaseMatch
 from app.admin_chatbot.schemas import ClaudeDecision
 from app.admin_chatbot.service import ChatbotService, detect_language
+from app.privacy import redact_direct_identifiers
 
 ENTRY = KnowledgeBaseMatch(
     "KB-001",

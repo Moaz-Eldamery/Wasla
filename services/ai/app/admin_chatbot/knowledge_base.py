@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-DATA_DIRECTORY = Path(__file__).resolve().parents[2] / "data" / "knowledge_base"
+DATA_DIRECTORY = Path(__file__).resolve().parent
 CSV_PATH = DATA_DIRECTORY / "wasla_kan21_sample_knowledge_base.csv"
 JSON_PATH = DATA_DIRECTORY / "wasla_kan21_sample_knowledge_base.json"
 FIELDS = (
