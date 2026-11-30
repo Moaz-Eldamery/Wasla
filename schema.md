@@ -289,6 +289,19 @@ Indexes: `occurred_at`; (`actor_id`, `occurred_at`); (`entity_type`, `entity_id`
 
 Constraints: a trigger refuses every `UPDATE`, `DELETE` and `TRUNCATE` (raw SQL), on top of the grants.
 
+### core.outbox_events
+Live-update events (KAN-27). Each is written in the same transaction as the change it describes, with `publishEvent()` (`services/core/src/events/outbox.ts`); the poller in that folder delivers it to `realtime/`. Payloads hold only IDs, never names, phone numbers or medical content. Messages and who hears them: `contracts/events.md`.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | bigint | no | primary key, auto-increment; delivery order |
+| type | text | no | `appointment.changed`, `test.changed` or `slots.changed` |
+| payload | jsonb | no | the IDs: `appointmentId`, `testId` or `clinicId` |
+| created_at | timestamptz | no | default now |
+| published_at | timestamptz | yes | set when the poller delivers it; null while new. Delivered rows are deleted after a day |
+
+Index: (`published_at`, `id`).
+
 ### public.knowledge_base_entries
 Approved de-identified hospital information used by the admin chatbot. `source_id` preserves the stable source-file ID so imports are idempotent. Removed source entries are marked inactive by a subsequent sync rather than physically deleted.
 
@@ -355,4 +368,4 @@ Prisma can't express these, so they are written by hand at the end of `database/
 
 ## Not drafted yet
 
-These are in the access table but belong to later cards: notifications (KAN-38) and the outbox (`core.outbox_events`, KAN-27).
+These are in the access table but belong to later cards: notifications (KAN-38).

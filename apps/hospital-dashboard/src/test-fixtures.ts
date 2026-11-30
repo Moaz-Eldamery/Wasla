@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import type { LiveChange, LiveHandlers } from './lib/socket.ts'
 import type { AdminDepartment, Appointment, AppointmentStatus, AuditEntry, Clinic, QueueBoard, StaffMember, Statistics, User } from './lib/api.ts'
 
 /** Friday 6 Nov 2026, 10:24 in Cairo (UTC+2). */
@@ -167,4 +168,24 @@ export function auditEntry(id: string, overrides: Partial<AuditEntry> = {}): Aud
     ip: '10.0.4.12',
     ...overrides,
   }
+}
+
+/**
+ * Stands in for the live connection in every test (test-setup.ts mocks
+ * lib/socket.ts with it), so no test opens a real socket. Tests push changes
+ * with `live.send()` and simulate a dropped-then-restored connection with
+ * `live.reconnect()`.
+ */
+export const live = {
+  open: new Set<LiveHandlers>(),
+  connectLive(handlers: LiveHandlers): () => void {
+    live.open.add(handlers)
+    return () => live.open.delete(handlers)
+  },
+  send(change: LiveChange): void {
+    for (const h of live.open) h.onChange(change)
+  },
+  reconnect(): void {
+    for (const h of live.open) h.onReconnect()
+  },
 }

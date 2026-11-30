@@ -22,6 +22,7 @@ import {
   type Appointment,
   type Journey,
 } from '../../lib/api';
+import { connectLive } from '../../lib/socket';
 import {
   formatCairoDateTime,
   getAppLanguage,
@@ -163,14 +164,19 @@ export default function VisitScreen() {
   const shownDetails = details && details.appointmentId === selectedId ? details : null;
   const isActive = shownDetails ? isActiveStage(shownDetails.journey.stage) : false;
 
-  // While the patient is in the hospital and this screen is open, keep it current.
+  // While the patient is in the hospital and this screen is open, keep it
+  // current: changes arrive live (KAN-27), and coming back after a dropped
+  // connection reloads too. A slow refresh stays as a safety net.
   useFocusEffect(
     useCallback(() => {
       if (!isActive || !selectedId) return undefined;
-      const timer = setInterval(() => {
-        void loadDetails(selectedId, { silent: true });
-      }, VISIT_REFRESH_MS);
-      return () => clearInterval(timer);
+      const reload = () => void loadDetails(selectedId, { silent: true });
+      const close = connectLive({ onChange: reload, onReconnect: reload });
+      const timer = setInterval(reload, VISIT_REFRESH_MS);
+      return () => {
+        clearInterval(timer);
+        close();
+      };
     }, [isActive, selectedId, loadDetails]),
   );
 

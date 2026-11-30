@@ -1,6 +1,12 @@
 import '@testing-library/jest-dom/vitest'
-import { afterEach, beforeEach } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
 import { cleanup, configure } from '@testing-library/react'
+
+// No test opens a real live connection (KAN-27): see `live` in test-fixtures.ts.
+vi.mock('./lib/socket.ts', async () => {
+  const { live } = await import('./test-fixtures.ts')
+  return { connectLive: live.connectLive, liveAddress: () => ({ url: '', path: '' }) }
+})
 
 // With every file running in parallel, a file's first render (cold MUI imports)
 // can take over a second on a busy machine or CI runner; wait up to 5 s for it.

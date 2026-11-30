@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { publishEvent } from '../../events/outbox.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { DepartmentKind } from '../../generated/prisma/enums.js';
 import { ApiError, notFound } from '../../shared/api-error.js';
@@ -217,6 +218,7 @@ export class AppointmentsService {
           select: appointmentSelect,
         });
         await linkFollowUp(tx, caller.id, slot.doctorId, created.id);
+        await publishEvent(tx, { type: 'appointment.changed', appointmentId: created.id });
         await this.audit.record(
           {
             caller,
@@ -303,6 +305,7 @@ export class AppointmentsService {
           select: appointmentSelect,
         });
         await linkFollowUp(tx, patient.id, slot.doctorId, created.id);
+        await publishEvent(tx, { type: 'appointment.changed', appointmentId: created.id });
         for (const action of ['appointment.book', 'appointment.check_in']) {
           await this.audit.record(
             {

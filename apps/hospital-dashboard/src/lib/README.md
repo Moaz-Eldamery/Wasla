@@ -13,4 +13,4 @@ The only code in the dashboard that talks to the backend, always through the gat
   - **Base URL:** `VITE_API_URL`, default `/api`.
   - Test: `api.test.ts`.
 - `api-types.ts`: TypeScript types generated from the contract (`pnpm --filter @wasla/hospital-dashboard generate:api-types`); checked in `lint`.
-- Planned: `socket.ts` for live updates (KAN-27).
+- `socket.ts`: the live-update connection (KAN-27). `connectLive()` opens Socket.IO through the gateway at `/api/socket.io` with the session (long-polling, so the token goes in the Authorization header, never a URL) and reports each `changed` message and each reconnect after a drop. `session.tsx` uses it while someone is signed in: any change, or coming back, reloads what's on screen. Tests never open it: `test-setup.ts` swaps in the `live` fake from `test-fixtures.ts`. Test: `socket.test.ts` (the address).
