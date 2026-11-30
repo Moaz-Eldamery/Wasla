@@ -193,6 +193,11 @@ export function checkIn(appointmentId: string): Promise<Appointment> {
   return request(`/appointments/${encodeURIComponent(appointmentId)}/check-in`, { method: 'POST' })
 }
 
+/** A checked-in patient who wasn't there when called (KAN-26). */
+export function markNoShow(appointmentId: string, reason: string): Promise<Appointment> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/no-show`, { method: 'POST', body: { reason } })
+}
+
 export function getClinicQueue(clinicId: string): Promise<QueueBoard> {
   return request(`/clinics/${encodeURIComponent(clinicId)}/queue`)
 }

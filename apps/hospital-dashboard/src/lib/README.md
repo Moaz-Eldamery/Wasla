@@ -6,7 +6,7 @@ The only code in the dashboard that talks to the backend, always through the gat
 
 ## Files
 
-- `api.ts`: the fetch wrapper and one function per endpoint the website uses so far (reception, and since KAN-18 the doctor's day, call next, finish, notes, tests, release and the result file; since KAN-19 the lab worklist, start and the multipart result upload; since KAN-20 the admin screens: the assistant `askChatbot`, staff and roles, departments, clinics and assignments, statistics and the audit log; since KAN-28 and KAN-42 the clinic's slots, adding, blocking, opening and cancelling slots, walk-in registration and booking; since KAN-43 the doctor's to-do list, opening any of their visits, and follow-up requests). It handles:
+- `api.ts`: the fetch wrapper and one function per endpoint the website uses so far (reception, and since KAN-18 the doctor's day, call next, finish, notes, tests, release and the result file; since KAN-19 the lab worklist, start and the multipart result upload; since KAN-20 the admin screens: the assistant `askChatbot`, staff and roles, departments, clinics and assignments, statistics and the audit log; since KAN-28 and KAN-42 the clinic's slots, adding, blocking, opening and cancelling slots, walk-in registration and booking; since KAN-43 the doctor's to-do list, opening any of their visits, and follow-up requests; since KAN-26 `markNoShow`). It handles:
   - **Session:** the token lives in sessionStorage, so it ends with the tab.
   - **Errors:** contract errors become `ApiError` with their `code`, and an unreachable server is status 0.
   - **Expired sessions:** a 401 ends the session.

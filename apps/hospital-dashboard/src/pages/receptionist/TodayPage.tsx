@@ -14,17 +14,19 @@ import { AppShell } from '../../components/AppShell.tsx'
 import { DayBook } from '../../components/DayBook.tsx'
 import { QueuePanel } from '../../components/QueuePanel.tsx'
 import { UpdatedAt } from '../../components/UpdatedAt.tsx'
-import { checkIn, getClinicQueue, listClinicAppointments, type Appointment } from '../../lib/api.ts'
+import { checkIn, getClinicQueue, listClinicAppointments, markNoShow, type Appointment } from '../../lib/api.ts'
 import { color } from '../../theme.ts'
 import { cairoDate, REFRESH_MS } from '../../time.ts'
 import { useNow } from '../../useNow.ts'
 import { currentLanguage, errorMessage, localized } from '../../translations/i18n.ts'
+import { PatientReasonDialog, type PatientReasonTarget } from './PatientReasonDialog.tsx'
 import { ReceptionTabs, useReceptionClinic } from './ReceptionFrame.tsx'
 import { WalkInDialog } from './WalkInDialog.tsx'
 
 /**
  * The receptionist's day (KAN-17): today's appointments for one clinic on the
- * day book, one-click check-in, and the clinic's queue beside it.
+ * day book, one-click check-in, and the clinic's queue beside it. A checked-in
+ * patient who isn't there when called is marked as a no-show (KAN-26).
  */
 export function TodayPage() {
   const { t } = useTranslation()
@@ -34,6 +36,7 @@ export function TodayPage() {
   const nowRef = useRef<HTMLDivElement>(null)
   const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null)
   const [walkInOpen, setWalkInOpen] = useState(false)
+  const [reasonTarget, setReasonTarget] = useState<PatientReasonTarget | null>(null)
 
   const { clinics, clinic, controls } = useReceptionClinic()
   const clinicId = clinic?.id
@@ -63,6 +66,20 @@ export function TodayPage() {
     onError: (error) => setToast({ message: errorMessage(error), error: true }),
     onSettled: refreshAll,
   })
+
+  const reasonMutation = useMutation({
+    mutationFn: ({ target, reason }: { target: PatientReasonTarget; reason: string }) =>
+      markNoShow(target.appointmentId, reason),
+    onSuccess: (_updated, { target }) => {
+      setReasonTarget(null)
+      setToast({ message: t('noShow.done', { name: target.patientName }), error: false })
+    },
+    onSettled: refreshAll,
+  })
+  const openReason = (target: PatientReasonTarget) => {
+    reasonMutation.reset()
+    setReasonTarget(target)
+  }
 
   // Bring the "now" line into view once the day has loaded.
   const scrolledFor = useRef<string | null>(null)
@@ -181,6 +198,24 @@ export function TodayPage() {
                         >
                           {pendingId === appointment.id ? t('reception.checkingIn') : t('reception.checkIn')}
                         </Button>
+                      ) : appointment.status === 'CHECKED_IN' ? (
+                        <Button
+                          variant="outlined"
+                          color="error"
+                          fullWidth
+                          sx={{ whiteSpace: 'nowrap' }}
+                          onClick={() =>
+                            openReason({
+                              kind: 'noShow',
+                              appointmentId: appointment.id,
+                              patientName: appointment.patient.name,
+                              doctorName: appointment.doctor.name,
+                            })
+                          }
+                          aria-label={t('noShow.buttonFor', { name: appointment.patient.name })}
+                        >
+                          {t('noShow.button')}
+                        </Button>
                       ) : null
                     }
                   />
@@ -206,6 +241,13 @@ export function TodayPage() {
             </Box>
           </Paper>
         </Box>
+        <PatientReasonDialog
+          target={reasonTarget}
+          pending={reasonMutation.isPending}
+          error={reasonMutation.isError ? errorMessage(reasonMutation.error) : null}
+          onClose={() => setReasonTarget(null)}
+          onConfirm={(reason) => reasonTarget && reasonMutation.mutate({ target: reasonTarget, reason })}
+        />
         <WalkInDialog
           open={walkInOpen}
           clinic={clinic}

@@ -87,6 +87,7 @@
     },
     "peopleAheadLabel": "مرضى قبلك",
     "youAreNext": "أنت التالي!",
+    "waitEstimate": "الانتظار حوالي {{minutes}} دقيقة (تقدير، وقد يتغير)",
     "whatToDoLabel": "ماذا تفعل",
     "whereToGoLabel": "إلى أين تتجه"
   },

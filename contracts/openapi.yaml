@@ -1127,6 +1127,43 @@ paths:
         '409':
           $ref: '#/components/responses/InvalidTransition'
 
+  /appointments/{appointmentId}/no-show:
+    post:
+      tags: [Queue]
+      summary: Mark a checked-in patient as a no-show, with a reason (CHECKED_IN → NO_SHOW)
+      description: |
+        Receptionist of the appointment's clinic (KAN-26), for a patient who checked in but wasn't
+        there when called. The patient leaves their doctor's line. A follow-up that was booked into
+        this visit is pending again. Any status other than `CHECKED_IN` is `409 INVALID_TRANSITION`.
+      operationId: markNoShow
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Marked as a no-show
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
   /clinics/{clinicId}/queue:
     get:
       tags: [Queue]
@@ -3116,6 +3153,9 @@ components:
         cancelReason:
           type: [string, 'null']
           description: Why it was cancelled, when staff cancelled its slot. Null otherwise.
+        noShowReason:
+          type: [string, 'null']
+          description: Why the receptionist marked it as a no-show. Null otherwise.
 
     # ---- schedules
     SlotStatus:
@@ -3220,6 +3260,16 @@ components:
 
     SlotReasonRequest:
       type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+
+    ReasonRequest:
+      type: object
+      description: Why staff did something to a patient's place in line (no-show, moving up).
       required: [reason]
       properties:
         reason:
@@ -3442,7 +3492,7 @@ components:
 
     QueuePosition:
       type: object
-      required: [appointmentId, status, peopleAhead]
+      required: [appointmentId, status, peopleAhead, estimatedWaitMinutes]
       properties:
         appointmentId:
           type: string
@@ -3455,6 +3505,14 @@ components:
           description: |
             Patients waiting for the same doctor in the same clinic who checked in earlier.
             Only while CHECKED_IN; `null` otherwise
+        estimatedWaitMinutes:
+          type: [integer, 'null']
+          minimum: 0
+          description: |
+            An estimate, always shown as one (KAN-26): `peopleAhead` × the doctor's average visit
+            length (call-in to completion, rounded up to whole minutes) over their visits completed in
+            the last 30 days, or 15 minutes while they have fewer than 5. Only while CHECKED_IN;
+            `null` otherwise
 
     # ---- journey
     JourneyStageCode:
@@ -3991,6 +4049,7 @@ components:
         - APPOINTMENT_BOOKED
         - APPOINTMENT_CANCELLED
         - CHECK_IN
+        - NO_SHOW
         - VISIT_STARTED
         - VISIT_COMPLETED
         - RECORD_VIEWED

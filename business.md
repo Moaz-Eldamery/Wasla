@@ -104,6 +104,8 @@ Only these moves are allowed. For example, a visit can't be completed before it 
   - The doctor calls the next patient in their own line. A doctor sees one patient at a time, in any clinic: they finish the current visit before calling the next one. Pressing "call next" twice at once calls one patient.
   - Only the appointment's own doctor completes the visit.
   - The patient sees how many people are ahead of them in the same doctor's line, and an estimated wait. The estimate is always labelled as an estimate.
+  - **Wait estimate (KAN-26):** people ahead × the doctor's average visit length. The average is from calling the patient in to completing the visit, over that doctor's visits completed in the last 30 days, rounded up to whole minutes. With fewer than 5 such visits a visit counts as 15 minutes. "You are next" shows no estimate.
+- **No-show (KAN-26):** a receptionist of the appointment's clinic marks a checked-in patient who isn't there when called as a no-show, with a reason (kept on the appointment and in the audit log). They leave their doctor's line. A follow-up booked into that visit is pending again, as when staff cancel its slot.
   - The clinic's queue board shows every doctor's waiting and in-consultation patients, each with their doctor. Receptionists and doctors assigned to the clinic can see it. No medical details.
 - **Journey:** at every step the patient sees their current stage, what to do next and where to go (building, floor, directions). Stages and messages are stored as data in `core.journey_stages`, in Arabic and English:
   - `BOOKED` → appointment clinic

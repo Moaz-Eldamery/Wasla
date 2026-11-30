@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { IdPipe } from '../../shared/api-error.js';
 import { CurrentCaller, type Caller } from '../../shared/caller.js';
 import { Roles } from '../../shared/roles.guard.js';
-import { CallNextDto, WalkInDto } from './dto/queue.dto.js';
+import { CallNextDto, ReasonDto, WalkInDto } from './dto/queue.dto.js';
 import { QueueService } from './queue.service.js';
 
 /** Check-in, calling the next patient, finishing the visit, and the queue. */
@@ -18,6 +18,18 @@ export class QueueController {
     @Param('appointmentId', IdPipe) appointmentId: string,
   ) {
     return this.queue.checkIn(caller, appointmentId);
+  }
+
+  /** A checked-in patient who didn't come when called (KAN-26). */
+  @Post('appointments/:appointmentId/no-show')
+  @HttpCode(200)
+  @Roles('RECEPTIONIST')
+  markNoShow(
+    @CurrentCaller() caller: Caller,
+    @Param('appointmentId', IdPipe) appointmentId: string,
+    @Body() body: ReasonDto,
+  ) {
+    return this.queue.markNoShow(caller, appointmentId, body.reason);
   }
 
   /** 201 with the ticket: booked and checked in at once. */

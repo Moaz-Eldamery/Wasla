@@ -587,6 +587,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/{appointmentId}/no-show": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a checked-in patient as a no-show, with a reason (CHECKED_IN → NO_SHOW)
+         * @description Receptionist of the appointment's clinic (KAN-26), for a patient who checked in but wasn't
+         *     there when called. The patient leaves their doctor's line. A follow-up that was booked into
+         *     this visit is pending again. Any status other than `CHECKED_IN` is `409 INVALID_TRANSITION`.
+         */
+        post: operations["markNoShow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clinics/{clinicId}/queue": {
         parameters: {
             query?: never;
@@ -1361,6 +1383,8 @@ export interface components {
             completedAt?: string | null;
             /** @description Why it was cancelled, when staff cancelled its slot. Null otherwise. */
             cancelReason?: string | null;
+            /** @description Why the receptionist marked it as a no-show. Null otherwise. */
+            noShowReason?: string | null;
         };
         /** @enum {string} */
         SlotStatus: "OPEN" | "BLOCKED" | "CANCELLED";
@@ -1417,6 +1441,10 @@ export interface components {
             skipped: number;
         };
         SlotReasonRequest: {
+            reason: string;
+        };
+        /** @description Why staff did something to a patient's place in line (no-show, moving up). */
+        ReasonRequest: {
             reason: string;
         };
         WalkInPatientRequest: {
@@ -1543,6 +1571,13 @@ export interface components {
              *     Only while CHECKED_IN; `null` otherwise
              */
             peopleAhead: number | null;
+            /**
+             * @description An estimate, always shown as one (KAN-26): `peopleAhead` × the doctor's average visit
+             *     length (call-in to completion, rounded up to whole minutes) over their visits completed in
+             *     the last 30 days, or 15 minutes while they have fewer than 5. Only while CHECKED_IN;
+             *     `null` otherwise
+             */
+            estimatedWaitMinutes: number | null;
         };
         /** @enum {string} */
         JourneyStageCode: "BOOKED" | "CHECKED_IN" | "WITH_DOCTOR" | "TEST_ORDERED" | "RESULT_READY" | "DONE";
@@ -1770,7 +1805,7 @@ export interface components {
          * @description What happened, grouped from the dotted names the services store (`auth.login`, `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record (appointment, queue, journey, test). `OTHER` is a stored name the core does not group yet. The mapping is in `services/core/src/modules/admin-reporting/audit-actions.ts`.
          * @enum {string}
          */
-        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "OTHER";
+        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "OTHER";
         /** @enum {string} */
         AuditEntityType: "ACCOUNT" | "APPOINTMENT" | "SLOT" | "TEST_ORDER" | "DEPARTMENT" | "CLINIC";
         AuditEntry: {
@@ -2921,6 +2956,37 @@ export interface operations {
                     "application/json": components["schemas"]["Appointment"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    markNoShow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Marked as a no-show */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

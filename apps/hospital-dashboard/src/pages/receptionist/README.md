@@ -8,7 +8,7 @@ Screens for receptionists: today's appointments, check-in and the queue board, w
 
 - `TodayPage.tsx`: `/reception` (KAN-17). It shows:
   - the clinic picker (remembered per browser)
-  - today's appointments on the day book, with one-click **Check in** on booked patients
+  - today's appointments on the day book, with one-click **Check in** on booked patients and **No-show** on checked-in ones (KAN-26), which asks for a reason in `PatientReasonDialog`
   - the clinic's queue beside it
   - **Walk-in patient**, which opens `WalkInDialog` (KAN-42)
 
@@ -16,9 +16,10 @@ Screens for receptionists: today's appointments, check-in and the queue board, w
 - `SchedulePage.tsx`: `/reception/schedule` (KAN-28). A week of the clinic's slots, day by day, with who booked each one; previous and next week, and a doctor filter. A slot opens a menu: **Block slot** (free slots), **Open again** (blocked), **Cancel slot** (free, blocked, or booked but not arrived). Slots that are over can't be changed.
 - `AddSlotsDialog.tsx`: **Add slots**: one doctor of the clinic, the days of the week on screen (past days can't be ticked), start, end and slot length, with a live count. Reports how many were added and left out.
 - `SlotReasonDialog.tsx`: the reason for blocking or cancelling; warns that a booked patient's appointment is cancelled too and that they see the reason.
+- `PatientReasonDialog.tsx`: the reason for an action on a waiting patient (a no-show), kept in the audit log; shows the server's refusal inside the dialog.
 - `WalkInDialog.tsx`: the walk-in in three steps: the patient (name and Egyptian mobile; an existing patient is reused), one of today's free times, then the printable ticket (queue number, people ahead, doctor, time, where to go). Printing shows only the ticket.
 - `ReceptionFrame.tsx`: what both screens share: the clinic from the URL or this browser (`useReceptionClinic`), the clinic's doctors (`useClinicDoctors`), and the Today / Doctor schedules tabs.
 - `schedule.ts`: pure helpers: moving between days, how many slots a run of times makes, writing a mobile number as `+20…`, and which slots a walk-in can take. Test: `schedule.test.ts`.
 - `TodayPage.test.tsx`: the whole page against a fake gateway:
-  - the now line, check-in, a refused check-in, no clinic, Arabic, and signed out
+  - the now line, check-in, a refused check-in, a no-show with its reason, no clinic, Arabic, and signed out
 - `SchedulePage.test.tsx`: against a fake gateway: the week with a booked and a blocked slot, cancelling a booked slot with a reason, adding slots, and a whole walk-in up to printing the ticket.

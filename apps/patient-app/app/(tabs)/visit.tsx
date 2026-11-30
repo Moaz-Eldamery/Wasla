@@ -37,6 +37,7 @@ interface VisitDetails {
   journey: Journey;
   hasTests: boolean;
   peopleAhead: number | null;
+  estimatedWaitMinutes: number | null;
 }
 
 /**
@@ -78,16 +79,15 @@ export default function VisitScreen() {
           getAppointmentJourney(appointmentId),
           listMyResults(),
         ]);
-        const peopleAhead =
-          journey.stage === 'CHECKED_IN'
-            ? (await getQueuePosition(appointmentId)).peopleAhead
-            : null;
+        const position =
+          journey.stage === 'CHECKED_IN' ? await getQueuePosition(appointmentId) : null;
         if (!isCurrent()) return;
         setDetails({
           appointmentId,
           journey,
           hasTests: results.some((r) => r.appointmentId === appointmentId),
-          peopleAhead,
+          peopleAhead: position?.peopleAhead ?? null,
+          estimatedWaitMinutes: position?.estimatedWaitMinutes ?? null,
         });
         setErrorMessage(null);
       } catch (err) {
@@ -251,6 +251,7 @@ export default function VisitScreen() {
                     journey={shownDetails.journey}
                     hasTests={shownDetails.hasTests}
                     peopleAhead={shownDetails.peopleAhead}
+                    estimatedWaitMinutes={shownDetails.estimatedWaitMinutes}
                   />
                   {shownDetails.journey.stage === 'DONE' ? (
                     <Pressable

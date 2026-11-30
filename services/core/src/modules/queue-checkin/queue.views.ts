@@ -24,6 +24,8 @@ export interface QueuePositionView {
   appointmentId: string;
   status: AppointmentStatus;
   peopleAhead: number | null;
+  /** peopleAhead × the doctor's average visit length; always shown as an estimate. */
+  estimatedWaitMinutes: number | null;
 }
 
 /** What the desk prints for a walk-in (`WalkInTicket`). */

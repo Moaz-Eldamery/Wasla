@@ -78,6 +78,14 @@
     "loadFailed": "The queue couldn't be loaded.",
     "location": "Building {{building}} · Floor {{floor}}"
   },
+  "noShow": {
+    "title": "Mark as a no-show",
+    "hint": "Use this when a checked-in patient isn't there when called. They leave the queue, and the reason is kept in the audit log.",
+    "confirm": "Mark no-show",
+    "button": "No-show",
+    "buttonFor": "Mark {{name}} as a no-show",
+    "done": "{{name}} is marked as a no-show."
+  },
   "refresh": {
     "updatedAt": "Updated {{time}}",
     "refresh": "Refresh"
@@ -87,7 +95,9 @@
     "dismiss": "Dismiss",
     "cancel": "Cancel",
     "save": "Save",
-    "saving": "Saving…"
+    "saving": "Saving…",
+    "reason": "Reason",
+    "reasonRequired": "Write a reason."
   },
   "errors": {
     "VALIDATION_FAILED": "Some fields are invalid. Check them and try again.",
@@ -537,6 +547,7 @@
       "APPOINTMENT_BOOKED": "Appointment booked",
       "APPOINTMENT_CANCELLED": "Appointment cancelled",
       "CHECK_IN": "Checked in",
+      "NO_SHOW": "Marked no-show",
       "VISIT_STARTED": "Visit started",
       "VISIT_COMPLETED": "Visit finished",
       "RECORD_VIEWED": "Patient record opened",

@@ -78,6 +78,14 @@
     "loadFailed": "تعذّر تحميل قائمة الانتظار.",
     "location": "مبنى {{building}} · الطابق {{floor}}"
   },
+  "noShow": {
+    "title": "تسجيل عدم حضور",
+    "hint": "استخدم هذا عندما لا يكون المريض المسجَّل حاضرًا عند مناداته. سيخرج من قائمة الانتظار، ويُحفظ السبب في سجل التدقيق.",
+    "confirm": "تسجيل عدم الحضور",
+    "button": "لم يحضر",
+    "buttonFor": "تسجيل عدم حضور {{name}}",
+    "done": "تم تسجيل عدم حضور {{name}}."
+  },
   "refresh": {
     "updatedAt": "آخر تحديث {{time}}",
     "refresh": "تحديث"
@@ -87,7 +95,9 @@
     "dismiss": "إغلاق",
     "cancel": "إلغاء",
     "save": "حفظ",
-    "saving": "جارٍ الحفظ…"
+    "saving": "جارٍ الحفظ…",
+    "reason": "السبب",
+    "reasonRequired": "اكتب السبب."
   },
   "errors": {
     "VALIDATION_FAILED": "بعض الحقول غير صحيحة. راجعها وحاول مرة أخرى.",
@@ -537,6 +547,7 @@
       "APPOINTMENT_BOOKED": "حجز موعد",
       "APPOINTMENT_CANCELLED": "إلغاء موعد",
       "CHECK_IN": "تسجيل حضور",
+      "NO_SHOW": "تسجيل عدم حضور",
       "VISIT_STARTED": "بدء الزيارة",
       "VISIT_COMPLETED": "إنهاء الزيارة",
       "RECORD_VIEWED": "فتح سجل مريض",
