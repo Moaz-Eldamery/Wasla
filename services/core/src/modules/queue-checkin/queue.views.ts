@@ -12,6 +12,9 @@ export interface QueueItemView {
   doctorName: string;
   checkedInAt: Date;
   startedAt: Date | null;
+  /** When a receptionist moved them to the front of the line (KAN-55), and why. */
+  movedUpAt: Date | null;
+  moveUpReason: string | null;
 }
 
 export interface QueueBoardView {
@@ -40,6 +43,8 @@ export const queueItemSelect = {
   id: true,
   checkedInAt: true,
   startedAt: true,
+  movedUpAt: true,
+  moveUpReason: true,
   patient: { select: { name: true } },
   slot: { select: { doctor: { select: { id: true, name: true } } } },
 } satisfies Prisma.AppointmentSelect;
@@ -57,5 +62,7 @@ export function toQueueItemView(a: QueueItemRow): QueueItemView {
     // Only checked-in and in-consultation appointments are on the board, and both have it.
     checkedInAt: a.checkedInAt!,
     startedAt: a.startedAt,
+    movedUpAt: a.movedUpAt,
+    moveUpReason: a.moveUpReason,
   };
 }

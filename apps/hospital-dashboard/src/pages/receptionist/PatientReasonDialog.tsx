@@ -10,8 +10,8 @@ import Typography from '@mui/material/Typography'
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-/** Marking a no-show (KAN-26). */
-export type PatientAction = 'noShow'
+/** Marking a no-show (KAN-26) or moving a patient to the front of their doctor's line (KAN-55). */
+export type PatientAction = 'noShow' | 'moveUp'
 
 export interface PatientReasonTarget {
   kind: PatientAction
@@ -31,6 +31,7 @@ interface PatientReasonDialogProps {
 
 const TEXT: Record<PatientAction, { title: string; hint: string; confirm: string; color: 'error' | 'primary' }> = {
   noShow: { title: 'noShow.title', hint: 'noShow.hint', confirm: 'noShow.confirm', color: 'error' },
+  moveUp: { title: 'moveUp.title', hint: 'moveUp.hint', confirm: 'moveUp.confirm', color: 'primary' },
 }
 
 /** Asks the receptionist why, before an action on a waiting patient that the audit log keeps. */

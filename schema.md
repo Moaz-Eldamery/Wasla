@@ -166,7 +166,7 @@ Indexes / constraints:
 A slot is **free** when it is `OPEN`, starts in the future, and has no active appointment.
 
 ### core.appointments
-A patient's booking of a slot, and the visit that follows. There is no queue table: a doctor's queue in a clinic is the `CHECKED_IN` appointments whose slot has that doctor and clinic, ordered by `checked_in_at` (then `id`, to break ties).
+A patient's booking of a slot, and the visit that follows. There is no queue table: a doctor's queue in a clinic is the `CHECKED_IN` appointments whose slot has that doctor and clinic, ordered by `moved_up_at` (newest first, patients never moved after them), then `checked_in_at`, then `id` to break ties. A patient moved up (KAN-55) is at the front.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -180,7 +180,9 @@ A patient's booking of a slot, and the visit that follows. There is no queue tab
 | completed_at | timestamptz | yes | |
 | cancelled_at | timestamptz | yes | |
 | cancel_reason | text | yes | set when staff cancel the slot (the reason they gave); the patient sees it |
-| no_show_reason | text | yes | |
+| no_show_reason | text | yes | why the receptionist marked a no-show (KAN-26) |
+| moved_up_at | timestamptz | yes | when a receptionist last moved this waiting patient to the front of their doctor's line (KAN-55) |
+| move_up_reason | text | yes | the reason they gave; shown on the queue board |
 | updated_at | timestamptz | no | |
 
 Indexes / constraints:

@@ -1,7 +1,7 @@
 import { IsString, IsUUID, Length } from 'class-validator';
 import { Transform } from 'class-transformer';
 
-/** Body of `POST /appointments/{appointmentId}/no-show`. */
+/** Body of `POST /appointments/{appointmentId}/no-show` and `/move-up`. */
 export class ReasonDto {
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()

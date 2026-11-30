@@ -32,6 +32,18 @@ export class QueueController {
     return this.queue.markNoShow(caller, appointmentId, body.reason);
   }
 
+  /** To the front of their doctor's line, with a reason (KAN-55). */
+  @Post('appointments/:appointmentId/move-up')
+  @HttpCode(200)
+  @Roles('RECEPTIONIST')
+  moveToFront(
+    @CurrentCaller() caller: Caller,
+    @Param('appointmentId', IdPipe) appointmentId: string,
+    @Body() body: ReasonDto,
+  ) {
+    return this.queue.moveToFront(caller, appointmentId, body.reason);
+  }
+
   /** 201 with the ticket: booked and checked in at once. */
   @Post('clinics/:clinicId/walk-ins')
   @Roles('RECEPTIONIST')

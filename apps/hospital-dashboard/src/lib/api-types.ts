@@ -609,6 +609,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/appointments/{appointmentId}/move-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a waiting patient to the front of their doctor's line, with a reason
+         * @description Receptionist of the appointment's clinic (KAN-55). The patient becomes next in their own
+         *     doctor's line in this clinic; if several were moved up, the latest move is first. The reason
+         *     is audited and shown on the queue board. Only while `CHECKED_IN` (`409 INVALID_TRANSITION`
+         *     otherwise, also when the doctor called them in meanwhile).
+         */
+        post: operations["movePatientUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/clinics/{clinicId}/queue": {
         parameters: {
             query?: never;
@@ -619,8 +642,8 @@ export interface paths {
         /**
          * Queue board for a clinic
          * @description Receptionists and doctors assigned to this clinic. Who is waiting and who is with the doctor,
-         *     for every doctor of the clinic. Each doctor has their own line: their own waiting patients, in
-         *     check-in order. No medical details.
+         *     for every doctor of the clinic. Each doctor has their own line: their own waiting patients,
+         *     those moved to the front first (latest move first), then in check-in order. No medical details.
          */
         get: operations["getClinicQueue"];
         put?: never;
@@ -665,7 +688,8 @@ export interface paths {
         put?: never;
         /**
          * Call the next patient (CHECKED_IN → IN_CONSULTATION)
-         * @description Calls the earliest checked-in patient booked with the calling doctor in this clinic. The doctor
+         * @description Calls the first patient in the calling doctor's line in this clinic: anyone moved up (KAN-55),
+         *     otherwise the earliest checked in. The doctor
          *     must be assigned to the clinic (`404` otherwise) and sees one patient at a time, in any clinic.
          */
         post: operations["callNextPatient"];
@@ -1553,11 +1577,18 @@ export interface components {
             checkedInAt: string;
             /** Format: date-time */
             startedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description When a receptionist moved this patient to the front of their doctor's line (KAN-55)
+             */
+            movedUpAt?: string | null;
+            /** @description The reason they gave. Null if never moved */
+            moveUpReason?: string | null;
         };
         QueueBoard: {
             /** Format: uuid */
             clinicId: string;
-            /** @description CHECKED_IN, earliest check-in first */
+            /** @description CHECKED_IN, those moved up first (latest move first), then earliest check-in first */
             waiting: components["schemas"]["QueueItem"][];
             /** @description IN_CONSULTATION, earliest start first */
             inConsultation: components["schemas"]["QueueItem"][];
@@ -1567,8 +1598,8 @@ export interface components {
             appointmentId: string;
             status: components["schemas"]["AppointmentStatus"];
             /**
-             * @description Patients waiting for the same doctor in the same clinic who checked in earlier.
-             *     Only while CHECKED_IN; `null` otherwise
+             * @description Patients waiting for the same doctor in the same clinic who are ahead in line: those moved
+             *     up (KAN-55), then those who checked in earlier. Only while CHECKED_IN; `null` otherwise
              */
             peopleAhead: number | null;
             /**
@@ -1805,7 +1836,7 @@ export interface components {
          * @description What happened, grouped from the dotted names the services store (`auth.login`, `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record (appointment, queue, journey, test). `OTHER` is a stored name the core does not group yet. The mapping is in `services/core/src/modules/admin-reporting/audit-actions.ts`.
          * @enum {string}
          */
-        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "OTHER";
+        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "QUEUE_MOVED" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "OTHER";
         /** @enum {string} */
         AuditEntityType: "ACCOUNT" | "APPOINTMENT" | "SLOT" | "TEST_ORDER" | "DEPARTMENT" | "CLINIC";
         AuditEntry: {
@@ -2978,6 +3009,37 @@ export interface operations {
         };
         responses: {
             /** @description Marked as a no-show */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    movePatientUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Moved to the front */
             200: {
                 headers: {
                     [name: string]: unknown;

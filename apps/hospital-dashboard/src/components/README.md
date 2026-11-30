@@ -16,7 +16,7 @@ UI pieces shared by more than one role's screens.
   - **Now line:** where it goes.
   - **Late mark:** a booked patient more than 10 minutes past their time.
   - Test: `dayLayout.test.ts`.
-- `QueuePanel.tsx`: who is with the doctor, then the numbered waiting list, with loading, error and empty states.
+- `QueuePanel.tsx`: who is with the doctor, then the numbered waiting list, with loading, error and empty states. A patient moved to the front (KAN-55) says so, with the reason; `renderWaitingAction` adds a button to each waiting patient (the receptionist's Move to front).
 - `StatusChip.tsx`: `StatusChip` shows an appointment's status, with "Late" in red. `TestStatusChip` shows a test's status, with "Ready to review" in amber.
 - `NotAllowed.tsx`: what staff see when they open another role's page by URL, with a link to their own screen. The server still refuses the data (403).
 - `UpdatedAt.tsx`: when a panel last heard from the server, plus a refresh button.

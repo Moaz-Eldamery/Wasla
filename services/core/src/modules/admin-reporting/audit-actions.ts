@@ -16,6 +16,7 @@ export const AUDIT_ACTIONS = [
   'APPOINTMENT_CANCELLED',
   'CHECK_IN',
   'NO_SHOW',
+  'QUEUE_MOVED',
   'VISIT_STARTED',
   'VISIT_COMPLETED',
   'RECORD_VIEWED',
@@ -54,6 +55,7 @@ const SOURCES: Record<Known, { names: string[]; outcomes?: AuditOutcome[] }> = {
   APPOINTMENT_CANCELLED: { names: ['appointment.cancel'] },
   CHECK_IN: { names: ['appointment.check_in'] },
   NO_SHOW: { names: ['appointment.no_show'] },
+  QUEUE_MOVED: { names: ['queue.move_up'] },
   VISIT_STARTED: { names: ['appointment.call_in', 'queue.call_next'] },
   VISIT_COMPLETED: { names: ['appointment.complete'] },
   RECORD_VIEWED: {

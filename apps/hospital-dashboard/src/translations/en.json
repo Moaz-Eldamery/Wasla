@@ -75,6 +75,7 @@
     "nobodyWaiting": "Nobody is waiting.",
     "checkedInAt": "checked in {{time}}",
     "next": "Next",
+    "movedUp": "Moved to the front at {{time}}",
     "loadFailed": "The queue couldn't be loaded.",
     "location": "Building {{building}} · Floor {{floor}}"
   },
@@ -85,6 +86,14 @@
     "button": "No-show",
     "buttonFor": "Mark {{name}} as a no-show",
     "done": "{{name}} is marked as a no-show."
+  },
+  "moveUp": {
+    "title": "Move to the front of the line",
+    "hint": "They become next for their doctor. Use this when a patient needs to be seen sooner. The reason shows on the queue and is kept in the audit log.",
+    "confirm": "Move to front",
+    "button": "Move to front",
+    "buttonFor": "Move {{name}} to the front of the line",
+    "done": "{{name}} is next for their doctor."
   },
   "refresh": {
     "updatedAt": "Updated {{time}}",
@@ -548,6 +557,7 @@
       "APPOINTMENT_CANCELLED": "Appointment cancelled",
       "CHECK_IN": "Checked in",
       "NO_SHOW": "Marked no-show",
+      "QUEUE_MOVED": "Moved up the queue",
       "VISIT_STARTED": "Visit started",
       "VISIT_COMPLETED": "Visit finished",
       "RECORD_VIEWED": "Patient record opened",

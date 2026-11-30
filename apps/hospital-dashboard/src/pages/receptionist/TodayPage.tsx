@@ -1,5 +1,6 @@
 import MyLocationRounded from '@mui/icons-material/MyLocationRounded'
 import PersonAddAlt1Rounded from '@mui/icons-material/PersonAddAlt1Rounded'
+import VerticalAlignTopRounded from '@mui/icons-material/VerticalAlignTopRounded'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -14,7 +15,7 @@ import { AppShell } from '../../components/AppShell.tsx'
 import { DayBook } from '../../components/DayBook.tsx'
 import { QueuePanel } from '../../components/QueuePanel.tsx'
 import { UpdatedAt } from '../../components/UpdatedAt.tsx'
-import { checkIn, getClinicQueue, listClinicAppointments, markNoShow, type Appointment } from '../../lib/api.ts'
+import { checkIn, getClinicQueue, listClinicAppointments, markNoShow, movePatientUp, type Appointment } from '../../lib/api.ts'
 import { color } from '../../theme.ts'
 import { cairoDate, REFRESH_MS } from '../../time.ts'
 import { useNow } from '../../useNow.ts'
@@ -26,7 +27,8 @@ import { WalkInDialog } from './WalkInDialog.tsx'
 /**
  * The receptionist's day (KAN-17): today's appointments for one clinic on the
  * day book, one-click check-in, and the clinic's queue beside it. A checked-in
- * patient who isn't there when called is marked as a no-show (KAN-26).
+ * patient who isn't there when called is marked as a no-show (KAN-26), and a
+ * waiting patient can be moved to the front of their doctor's line (KAN-55).
  */
 export function TodayPage() {
   const { t } = useTranslation()
@@ -69,10 +71,10 @@ export function TodayPage() {
 
   const reasonMutation = useMutation({
     mutationFn: ({ target, reason }: { target: PatientReasonTarget; reason: string }) =>
-      markNoShow(target.appointmentId, reason),
+      (target.kind === 'noShow' ? markNoShow : movePatientUp)(target.appointmentId, reason),
     onSuccess: (_updated, { target }) => {
       setReasonTarget(null)
-      setToast({ message: t('noShow.done', { name: target.patientName }), error: false })
+      setToast({ message: t(target.kind === 'noShow' ? 'noShow.done' : 'moveUp.done', { name: target.patientName }), error: false })
     },
     onSettled: refreshAll,
   })
@@ -237,7 +239,28 @@ export function TodayPage() {
               <UpdatedAt at={queue.dataUpdatedAt} refreshing={queue.isFetching} onRefresh={refreshAll} />
             </Box>
             <Box sx={{ flex: 1, overflowY: { lg: 'auto' } }}>
-              <QueuePanel board={queue.data} loading={queue.isPending} error={queue.error} onRetry={() => void queue.refetch()} />
+              <QueuePanel
+                board={queue.data}
+                loading={queue.isPending}
+                error={queue.error}
+                onRetry={() => void queue.refetch()}
+                renderWaitingAction={(item, firstInLine) =>
+                  firstInLine ? null : (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      startIcon={<VerticalAlignTopRounded />}
+                      sx={{ whiteSpace: 'nowrap' }}
+                      onClick={() =>
+                        openReason({ kind: 'moveUp', appointmentId: item.appointmentId, patientName: item.patientName, doctorName: item.doctorName })
+                      }
+                      aria-label={t('moveUp.buttonFor', { name: item.patientName })}
+                    >
+                      {t('moveUp.button')}
+                    </Button>
+                  )
+                }
+              />
             </Box>
           </Paper>
         </Box>

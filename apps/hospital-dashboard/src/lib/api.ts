@@ -198,6 +198,11 @@ export function markNoShow(appointmentId: string, reason: string): Promise<Appoi
   return request(`/appointments/${encodeURIComponent(appointmentId)}/no-show`, { method: 'POST', body: { reason } })
 }
 
+/** To the front of their doctor's line, with a reason (KAN-55). */
+export function movePatientUp(appointmentId: string, reason: string): Promise<Appointment> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/move-up`, { method: 'POST', body: { reason } })
+}
+
 export function getClinicQueue(clinicId: string): Promise<QueueBoard> {
   return request(`/clinics/${encodeURIComponent(clinicId)}/queue`)
 }

@@ -1164,14 +1164,52 @@ paths:
         '409':
           $ref: '#/components/responses/InvalidTransition'
 
+  /appointments/{appointmentId}/move-up:
+    post:
+      tags: [Queue]
+      summary: Move a waiting patient to the front of their doctor's line, with a reason
+      description: |
+        Receptionist of the appointment's clinic (KAN-55). The patient becomes next in their own
+        doctor's line in this clinic; if several were moved up, the latest move is first. The reason
+        is audited and shown on the queue board. Only while `CHECKED_IN` (`409 INVALID_TRANSITION`
+        otherwise, also when the doctor called them in meanwhile).
+      operationId: movePatientUp
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Moved to the front
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
   /clinics/{clinicId}/queue:
     get:
       tags: [Queue]
       summary: Queue board for a clinic
       description: |
         Receptionists and doctors assigned to this clinic. Who is waiting and who is with the doctor,
-        for every doctor of the clinic. Each doctor has their own line: their own waiting patients, in
-        check-in order. No medical details.
+        for every doctor of the clinic. Each doctor has their own line: their own waiting patients,
+        those moved to the front first (latest move first), then in check-in order. No medical details.
       operationId: getClinicQueue
       x-service: core
       x-roles: [RECEPTIONIST, DOCTOR]
@@ -1238,7 +1276,8 @@ paths:
       tags: [Queue]
       summary: Call the next patient (CHECKED_IN → IN_CONSULTATION)
       description: |
-        Calls the earliest checked-in patient booked with the calling doctor in this clinic. The doctor
+        Calls the first patient in the calling doctor's line in this clinic: anyone moved up (KAN-55),
+        otherwise the earliest checked in. The doctor
         must be assigned to the clinic (`404` otherwise) and sees one patient at a time, in any clinic.
       operationId: callNextPatient
       x-service: core
@@ -3471,6 +3510,13 @@ components:
         startedAt:
           type: [string, 'null']
           format: date-time
+        movedUpAt:
+          type: [string, 'null']
+          format: date-time
+          description: When a receptionist moved this patient to the front of their doctor's line (KAN-55)
+        moveUpReason:
+          type: [string, 'null']
+          description: The reason they gave. Null if never moved
 
     QueueBoard:
       type: object
@@ -3480,7 +3526,7 @@ components:
           type: string
           format: uuid
         waiting:
-          description: CHECKED_IN, earliest check-in first
+          description: CHECKED_IN, those moved up first (latest move first), then earliest check-in first
           type: array
           items:
             $ref: '#/components/schemas/QueueItem'
@@ -3503,8 +3549,8 @@ components:
           type: [integer, 'null']
           minimum: 0
           description: |
-            Patients waiting for the same doctor in the same clinic who checked in earlier.
-            Only while CHECKED_IN; `null` otherwise
+            Patients waiting for the same doctor in the same clinic who are ahead in line: those moved
+            up (KAN-55), then those who checked in earlier. Only while CHECKED_IN; `null` otherwise
         estimatedWaitMinutes:
           type: [integer, 'null']
           minimum: 0
@@ -4050,6 +4096,7 @@ components:
         - APPOINTMENT_CANCELLED
         - CHECK_IN
         - NO_SHOW
+        - QUEUE_MOVED
         - VISIT_STARTED
         - VISIT_COMPLETED
         - RECORD_VIEWED

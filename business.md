@@ -101,6 +101,7 @@ Only these moves are allowed. For example, a visit can't be completed before it 
 
 - **Check-in:** a receptionist of the appointment's clinic checks the patient in. Only on the appointment's own day (Cairo time), at any time that day, even after the slot has ended, so late arrivals are still seen. Any other day is refused.
 - **Queue:** each doctor has their own line in a clinic: the patients booked with them who are checked in there, in check-in order (not slot order). A patient booked with one doctor is never called by another.
+  - **Moving a patient up (KAN-55):** a receptionist of the clinic can move a waiting patient to the front of their own doctor's line, with a required reason (for example, they feel unwell). They become next; if several are moved up, the latest move goes first. The move and its reason go in the audit log, and the queue board shows "moved to the front" with the reason. Doctors and patients can't move anyone. Only a waiting (`CHECKED_IN`) patient can be moved.
   - The doctor calls the next patient in their own line. A doctor sees one patient at a time, in any clinic: they finish the current visit before calling the next one. Pressing "call next" twice at once calls one patient.
   - Only the appointment's own doctor completes the visit.
   - The patient sees how many people are ahead of them in the same doctor's line, and an estimated wait. The estimate is always labelled as an estimate.
