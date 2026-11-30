@@ -117,12 +117,11 @@
     "INVALID_CREDENTIALS": "البريد الإلكتروني وكلمة المرور لا يطابقان حساب موظف نشطًا.",
     "PHONE_NOT_VERIFIED": "لم يتم التحقق من رقم الهاتف هذا بعد.",
     "INVALID_TRANSITION": "لم تعد هذه الخطوة ممكنة. تم تحديث القائمة.",
-    "AI_UNAVAILABLE": "المساعد غير متاح مؤقتًا. حاول مرة أخرى لاحقًا.",
+    "AI_UNAVAILABLE": "المساعد غير متاح الآن. كل ما عداه في وصلة يعمل بشكل طبيعي؛ حاول مرة أخرى بعد دقائق.",
     "INTERNAL": "حدث خطأ من جهتنا. حاول مرة أخرى بعد قليل.",
     "NETWORK": "تعذّر الوصول إلى الخادم. تحقق من الاتصال وحاول مرة أخرى.",
     "FILE_TOO_LARGE": "حجم الملف أكبر من 10 ميجابايت. اختر ملفًا أصغر.",
     "FILE_TYPE_NOT_ALLOWED": "يمكن إرسال ملفات PDF أو JPEG أو PNG فقط.",
-    "AI_UNAVAILABLE": "المساعد غير متاح الآن. كل ما عداه في وصلة يعمل بشكل طبيعي؛ حاول مرة أخرى بعد دقائق.",
     "PHONE_TAKEN": "يوجد حساب بهذا الرقم بالفعل.",
     "EMAIL_TAKEN": "يوجد حساب بهذا البريد بالفعل.",
     "SLOT_TAKEN": "حجز شخص آخر هذا الموعد للتو. اختر موعدًا آخر.",
@@ -174,7 +173,8 @@
     "finishAnyway": "إنهاء على أي حال",
     "cancel": "إلغاء",
     "close": "إغلاق الزيارة",
-    "tabFollowUp": "المتابعة"
+    "tabFollowUp": "المتابعة",
+    "tabDocuments": "المستندات"
   },
   "notes": {
     "clinical": "الملاحظات الطبية",
@@ -596,7 +596,9 @@
       "DEPARTMENT_CHANGED": "تغيير قسم",
       "CLINIC_CHANGED": "تغيير عيادة",
       "CLINIC_STAFF_CHANGED": "تغيير فريق عيادة",
-      "OTHER": "أخرى"
+      "OTHER": "أخرى",
+      "DOCUMENT_ISSUED": "إصدار مستند",
+      "TEMPLATE_CHANGED": "تغيير قالب مستند"
     }
   },
   "walkIn": {
@@ -707,5 +709,47 @@
     "request": "طلب متابعة",
     "updated": "تم تحديث متابعة {{name}}.",
     "requested": "تم طلب متابعة لـ {{name}}."
+  },
+  "documents": {
+    "kind": {
+      "PRESCRIPTION": "وصفة طبية",
+      "MEDICAL_REPORT": "تقرير طبي",
+      "SICK_NOTE": "إجازة مرضية"
+    },
+    "notYet": "يمكنك إصدار المستندات بعد دخول المريض إليك.",
+    "issueTitle": "إصدار مستند",
+    "kindLabel": "النوع",
+    "template": "البدء من",
+    "blank": "صفحة فارغة",
+    "noTemplates": "لا توجد قوالب من هذا النوع بعد.",
+    "title": "العنوان",
+    "body": "النص",
+    "bodyHint": "عدّله لهذا المريض قبل الإصدار. لا يمكن تغييره بعد الإصدار.",
+    "required": "املأ هذا الحقل.",
+    "issueAndPrint": "إصدار وطباعة",
+    "issuing": "جارٍ الإصدار…",
+    "issued": "تم إصدار «{{title}}» لـ {{name}}.",
+    "saveAsTemplate": "حفظ كقالب جديد",
+    "manage": "إدارة قوالبي",
+    "manageTitle": "قوالبي",
+    "manageIntro": "أنت فقط ترى قوالبك وتستخدمها. تغيير قالب أو حذفه لا يغيّر المستندات الصادرة.",
+    "noTemplatesYet": "ليس لديك قوالب بعد.",
+    "addTemplate": "إضافة قالب",
+    "saveTemplate": "حفظ القالب",
+    "templateSaved": "تم حفظ القالب «{{title}}».",
+    "templateDeleted": "تم حذف القالب «{{title}}».",
+    "edit": "تعديل",
+    "editNamed": "تعديل {{title}}",
+    "delete": "حذف",
+    "deleteNamed": "حذف {{title}}",
+    "close": "إغلاق",
+    "issuedTitle": "الصادر في هذه الزيارة",
+    "none": "لم يُصدَر شيء بعد.",
+    "print": "طباعة",
+    "printNamed": "طباعة {{title}}",
+    "printPatient": "المريض",
+    "printDate": "تاريخ الإصدار",
+    "printDoctor": "الطبيب",
+    "printSignature": "التوقيع والختم"
   }
 }

@@ -32,6 +32,11 @@ export type WalkInTicket = Schemas['WalkInTicket']
 export type FollowUp = Schemas['FollowUp']
 export type FollowUpRequest = Schemas['FollowUpRequest']
 export type DoctorToDo = Schemas['DoctorToDo']
+export type DocumentKind = Schemas['DocumentKind']
+export type DocumentTemplate = Schemas['DocumentTemplate']
+export type DocumentTemplateRequest = Schemas['DocumentTemplateRequest']
+export type IssuedDocument = Schemas['IssuedDocument']
+export type IssueDocumentRequest = Schemas['IssueDocumentRequest']
 
 // Admin screens: staff (auth service), hospital setup, statistics and the audit log (core).
 export type StaffMember = Schemas['StaffMember']
@@ -289,6 +294,34 @@ export async function getFollowUp(appointmentId: string): Promise<FollowUp | nul
 /** Asks the patient to come back in about `weeks` weeks; changes the request while it is still pending. */
 export function requestFollowUp(appointmentId: string, body: FollowUpRequest): Promise<FollowUp> {
   return request(`/appointments/${encodeURIComponent(appointmentId)}/follow-up`, { method: 'PUT', body })
+}
+
+// ---- documents (KAN-57)
+
+/** The calling doctor's own templates. */
+export function listDocumentTemplates(): Promise<DocumentTemplate[]> {
+  return request('/doctors/me/document-templates')
+}
+
+export function createDocumentTemplate(body: DocumentTemplateRequest): Promise<DocumentTemplate> {
+  return request('/doctors/me/document-templates', { method: 'POST', body })
+}
+
+export function updateDocumentTemplate(templateId: string, body: DocumentTemplateRequest): Promise<DocumentTemplate> {
+  return request(`/doctors/me/document-templates/${encodeURIComponent(templateId)}`, { method: 'PUT', body })
+}
+
+export function deleteDocumentTemplate(templateId: string): Promise<void> {
+  return request(`/doctors/me/document-templates/${encodeURIComponent(templateId)}`, { method: 'DELETE' })
+}
+
+/** The documents issued in a visit, newest first. */
+export function listVisitDocuments(appointmentId: string): Promise<IssuedDocument[]> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/documents`)
+}
+
+export function issueVisitDocument(appointmentId: string, body: IssueDocumentRequest): Promise<IssuedDocument> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/documents`, { method: 'POST', body })
 }
 
 /** The latest notes, or null when none have been written yet (the API answers 404). */

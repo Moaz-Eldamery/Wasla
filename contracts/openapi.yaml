@@ -51,6 +51,7 @@ tags:
   - name: Schedules
   - name: Walk-ins
   - name: Follow-ups
+  - name: Documents
   - name: Queue
   - name: Journey
   - name: Visit notes
@@ -1436,6 +1437,168 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FollowUp'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /doctors/me/document-templates:
+    get:
+      tags: [Documents]
+      summary: The calling doctor's document templates
+      description: Only the doctor's own templates (KAN-57), by kind, then title.
+      operationId: listDocumentTemplates
+      x-service: core
+      x-roles: [DOCTOR]
+      responses:
+        '200':
+          description: The templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Documents]
+      summary: Add a template
+      description: A reusable prescription, medical report or sick note for the calling doctor only. Audited.
+      operationId: createDocumentTemplate
+      x-service: core
+      x-roles: [DOCTOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentTemplateRequest'
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /doctors/me/document-templates/{templateId}:
+    parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [Documents]
+      summary: Change a template
+      description: Only the doctor's own; another doctor's template is `404`. Documents already issued from it don't change.
+      operationId: updateDocumentTemplate
+      x-service: core
+      x-roles: [DOCTOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentTemplateRequest'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Documents]
+      summary: Delete a template
+      description: Only the doctor's own. Documents already issued from it keep their text.
+      operationId: deleteDocumentTemplate
+      x-service: core
+      x-roles: [DOCTOR]
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /appointments/{appointmentId}/documents:
+    get:
+      tags: [Documents]
+      summary: The documents issued in a visit
+      description: Only the visit's own doctor, newest first.
+      operationId: listVisitDocuments
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: The documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IssuedDocument'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Documents]
+      summary: Issue a document
+      description: |
+        Saves the finished text on the visit (KAN-57), usually started from one of the doctor's templates.
+        Only the visit's own doctor, once the visit is `IN_CONSULTATION` or `COMPLETED`. An issued document
+        is never changed or deleted. Audited (without the text).
+      operationId: issueVisitDocument
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueDocumentRequest'
+      responses:
+        '201':
+          description: Issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedDocument'
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -3383,6 +3546,82 @@ components:
         peopleAhead:
           type: integer
 
+    # ---- documents (KAN-57)
+    DocumentKind:
+      type: string
+      enum: [PRESCRIPTION, MEDICAL_REPORT, SICK_NOTE]
+    DocumentTemplateRequest:
+      type: object
+      required: [kind, title, body]
+      properties:
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+    DocumentTemplate:
+      type: object
+      required: [id, kind, title, body, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        title:
+          type: string
+        body:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    IssueDocumentRequest:
+      allOf:
+        - $ref: '#/components/schemas/DocumentTemplateRequest'
+        - type: object
+          properties:
+            templateId:
+              type: string
+              format: uuid
+              description: The template it started from; must be one of the doctor's own
+    IssuedDocument:
+      type: object
+      required: [id, appointmentId, kind, title, body, templateId, issuedBy, issuedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        appointmentId:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        title:
+          type: string
+        body:
+          type: string
+        templateId:
+          type: [string, 'null']
+          format: uuid
+          description: Null if typed from scratch, or if its template was deleted since
+        issuedBy:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        issuedAt:
+          type: string
+          format: date-time
+
     # ---- follow-ups and the doctor's to-do list
     FollowUpRequest:
       type: object
@@ -4140,6 +4379,8 @@ components:
         - CLINIC_STAFF_CHANGED
         - SCHEDULE_CHANGED
         - FOLLOW_UP_REQUESTED
+        - DOCUMENT_ISSUED
+        - TEMPLATE_CHANGED
         - OTHER
       description: What happened, grouped from the dotted names the services store (`auth.login`,
         `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record

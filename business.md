@@ -137,6 +137,13 @@ Only these moves are allowed. For example, a visit can't be completed before it 
 - **The patient only sees a result after the doctor releases it.** Before that they see "waiting for review", with no content.
 - On the phone, a released result is downloaded with the patient's session and saved only in the app's private cache. The patient can open it or share the file themselves. Saved results are deleted from the phone when the session ends (logout or expired session).
 
+## Documents: prescriptions, medical reports and sick notes (KAN-57)
+- Each doctor keeps their **own templates** (kind, title and text, up to 10,000 characters). Only that doctor sees, changes or deletes them; another doctor's template is "not found".
+- In a visit, the visit's own doctor picks a kind, optionally starts from one of their templates, edits the text for this patient and issues it, while the visit is `IN_CONSULTATION` or `COMPLETED`. They can also save the text as a new template.
+- An issued document is a **copy** of the text at that moment, saved on the visit with who issued it and when. It is never changed or deleted, and changing or deleting the template later doesn't touch it.
+- The website prints it on its own page: the kind, title, patient's name, date, doctor and the text, with a line for the signature and stamp.
+- Issuing and template changes are audited, without the text. Patients don't see issued documents in the app yet; that comes later.
+
 ## Visit notes
 - Doctors write and edit notes for a visit. Every edit keeps the previous version.
 - Each version has the doctor's clinical notes and a separate short summary for the patient. The patient only ever sees the summary, once the visit is completed. The clinical notes are never shown to the patient.

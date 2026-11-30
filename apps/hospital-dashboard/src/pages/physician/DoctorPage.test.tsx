@@ -258,4 +258,77 @@ describe('Doctor: to-do list and follow-ups', () => {
     expect(JSON.parse(put!.init.body as string)).toEqual({ weeks: 4, note: 'Bring the scan' })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Update follow-up' })).toBeInTheDocument())
   })
+
+  it('issues a sick note from a template, edited for this patient, and prints it (KAN-57)', async () => {
+    const mona = appointment('10:00', 'Mona Adel', 'IN_CONSULTATION')
+    const template = { id: 'tpl-1', kind: 'SICK_NOTE', title: 'Rest at home', body: 'Rest for 2 days.', updatedAt: NOW.toISOString() }
+    const issued: unknown[] = []
+    const calls = doctorGateway([mona], {
+      'GET /doctors/me/document-templates': () => ({ body: [template] }),
+      [`GET /appointments/${mona.id}/documents`]: () => ({ body: issued }),
+      [`POST /appointments/${mona.id}/documents`]: (_url, init) => {
+        const body = JSON.parse(String(init.body)) as Record<string, string>
+        const doc = { id: 'doc-1', appointmentId: mona.id, templateId: body.templateId ?? null, issuedBy: { id: doctor.id, name: doctor.name }, issuedAt: NOW.toISOString(), kind: body.kind, title: body.title, body: body.body }
+        issued.unshift(doc)
+        return { status: 201, body: doc }
+      },
+    })
+    const printed = { write: vi.fn(), close: vi.fn() }
+    const win = { document: printed, focus: vi.fn(), print: vi.fn() }
+    vi.stubGlobal('open', vi.fn(() => win))
+    renderDoctor()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('tab', { name: 'Documents' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Kind' }))
+    await user.click(await screen.findByRole('option', { name: 'Sick note' }))
+    await user.click(screen.getByRole('combobox', { name: 'Start from' }))
+    await user.click(await screen.findByRole('option', { name: 'Rest at home' }))
+    const text = screen.getByRole('textbox', { name: /^Text/ })
+    expect(text).toHaveValue('Rest for 2 days.')
+    await user.clear(text)
+    await user.type(text, 'Rest for 3 days. <no markup>')
+    await user.click(screen.getByRole('button', { name: 'Issue and print' }))
+
+    expect(await screen.findByText('“Rest at home” issued for Mona Adel.')).toBeInTheDocument()
+    const post = calls.find((c) => c.method === 'POST' && c.path === `/appointments/${mona.id}/documents`)
+    expect(JSON.parse(String(post!.init.body))).toEqual({ kind: 'SICK_NOTE', title: 'Rest at home', body: 'Rest for 3 days. <no markup>', templateId: 'tpl-1' })
+    // Printed on its own page, with the doctor's text escaped, never as markup.
+    expect(win.print).toHaveBeenCalled()
+    const html = String(printed.write.mock.calls[0][0])
+    expect(html).toContain('Mona Adel')
+    expect(html).toContain('Rest for 3 days. &lt;no markup&gt;')
+    // It's listed under the visit and can be printed again.
+    expect(await screen.findByRole('button', { name: 'Print Rest at home' })).toBeInTheDocument()
+  })
+
+  it('adds a template from the template manager (KAN-57)', async () => {
+    const mona = appointment('10:00', 'Mona Adel', 'IN_CONSULTATION')
+    const templates: unknown[] = []
+    const calls = doctorGateway([mona], {
+      'GET /doctors/me/document-templates': () => ({ body: templates }),
+      [`GET /appointments/${mona.id}/documents`]: () => ({ body: [] }),
+      'POST /doctors/me/document-templates': (_url, init) => {
+        const tpl = { id: 'tpl-new', updatedAt: NOW.toISOString(), ...(JSON.parse(String(init.body)) as object) }
+        templates.push(tpl)
+        return { status: 201, body: tpl }
+      },
+    })
+    renderDoctor()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('tab', { name: 'Documents' }))
+    await user.click(await screen.findByRole('button', { name: 'Manage my templates' }))
+    const dialog = await screen.findByRole('dialog', { name: 'My templates' })
+    expect(within(dialog).getByText('You have no templates yet.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Add a template' }))
+    await user.type(within(dialog).getByRole('textbox', { name: /^Title/ }), 'Paracetamol')
+    await user.type(within(dialog).getByRole('textbox', { name: /^Text/ }), 'Paracetamol 500 mg, every 8 hours.')
+    await user.click(within(dialog).getByRole('button', { name: 'Save template' }))
+
+    expect(await screen.findByText('Template “Paracetamol” saved.')).toBeInTheDocument()
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/doctors/me/document-templates')
+    expect(JSON.parse(String(post!.init.body))).toEqual({ kind: 'PRESCRIPTION', title: 'Paracetamol', body: 'Paracetamol 500 mg, every 8 hours.' })
+    expect(await within(dialog).findByRole('button', { name: 'Edit Paracetamol' })).toBeInTheDocument()
+  })
 })

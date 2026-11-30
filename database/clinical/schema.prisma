@@ -79,6 +79,8 @@ model Account {
   testsReleased      TestOrder[]        @relation("TestReleasedBy")
   resultFilesUploads TestResultFile[]
   auditEntries       AuditLog[]
+  documentTemplates  DocumentTemplate[]
+  documentsIssued    IssuedDocument[]
 
   @@map("accounts")
   @@schema("auth")
@@ -279,6 +281,7 @@ model Appointment {
   testOrders        TestOrder[]
   followUpRequested FollowUpRequest?   @relation("FollowUpFrom")
   followUpBooking   FollowUpRequest?   @relation("FollowUpBooked")
+  documents         IssuedDocument[]
 
   @@index([patientId])
   @@index([slotId])
@@ -420,5 +423,54 @@ model OutboxEvent {
 
   @@index([publishedAt, id])
   @@map("outbox_events")
+  @@schema("core")
+}
+
+// KAN-57: what kind of document a template or an issued document is.
+enum DocumentKind {
+  PRESCRIPTION
+  MEDICAL_REPORT
+  SICK_NOTE
+
+  @@schema("core")
+}
+
+// KAN-57: a doctor's own reusable text for a prescription, medical report or
+// sick note. Only that doctor sees or uses it.
+model DocumentTemplate {
+  id        String       @id @default(uuid()) @db.Uuid
+  doctorId  String       @map("doctor_id") @db.Uuid
+  kind      DocumentKind
+  title     String
+  body      String
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  doctor Account          @relation(fields: [doctorId], references: [id])
+  issued IssuedDocument[]
+
+  @@index([doctorId, kind])
+  @@map("document_templates")
+  @@schema("core")
+}
+
+// KAN-57: a document the visit's doctor issued. A copy of the text at the
+// time, so changing or deleting the template never changes it. Never updated.
+model IssuedDocument {
+  id            String       @id @default(uuid()) @db.Uuid
+  appointmentId String       @map("appointment_id") @db.Uuid
+  kind          DocumentKind
+  title         String
+  body          String
+  templateId    String?      @map("template_id") @db.Uuid
+  issuedById    String       @map("issued_by_id") @db.Uuid
+  issuedAt      DateTime     @default(now()) @map("issued_at") @db.Timestamptz(3)
+
+  appointment Appointment       @relation(fields: [appointmentId], references: [id])
+  template    DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  issuedBy    Account           @relation(fields: [issuedById], references: [id])
+
+  @@index([appointmentId, issuedAt])
+  @@map("issued_documents")
   @@schema("core")
 }

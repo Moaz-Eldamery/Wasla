@@ -1,3 +1,8 @@
+## 2026-11-30 22:24 +0200 · Moaz Mohamed
+Changes: none
+
+> nvm claude continue the tasks you were doing as we agreed on before. dont forget to update teh jira as well
+
 ## 2026-11-30 22:11 +0200 · Moaz Mohamed
 Changes: none
 

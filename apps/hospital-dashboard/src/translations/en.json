@@ -117,12 +117,11 @@
     "INVALID_CREDENTIALS": "That email and password don't match an active staff account.",
     "PHONE_NOT_VERIFIED": "This phone number hasn't been verified yet.",
     "INVALID_TRANSITION": "That step isn't possible any more. The list has been refreshed.",
-    "AI_UNAVAILABLE": "The assistant is temporarily unavailable. Try again shortly.",
+    "AI_UNAVAILABLE": "The assistant is unavailable right now. Everything else in Wasla keeps working; try again in a few minutes.",
     "INTERNAL": "Something went wrong on our side. Try again in a moment.",
     "NETWORK": "The server can't be reached. Check the connection and try again.",
     "FILE_TOO_LARGE": "The file is over 10 MB. Choose a smaller file.",
     "FILE_TYPE_NOT_ALLOWED": "Only PDF, JPEG or PNG files can be sent.",
-    "AI_UNAVAILABLE": "The assistant is unavailable right now. Everything else in Wasla keeps working; try again in a few minutes.",
     "PHONE_TAKEN": "This phone number already has an account.",
     "EMAIL_TAKEN": "This work email already has an account.",
     "SLOT_TAKEN": "Someone else just booked that time. Pick another one.",
@@ -174,7 +173,8 @@
     "finishAnyway": "Finish anyway",
     "cancel": "Cancel",
     "close": "Close visit",
-    "tabFollowUp": "Follow-up"
+    "tabFollowUp": "Follow-up",
+    "tabDocuments": "Documents"
   },
   "notes": {
     "clinical": "Clinical notes",
@@ -596,7 +596,9 @@
       "DEPARTMENT_CHANGED": "Department changed",
       "CLINIC_CHANGED": "Clinic changed",
       "CLINIC_STAFF_CHANGED": "Clinic staff changed",
-      "OTHER": "Other"
+      "OTHER": "Other",
+      "DOCUMENT_ISSUED": "Document issued",
+      "TEMPLATE_CHANGED": "Document template changed"
     }
   },
   "walkIn": {
@@ -707,5 +709,47 @@
     "request": "Request follow-up",
     "updated": "Follow-up for {{name}} updated.",
     "requested": "Follow-up requested for {{name}}."
+  },
+  "documents": {
+    "kind": {
+      "PRESCRIPTION": "Prescription",
+      "MEDICAL_REPORT": "Medical report",
+      "SICK_NOTE": "Sick note"
+    },
+    "notYet": "You can issue documents once the patient is with you.",
+    "issueTitle": "Issue a document",
+    "kindLabel": "Kind",
+    "template": "Start from",
+    "blank": "A blank page",
+    "noTemplates": "No templates of this kind yet.",
+    "title": "Title",
+    "body": "Text",
+    "bodyHint": "Edit it for this patient before issuing. Once issued it can’t be changed.",
+    "required": "Fill this in.",
+    "issueAndPrint": "Issue and print",
+    "issuing": "Issuing…",
+    "issued": "“{{title}}” issued for {{name}}.",
+    "saveAsTemplate": "Save as a new template",
+    "manage": "Manage my templates",
+    "manageTitle": "My templates",
+    "manageIntro": "Only you see and use your templates. Changing or deleting one never changes documents already issued.",
+    "noTemplatesYet": "You have no templates yet.",
+    "addTemplate": "Add a template",
+    "saveTemplate": "Save template",
+    "templateSaved": "Template “{{title}}” saved.",
+    "templateDeleted": "Template “{{title}}” deleted.",
+    "edit": "Edit",
+    "editNamed": "Edit {{title}}",
+    "delete": "Delete",
+    "deleteNamed": "Delete {{title}}",
+    "close": "Close",
+    "issuedTitle": "Issued in this visit",
+    "none": "Nothing issued yet.",
+    "print": "Print",
+    "printNamed": "Print {{title}}",
+    "printPatient": "Patient",
+    "printDate": "Issued",
+    "printDoctor": "Doctor",
+    "printSignature": "Signature and stamp"
   }
 }

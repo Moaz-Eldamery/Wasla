@@ -269,6 +269,37 @@ What the patient sees at each stage of a visit. Data, not code: change the text 
 | next_step_en | text | no | |
 | location | JourneyLocation | no | where the "go here" location comes from |
 
+### core.document_templates
+A doctor's own reusable text (KAN-57). Only that doctor sees or uses it.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| doctor_id | uuid | no | → `auth.accounts.id`, the owner |
+| kind | DocumentKind | no | |
+| title | text | no | 1 to 120 characters (checked by the API) |
+| body | text | no | 1 to 10,000 characters (checked by the API) |
+| created_at | timestamptz | no | default now |
+| updated_at | timestamptz | no | |
+
+Index: (`doctor_id`, `kind`).
+
+### core.issued_documents
+A document a doctor issued in a visit (KAN-57): a copy of the finished text, never changed.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| appointment_id | uuid | no | → `core.appointments.id` |
+| kind | DocumentKind | no | |
+| title | text | no | |
+| body | text | no | |
+| template_id | uuid | yes | → `core.document_templates.id` (`ON DELETE SET NULL`); the template it started from |
+| issued_by_id | uuid | no | → `auth.accounts.id`, the visit's doctor |
+| issued_at | timestamptz | no | default now |
+
+Index: (`appointment_id`, `issued_at`). Raw SQL in `20261130223000_document_templates`: `wasla_core` has no `UPDATE` or `DELETE` on this table, so an issued document can only be added.
+
 ### core.audit_log
 Who did what, when. Append-only.
 
@@ -349,6 +380,7 @@ The `wasla_ai` runtime role has `SELECT`, `INSERT`, and `UPDATE` on these two ta
 | JourneyStageCode | core | `BOOKED`, `CHECKED_IN`, `WITH_DOCTOR`, `TEST_ORDERED`, `RESULT_READY`, `DONE` |
 | JourneyLocation | core | `APPOINTMENT_CLINIC`, `TEST_CLINIC`, `NONE` |
 | AuditOutcome | core | `SUCCESS`, `DENIED`, `FAILED` |
+| DocumentKind | core | `PRESCRIPTION`, `MEDICAL_REPORT`, `SICK_NOTE` |
 
 ## Raw SQL in the first migration
 
@@ -365,6 +397,7 @@ Prisma can't express these, so they are written by hand at the end of `database/
 
 - `20261106152244_staff_email_login`: checks `accounts_login_identifier` and `accounts_email_lowercase` on `auth.accounts` (see that table). It also gives staff accounts that existed before it a placeholder email, `staff-<id>@wasla.invalid`, to be replaced with the person's real work email.
 - `20261124133000_schedules_walk_ins_follow_ups`: check `slots_status_reason` on `core.slots` (see that table).
+- `20261130223000_document_templates`: revokes `UPDATE` and `DELETE` on `core.issued_documents` from `wasla_core`.
 
 ## Not drafted yet
 
