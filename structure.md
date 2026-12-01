@@ -59,6 +59,7 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 ├── README.md                    how to run, test and mock the system
 ├── start.sh                     one command for anyone: checks the tools, completes .env, gets the local AI
 │                                models, starts everything, loads demo data and AI data, opens both apps
+│                                (patient app in the browser, iPhone simulator, Android emulator or phone)
 ├── dev.sh                       one command to run the backend (Docker), the website and the patient app
 ├── package.json                 pnpm workspace root: lint, test, build, mock, db:migrate, db:seed scripts
 ├── .nvmrc                       Node version for everyone and CI (24 LTS)

@@ -12,7 +12,10 @@ Hospital visit app: a patient mobile app, a staff website and the backend behind
 ## Start here: one command for everything
 
 ```sh
-./start.sh          # macOS, Linux, or Git Bash on Windows
+./start.sh            # macOS, Linux, or Git Bash on Windows: the patient app in the browser
+./start.sh --ios      # the patient app in the iPhone simulator (macOS with Xcode)
+./start.sh --android  # the patient app in the Android emulator (Android Studio + a virtual device)
+./start.sh --phone    # the patient app on your own phone (Expo Go, scan the QR code)
 ```
 
 It checks Docker, Node and pnpm (and starts Docker if it isn't running), creates or completes `.env`, gets the free local AI models through Ollama (a few GB the first time), builds and starts the backend, loads the demo hospital, the chatbot's knowledge base and the wait-time model, then opens the staff website and the patient app in your browser. Run it again any time: every step is skipped when it's already done. `./start.sh --no-ai` skips the AI models (the AI features then say they're unavailable; everything else works). If the build says Docker was refused a download, run `docker logout ghcr.io` (an expired saved login) and start again.
@@ -24,6 +27,8 @@ It checks Docker, Node and pnpm (and starts Docker if it isn't running), creates
 ./dev.sh --web    # same, but the patient app opens in the browser
 ./dev.sh --mock   # no Docker: both frontends use the mock API
 ./dev.sh --phone  # the patient app on your own phone (see below)
+./dev.sh --ios    # the patient app in the iPhone simulator
+./dev.sh --android  # the patient app in the Android emulator
 ```
 
 The website is on http://localhost:5173. The frontends call the gateway on the `GATEWAY_PORT` from `.env` (change it if another program uses 8080). Ctrl+C stops the website and the app; the Docker stack keeps running (`docker compose down` stops it). On Windows, run it from Git Bash.

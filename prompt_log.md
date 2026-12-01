@@ -1,3 +1,8 @@
+## 2026-12-01 12:56 +0200 · NourElghaly
+Changes: 2026-12-01 12:59
+
+> is there a way to run the react expo phone emulator from the ./start.sh command?
+
 ## 2026-12-01 12:51 +0200 · NourElghaly
 Changes: 2026-12-01 12:55
 

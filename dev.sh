@@ -8,6 +8,8 @@
 #   ./dev.sh --phone  the patient app on a real phone (Expo Go, same network).
 #                     The app finds this computer from the address it was
 #                     loaded from. Set LAN_IP=... to force the QR code's address.
+#   ./dev.sh --ios    the patient app in the iPhone simulator (macOS with Xcode)
+#   ./dev.sh --android  the patient app in the Android emulator (Android Studio)
 #
 # Ctrl+C stops the website, the app and the mock. The Docker stack keeps
 # running; stop it with `docker compose down`.
@@ -23,7 +25,9 @@ for arg in "$@"; do
     --web) APP_MODE=web ;;
     --mock) USE_MOCK=1 ;;
     --phone) APP_MODE=start; USE_PHONE=1 ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    --ios) APP_MODE=ios ;;
+    --android) APP_MODE=android ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)" >&2; exit 1 ;;
   esac
 done

@@ -1,3 +1,8 @@
+## 2026-12-01 12:59 +0200 · NourElghaly
+Prompt: 2026-12-01 12:56 · NourElghaly
+What: ./start.sh and ./dev.sh can now open the patient app in a phone simulator: --ios (iPhone simulator; needs macOS with Xcode) and --android (Android emulator; needs Android Studio with a virtual device), and start.sh passes --phone through too. start.sh checks the tools first and says how to install what's missing. Checked on this Mac: ./start.sh --ios booted the iPhone 16 Plus simulator, installed and opened the patient app on its login screen, and the backend answers on the address the simulator uses. Android wasn't run (Android Studio isn't installed here); its missing-tools message was.
+Files: start.sh, dev.sh, README.md, structure.md
+
 ## 2026-12-01 12:55 +0200 · NourElghaly
 Prompt: 2026-12-01 12:51 · NourElghaly
 What: New ./start.sh, one command for anyone to run all of Wasla on macOS, Linux or Windows (Git Bash): checks Docker, Node and pnpm and starts Docker if needed, creates .env or adds the settings it's missing, gets the local AI models through Ollama, builds and starts the backend, runs the AI database's one-time permission fix only when the migrations can't reach it yet, loads the demo data, the knowledge base and (once) the wait-time model, then opens the website and the patient app via ./dev.sh --web. Explains an expired ghcr.io login instead of changing it. Also: auth and core now accept the patient app on port 8082 as well as 8081 by default (Expo moves to 8082 when 8081 is taken). Testing the script found that re-running the permission fix clears the AI service's table grants; the script now runs it only when needed, the grants on this machine were restored, and the AI database README warns about it.

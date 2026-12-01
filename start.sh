@@ -3,23 +3,30 @@
 #
 #   ./start.sh            set everything up, then open the staff website and the
 #                         patient app in your browser
+#   ./start.sh --ios      the patient app in the iPhone simulator instead
+#                         (macOS with Xcode)
+#   ./start.sh --android  the patient app in the Android emulator instead
+#                         (Android Studio with a virtual device)
+#   ./start.sh --phone    the patient app on your own phone (Expo Go, scan the QR)
 #   ./start.sh --no-ai    skip the local AI models (the AI features say they are
 #                         unavailable; everything else works)
 #
 # Safe to run again and again. It checks what's needed (Docker, Node, pnpm),
 # fills in .env, gets the free local AI models (Ollama), builds and starts the
 # backend in Docker, loads the demo data, the chatbot's knowledge base and the
-# wait-time model, then hands over to ./dev.sh --web. Ctrl+C stops the website
+# wait-time model, then hands over to ./dev.sh. Ctrl+C stops the website
 # and the app; the backend keeps running (`docker compose down` stops it).
 set -euo pipefail
 
 cd "$(dirname "$0")"
 
 SKIP_AI=0
+APP=--web
 for arg in "$@"; do
   case "$arg" in
     --no-ai) SKIP_AI=1 ;;
-    -h|--help) sed -n '2,13p' "$0"; exit 0 ;;
+    --ios|--android|--phone|--web) APP=$arg ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)" >&2; exit 1 ;;
   esac
 done
@@ -65,6 +72,30 @@ if ! command -v pnpm >/dev/null; then
   corepack enable >/dev/null 2>&1 || fail "Couldn't turn on pnpm. Run 'corepack enable' (as administrator on Windows), then run this again."
 fi
 note "Docker, Node $(node -v) and pnpm are ready."
+
+case "$APP" in
+  --ios)
+    [ "$OS" = mac ] || fail "The iPhone simulator only runs on a Mac. Use ./start.sh (browser) or --android."
+    xcrun simctl list devices available 2>/dev/null | grep -q iPhone \
+      || fail "The iPhone simulator needs Xcode: install it from the App Store, open it once, then run this again."
+    note "The iPhone simulator is ready."
+    ;;
+  --android)
+    SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}
+    [ -n "$SDK" ] || case "$OS" in
+      mac) SDK="$HOME/Library/Android/sdk" ;;
+      windows) SDK="${LOCALAPPDATA:-}/Android/Sdk" ;;
+      *) SDK="$HOME/Android/Sdk" ;;
+    esac
+    [ -x "$SDK/emulator/emulator" ] || [ -x "$SDK/emulator/emulator.exe" ] \
+      || fail "The Android emulator needs Android Studio (https://developer.android.com/studio). Install it, then create a virtual device (Device Manager), and run this again."
+    [ -n "$("$SDK/emulator/emulator" -list-avds 2>/dev/null)" ] \
+      || fail "Android Studio has no virtual device yet: open it, Device Manager, create one, then run this again."
+    export ANDROID_HOME="$SDK"
+    export PATH="$SDK/platform-tools:$SDK/emulator:$PATH"
+    note "The Android emulator is ready."
+    ;;
+esac
 
 # ------------------------------------------------------------------ 2. Docker running
 if ! docker info >/dev/null 2>&1; then
@@ -192,7 +223,12 @@ fi
 # ------------------------------------------------------------------ 6. the apps
 step "Opening the staff website and the patient app"
 note "Website: http://localhost:5173   (logins: README.md, password demo-password)"
-note "The patient app opens in your browser when Expo is ready."
+case "$APP" in
+  --ios) note "The patient app opens in the iPhone simulator when Expo is ready (the first time installs Expo Go there)." ;;
+  --android) note "The patient app opens in the Android emulator when Expo is ready (the first time installs Expo Go there)." ;;
+  --phone) note "Scan the QR code below with your phone (Expo Go app, same Wi-Fi)." ;;
+  *) note "The patient app opens in your browser when Expo is ready." ;;
+esac
 (wait_for 300 curl -sf -o /dev/null http://localhost:5173/ && open_url http://localhost:5173/) &
 
-exec ./dev.sh --web
+exec ./dev.sh "$APP"
