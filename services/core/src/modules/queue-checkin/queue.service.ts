@@ -94,6 +94,7 @@ export class QueueService {
       where: { id: appointmentId },
       select: {
         status: true,
+        slotId: true,
         slot: { select: { clinicId: true, startsAt: true } },
       },
     });
@@ -127,6 +128,7 @@ export class QueueService {
         'CHECKED_IN',
         { checkedInAt: now },
         'appointment.check_in',
+        appointment.slotId,
       ),
     );
     return this.appointments.view(appointmentId);
@@ -334,9 +336,10 @@ export class QueueService {
     to: AppointmentStatus,
     times: Prisma.AppointmentUpdateManyMutationInput,
     action: string,
+    expectedSlotId?: string,
   ): Promise<void> {
     const { count } = await tx.appointment.updateMany({
-      where: { id: appointmentId, status: from },
+      where: { id: appointmentId, status: from, ...(expectedSlotId ? { slotId: expectedSlotId } : {}) },
       data: { ...times, status: to },
     });
     if (count === 0) {

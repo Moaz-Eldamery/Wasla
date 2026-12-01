@@ -11,3 +11,5 @@ Check-in, call next, visit status, queue position, no-shows, the wait estimate.
 - `queue.controller.ts`: `POST /appointments/{id}/check-in`, `/appointments/{id}/no-show` (KAN-26), `/appointments/{id}/move-up` (KAN-55), `/clinics/{id}/walk-ins` (KAN-42), `/doctors/me/queue/call-next`, `/appointments/{id}/complete`, `GET /clinics/{id}/queue`, `/appointments/{id}/queue-position`.
 - `queue.views.ts`: the queue response shapes from the contract (including the walk-in ticket), and the Prisma select that loads a queue item.
 - `dto/queue.dto.ts`: the call-next, walk-in and reason (no-show, move up) request bodies, validated with class-validator.
+
+Check-in updates require both the expected BOOKED status and the original slot ID. A concurrent patient reschedule therefore cannot check a visit into another clinic/day using permissions and timing read from its old slot (KAN-25).

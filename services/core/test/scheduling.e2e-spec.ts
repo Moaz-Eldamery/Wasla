@@ -1,6 +1,6 @@
-// KAN-25: staff schedules and booking races against a real, migrated database.
+// KAN-25: staff schedules, patient changes and races against a real database.
 import { Test } from '@nestjs/testing';
-import type { INestApplication } from '@nestjs/common';
+import { Logger, type INestApplication } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -119,6 +119,578 @@ describe.skipIf(!enabled)(
       });
     const book = (f: Fixture, slotId: string) =>
       http().post('/appointments').set(f.pat).send({ slotId });
+
+    const cancel = (f: Fixture, id: string) =>
+      http().post(`/appointments/${id}/cancel`).set(f.pat);
+    const move = (f: Fixture, id: string, slotId: string) =>
+      http().post(`/appointments/${id}/reschedule`).set(f.pat).send({ slotId });
+
+    it('cancels until check-in, frees the slot, and keeps cancellation retries harmless', async () => {
+      const f = await fixture();
+      const other = await fixture();
+      const slot = await makeSlot(f);
+      const visit = await book(f, slot.id).expect(201);
+      await cancel(f, visit.body.id).expect(200);
+      expect(
+        (
+          await seed.appointment.findUniqueOrThrow({
+            where: { id: visit.body.id },
+          })
+        ).cancelledAt,
+      ).toBeInstanceOf(Date);
+      expect(
+        (await seed.slot.findUniqueOrThrow({ where: { id: slot.id } })).status,
+      ).toBe('OPEN');
+      const replacement = await book(other, slot.id).expect(201);
+      await cancel(f, visit.body.id).expect(200);
+      expect(
+        (
+          await seed.appointment.findUniqueOrThrow({
+            where: { id: replacement.body.id },
+          })
+        ).status,
+      ).toBe('BOOKED');
+      const history = await http()
+        .get('/me/appointments?when=past')
+        .set(f.pat)
+        .expect(200);
+      expect(history.body).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: visit.body.id, status: 'CANCELLED' }),
+        ]),
+      );
+      expect(
+        await seed.auditLog.count({
+          where: {
+            actorId: f.patient.id,
+            action: 'appointment.cancel',
+            outcome: 'SUCCESS',
+          },
+        }),
+      ).toBe(1);
+    });
+
+    it.each(['cancel', 'reschedule'])(
+      'allows a late BOOKED visit to %s after its original slot ended',
+      async (action) => {
+        const f = await fixture();
+        const old = await makeSlot(f, new Date(Date.now() - 86_400_000));
+        const visit = await seed.appointment.create({
+          data: { patientId: f.patient.id, slotId: old.id },
+        });
+        if (action === 'cancel') await cancel(f, visit.id).expect(200);
+        else {
+          const target = await makeSlot(f);
+          await move(f, visit.id, target.id).expect(200);
+          expect(
+            (
+              await seed.appointment.findUniqueOrThrow({
+                where: { id: visit.id },
+              })
+            ).slotId,
+          ).toBe(target.id);
+        }
+      },
+    );
+
+    it('retains the appointment ID and booking time, releases its old slot and updates both clinics', async () => {
+      const f = await fixture();
+      const other = await fixture();
+      const old = await makeSlot(f);
+      const target = await makeSlot(other);
+      const visit = await book(f, old.id).expect(201);
+      const moved = await move(
+        f,
+        visit.body.id,
+        target.id.toUpperCase(),
+      ).expect(200);
+      expect(moved.body).toMatchObject({
+        id: visit.body.id,
+        status: 'BOOKED',
+        bookedAt: visit.body.bookedAt,
+        doctor: { id: other.doctor.id },
+        clinic: { id: other.clinic.id },
+      });
+      await move(f, visit.body.id, target.id).expect(200);
+      await book(other, old.id).expect(201);
+      expect(
+        await seed.auditLog.count({
+          where: {
+            actorId: f.patient.id,
+            action: 'appointment.reschedule',
+            outcome: 'SUCCESS',
+          },
+        }),
+      ).toBe(1);
+      const events = await seed.outboxEvent.findMany({
+        where: { type: 'slots.changed' },
+        select: { payload: true },
+      });
+      expect(events.map((e) => e.payload)).toEqual(
+        expect.arrayContaining([
+          { clinicId: f.clinic.id },
+          { clinicId: other.clinic.id },
+        ]),
+      );
+    });
+
+    it.each([
+      'taken',
+      'blocked',
+      'cancelled',
+      'past',
+      'inactive doctor',
+      'inactive clinic',
+      'inactive department',
+      'removed doctor role',
+      'unassigned doctor',
+      'missing',
+    ])('preserves the old booking when the target is %s', async (kind) => {
+      const f = await fixture();
+      const old = await makeSlot(f);
+      const visit = await book(f, old.id).expect(201);
+      const target = await makeSlot(
+        f,
+        new Date(Date.now() + (kind === 'past' ? -3_600_000 : 7_200_000)),
+      );
+      if (kind === 'taken') {
+        const other = await fixture();
+        await book(other, target.id).expect(201);
+      }
+      if (kind === 'blocked' || kind === 'cancelled')
+        await seed.slot.update({
+          where: { id: target.id },
+          data: {
+            status: kind === 'blocked' ? 'BLOCKED' : 'CANCELLED',
+            statusReason: 'Synthetic change',
+          },
+        });
+      if (kind === 'inactive doctor')
+        await seed.account.update({
+          where: { id: f.doctor.id },
+          data: { active: false },
+        });
+      if (kind === 'inactive clinic')
+        await seed.clinic.update({
+          where: { id: f.clinic.id },
+          data: { active: false },
+        });
+      if (kind === 'inactive department')
+        await seed.department.update({
+          where: { id: f.department.id },
+          data: { active: false },
+        });
+      if (kind === 'removed doctor role')
+        await seed.account.update({
+          where: { id: f.doctor.id },
+          data: { roles: [] },
+        });
+      if (kind === 'unassigned doctor')
+        await seed.staffClinic.delete({
+          where: {
+            staffId_clinicId: { staffId: f.doctor.id, clinicId: f.clinic.id },
+          },
+        });
+      const response = await move(
+        f,
+        visit.body.id,
+        kind === 'missing' ? randomUUID() : target.id,
+      ).expect(409);
+      expect(response.body.error.code).toBe(
+        kind === 'taken' ? 'SLOT_TAKEN' : 'SLOT_UNAVAILABLE',
+      );
+      expect(
+        await seed.appointment.findUniqueOrThrow({
+          where: { id: visit.body.id },
+        }),
+      ).toMatchObject({ slotId: old.id, status: 'BOOKED' });
+    });
+
+    it.each(['CHECKED_IN', 'IN_CONSULTATION', 'COMPLETED', 'NO_SHOW'] as const)(
+      'refuses both patient changes after reaching %s',
+      async (status) => {
+        const f = await fixture();
+        const old = await makeSlot(f);
+        const target = await makeSlot(f, new Date(Date.now() + 7_200_000));
+        const visit = await seed.appointment.create({
+          data: { slotId: old.id, patientId: f.patient.id, status },
+        });
+        await cancel(f, visit.id).expect(409);
+        await move(f, visit.id, target.id).expect(409);
+        expect(
+          await seed.appointment.findUniqueOrThrow({ where: { id: visit.id } }),
+        ).toMatchObject({ slotId: old.id, status });
+      },
+    );
+
+    it('keeps staff cancellation reasons on retries and refuses to reschedule a cancelled visit', async () => {
+      const f = await fixture();
+      const slot = await makeSlot(f);
+      const target = await makeSlot(f, new Date(Date.now() + 7_200_000));
+      const visit = await book(f, slot.id).expect(201);
+      await http()
+        .post(`/slots/${slot.id}/cancel`)
+        .set(f.rec)
+        .send({ reason: 'Doctor is away' })
+        .expect(200);
+      const retry = await cancel(f, visit.body.id).expect(200);
+      expect(retry.body.cancelReason).toBe('Doctor is away');
+      await move(f, visit.body.id, target.id).expect(409);
+    });
+
+    it('hides other patients and missing appointments identically, and audits ownership denials', async () => {
+      const f = await fixture();
+      const other = await fixture();
+      const slot = await makeSlot(f);
+      const target = await makeSlot(f, new Date(Date.now() + 7_200_000));
+      const visit = await book(f, slot.id).expect(201);
+      for (const action of ['cancel', 'reschedule']) {
+        const send = (id: string) =>
+          http()
+            .post(`/appointments/${id}/${action}`)
+            .set(other.pat)
+            .send(action === 'reschedule' ? { slotId: target.id } : {});
+        const actual = await send(visit.body.id).expect(404);
+        const missing = await send(randomUUID()).expect(404);
+        expect(actual.body).toEqual(missing.body);
+      }
+      expect(
+        await seed.auditLog.count({
+          where: {
+            actorId: other.patient.id,
+            entityId: visit.body.id,
+            outcome: 'DENIED',
+          },
+        }),
+      ).toBe(2);
+      expect(
+        (
+          await seed.appointment.findUniqueOrThrow({
+            where: { id: visit.body.id },
+          })
+        ).status,
+      ).toBe('BOOKED');
+    });
+
+    it('rejects missing/invalid slots and extra patient selectors before changing a booking', async () => {
+      const f = await fixture();
+      const old = await makeSlot(f);
+      const visit = await book(f, old.id).expect(201);
+      for (const body of [
+        {},
+        { slotId: 'invalid' },
+        { slotId: old.id, patientId: randomUUID() },
+      ]) {
+        await http()
+          .post(`/appointments/${visit.body.id}/reschedule`)
+          .set(f.pat)
+          .send(body)
+          .expect(400);
+      }
+      expect(
+        (
+          await seed.appointment.findUniqueOrThrow({
+            where: { id: visit.body.id },
+          })
+        ).slotId,
+      ).toBe(old.id);
+    });
+
+    const followUp = async (doctorFixture: Fixture, patientId: string) => {
+      const slot = await makeSlot(
+        doctorFixture,
+        new Date(Date.now() - 86_400_000),
+      );
+      const origin = await seed.appointment.create({
+        data: { slotId: slot.id, patientId, status: 'COMPLETED' },
+      });
+      return seed.followUpRequest.create({
+        data: {
+          appointmentId: origin.id,
+          patientId,
+          doctorId: doctorFixture.doctor.id,
+          dueOn: new Date(),
+        },
+      });
+    };
+
+    it('makes a cancelled follow-up pending again', async () => {
+      const f = await fixture();
+      const follow = await followUp(f, f.patient.id);
+      const slot = await makeSlot(f);
+      const visit = await book(f, slot.id).expect(201);
+      expect(
+        (
+          await seed.followUpRequest.findUniqueOrThrow({
+            where: { id: follow.id },
+          })
+        ).bookedAppointmentId,
+      ).toBe(visit.body.id);
+      await cancel(f, visit.body.id).expect(200);
+      expect(
+        (
+          await seed.followUpRequest.findUniqueOrThrow({
+            where: { id: follow.id },
+          })
+        ).bookedAppointmentId,
+      ).toBeNull();
+    });
+
+    it('preserves a same-doctor follow-up link, then relinks appropriately when changing doctors', async () => {
+      const f = await fixture();
+      const other = await fixture();
+      const originalFollow = await followUp(f, f.patient.id);
+      const newFollow = await followUp(other, f.patient.id);
+      const old = await makeSlot(f);
+      const sameDoctor = await makeSlot(f, new Date(Date.now() + 7_200_000));
+      const differentDoctor = await makeSlot(other);
+      const visit = await book(f, old.id).expect(201);
+      await move(f, visit.body.id, sameDoctor.id).expect(200);
+      expect(
+        (
+          await seed.followUpRequest.findUniqueOrThrow({
+            where: { id: originalFollow.id },
+          })
+        ).bookedAppointmentId,
+      ).toBe(visit.body.id);
+      await move(f, visit.body.id, differentDoctor.id).expect(200);
+      expect(
+        (
+          await seed.followUpRequest.findUniqueOrThrow({
+            where: { id: originalFollow.id },
+          })
+        ).bookedAppointmentId,
+      ).toBeNull();
+      expect(
+        (
+          await seed.followUpRequest.findUniqueOrThrow({
+            where: { id: newFollow.id },
+          })
+        ).bookedAppointmentId,
+      ).toBe(visit.body.id);
+    });
+
+    it('lets only one of two patients acquire a target slot when rescheduling concurrently', async () => {
+      const f = await fixture();
+      const other = await fixture();
+      const first = await makeSlot(f);
+      const second = await makeSlot(other);
+      const target = await makeSlot(f, new Date(Date.now() + 7_200_000));
+      const a = await book(f, first.id).expect(201);
+      const b = await book(other, second.id).expect(201);
+      const results = await Promise.all([
+        move(f, a.body.id, target.id),
+        move(other, b.body.id, target.id),
+      ]);
+      expect(results.map((r) => r.status).sort((a, b) => a - b)).toEqual([
+        200, 409,
+      ]);
+      const loserId = results[0].status === 409 ? a.body.id : b.body.id;
+      const loserSlot = results[0].status === 409 ? first.id : second.id;
+      expect(
+        (await seed.appointment.findUniqueOrThrow({ where: { id: loserId } }))
+          .slotId,
+      ).toBe(loserSlot);
+      expect(
+        await seed.appointment.count({
+          where: { slotId: target.id, status: { not: 'CANCELLED' } },
+        }),
+      ).toBe(1);
+    });
+
+    it('serializes rescheduling against ordinary booking and staff blocking', async () => {
+      for (const competing of ['booking', 'blocking']) {
+        const f = await fixture();
+        const other = await fixture();
+        const old = await makeSlot(f);
+        const target = await makeSlot(f, new Date(Date.now() + 7_200_000));
+        const visit = await book(f, old.id).expect(201);
+        const [moved, rival] = await Promise.all([
+          move(f, visit.body.id, target.id),
+          competing === 'booking'
+            ? book(other, target.id)
+            : http()
+                .post(`/slots/${target.id}/block`)
+                .set(f.rec)
+                .send({ reason: 'Synthetic meeting' }),
+        ]);
+        expect([200, 409]).toContain(moved.status);
+        expect([competing === 'booking' ? 201 : 200, 409]).toContain(
+          rival.status,
+        );
+        expect(moved.status === 409 || rival.status === 409).toBe(true);
+        expect(
+          (
+            await seed.appointment.findUniqueOrThrow({
+              where: { id: visit.body.id },
+            })
+          ).slotId,
+        ).toBe(moved.status === 200 ? target.id : old.id);
+      }
+    });
+
+    it('does not check a rescheduled appointment into a new clinic/day using an old check-in request', async () => {
+      const f = await fixture();
+      const other = await fixture();
+      const old = await makeSlot(f, new Date());
+      const target = await makeSlot(other, new Date(Date.now() + 86_400_000));
+      const visit = await seed.appointment.create({
+        data: { slotId: old.id, patientId: f.patient.id },
+      });
+      let unlock!: () => void;
+      let signalHeld!: (pid: number) => void;
+      const held = new Promise<number>((resolve) => {
+        signalHeld = resolve;
+      });
+      const gate = new Promise<void>((resolve) => {
+        unlock = resolve;
+      });
+      const holding = seed.$transaction(
+        async (db) => {
+          await db.$queryRaw`SELECT id FROM core.appointments WHERE id = ${visit.id}::uuid FOR UPDATE`;
+          const [connection] = await db.$queryRaw<
+            { pid: number }[]
+          >`SELECT pg_backend_pid() AS pid`;
+          signalHeld(connection.pid);
+          await gate;
+        },
+        { timeout: 15_000 },
+      );
+      const pid = await held;
+      const waitFor = async (atLeast: number) => {
+        for (let tries = 0; tries < 100; tries++) {
+          const [count] = await seed.$queryRaw<
+            { n: number }[]
+          >`WITH RECURSIVE blocked AS (
+              SELECT pid FROM pg_stat_activity
+              WHERE ${pid}::int = ANY(pg_blocking_pids(pid))
+              UNION
+              SELECT activity.pid FROM pg_stat_activity activity
+              JOIN blocked ON blocked.pid = ANY(pg_blocking_pids(activity.pid))
+            ) SELECT count(*)::int AS n FROM blocked`;
+          if (count.n >= atLeast) return;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        throw new Error('Expected database lock wait was not reached.');
+      };
+      const moved = move(f, visit.id, target.id).then((r) => r);
+      let checkedIn: Promise<request.Response> | undefined;
+      try {
+        await waitFor(1); // The move is first in the appointment-lock queue.
+        checkedIn = http()
+          .post(`/appointments/${visit.id}/check-in`)
+          .set(f.rec)
+          .then((r) => r);
+        await waitFor(2); // Check-in has read the old slot and is queued after it.
+      } finally {
+        unlock();
+        await holding;
+      }
+      expect((await moved).status).toBe(200);
+      expect((await checkedIn!).status).toBe(409);
+      expect(
+        await seed.appointment.findUniqueOrThrow({ where: { id: visit.id } }),
+      ).toMatchObject({
+        status: 'BOOKED',
+        slotId: target.id,
+        checkedInAt: null,
+      });
+    });
+
+    it.each(['cancel', 'reschedule'])(
+      'allows only one transition when patient %s races check-in',
+      async (action) => {
+        const f = await fixture();
+        const old = await makeSlot(f, new Date());
+        const target = await makeSlot(f, new Date(Date.now() + 86_400_000));
+        const visit = await seed.appointment.create({
+          data: { slotId: old.id, patientId: f.patient.id },
+        });
+        const [changed, checkedIn] = await Promise.all([
+          action === 'cancel'
+            ? cancel(f, visit.id)
+            : move(f, visit.id, target.id),
+          http().post(`/appointments/${visit.id}/check-in`).set(f.rec),
+        ]);
+        expect(
+          [changed.status, checkedIn.status].sort((a, b) => a - b),
+        ).toEqual([200, 409]);
+        const saved = await seed.appointment.findUniqueOrThrow({
+          where: { id: visit.id },
+        });
+        expect(saved.status).toBe(
+          checkedIn.status === 200
+            ? 'CHECKED_IN'
+            : action === 'cancel'
+              ? 'CANCELLED'
+              : 'BOOKED',
+        );
+        expect(saved.slotId).toBe(
+          action === 'reschedule' && changed.status === 200
+            ? target.id
+            : old.id,
+        );
+      },
+    );
+
+    it.each(['cancel', 'reschedule'])(
+      'rolls back patient %s, follow-up and events if auditing fails',
+      async (action) => {
+        const f = await fixture();
+        const follow = await followUp(f, f.patient.id);
+        const old = await makeSlot(f);
+        const other = await fixture();
+        const target = await makeSlot(other);
+        const visit = await book(f, old.id).expect(201);
+        const eventFilter = {
+          OR: [
+            { payload: { path: ['appointmentId'], equals: visit.body.id } },
+            { payload: { path: ['clinicId'], equals: f.clinic.id } },
+            { payload: { path: ['clinicId'], equals: other.clinic.id } },
+          ],
+        };
+        const before = await seed.outboxEvent.count({ where: eventFilter });
+        const logger = vi
+          .spyOn(Logger.prototype, 'error')
+          .mockImplementation(() => undefined);
+        const audit = vi
+          .spyOn(app.get(AuditService), 'record')
+          .mockRejectedValueOnce(
+            new Error('Private synthetic query arguments'),
+          );
+        try {
+          const failed = await (
+            action === 'cancel'
+              ? cancel(f, visit.body.id)
+              : move(f, visit.body.id, target.id)
+          ).expect(500);
+          expect(JSON.stringify(failed.body)).not.toContain(
+            'Private synthetic',
+          );
+          expect(JSON.stringify(logger.mock.calls)).not.toContain(
+            'Private synthetic',
+          );
+        } finally {
+          audit.mockRestore();
+          logger.mockRestore();
+        }
+        expect(
+          await seed.appointment.findUniqueOrThrow({
+            where: { id: visit.body.id },
+          }),
+        ).toMatchObject({ status: 'BOOKED', slotId: old.id });
+        expect(
+          (
+            await seed.followUpRequest.findUniqueOrThrow({
+              where: { id: follow.id },
+            })
+          ).bookedAppointmentId,
+        ).toBe(visit.body.id);
+        expect(await seed.outboxEvent.count({ where: eventFilter })).toBe(
+          before,
+        );
+      },
+    );
 
     it('creates a week of slots, lists the day range and blocks/unblocks a free slot', async () => {
       const f = await fixture();

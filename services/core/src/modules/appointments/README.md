@@ -8,8 +8,10 @@ Slots, booking, cancel and reschedule, walk-ins, follow-ups.
 
 - `appointments.module.ts`: the module. Exports `AppointmentsService` (IAppointments) and `FollowUpsService` (the clinical module's to-do list uses it).
 - `appointments.service.ts`: browsing (departments, doctors, free slots), booking, and seeing appointments, with the record-owner checks. `view()` gives other modules the contract's Appointment shape after they've checked the caller themselves. `bookWalkIn()` books one of today's slots for a patient at the desk, already checked in (IQueue's walk-in endpoint calls it). Booking links the patient's pending follow-up with that doctor. Test: `appointments.service.spec.ts`.
+- `appointment-changes.service.ts`: patient-owned cancellation and rescheduling (KAN-25), including late BOOKED visits until check-in. Locks the source and destination slots before the appointment; preserves the appointment ID and original booking time, frees the old slot, updates follow-up links and publishes clinic updates with the audit in one transaction. Retries of cancellation or the same destination return the existing visit. Database regressions: `test/scheduling.e2e-spec.ts`.
 - `catalog.controller.ts`: `GET /departments`, `/departments/{id}/doctors`, `/doctors/{id}/slots`.
 - `appointments.controller.ts`: `POST /appointments`, `GET /me/appointments`, `/appointments/{id}`, `/me/clinics`, `/clinics/{id}/appointments`, `/doctors/me/appointments` (the calling doctor's day, every clinic, cancelled ones left out). Free slots and booking need the clinic **and** its department to be active.
+- The controller also serves patient-only `POST /appointments/{id}/cancel` and `/reschedule`; rescheduling reuses the validated slot-ID booking body.
 - `appointment.views.ts`: the response shapes from the contract, and the Prisma selects that load them (an appointment includes the staff's `cancelReason`). The clinic shape comes from `shared/clinic.views.ts`.
 - `schedule.controller.ts`: `GET` and `POST /clinics/{id}/slots`, `POST /slots/{id}/block`, `/unblock`, `/cancel` (KAN-28), receptionists of the clinic only.
 - `schedule.service.ts`: the clinic's schedule with each slot's booking; creating a run of slots (Cairo wall-clock times, past and overlapping times skipped, a per-doctor lock); block, unblock and cancel with a reason. Cancelling a booked slot cancels its appointment with the same reason. Every change is audited (`slot.*`). Test: `schedule.service.spec.ts`.
@@ -21,4 +23,4 @@ Slots, booking, cancel and reschedule, walk-ins, follow-ups.
 - `dto/schedule.dto.ts`: the schedule query, the create-slots body and the block/cancel reason.
 - `dto/follow-up.dto.ts`: the follow-up body (weeks, optional note).
 
-Still to come: patients cancelling and rescheduling (KAN-25), and patients seeing their follow-ups in the app (KAN-40).
+Still to come: patients seeing their follow-ups in the app (KAN-40).

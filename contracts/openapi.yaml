@@ -1055,6 +1055,91 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /appointments/{appointmentId}/cancel:
+    post:
+      tags:
+        - Booking
+      summary: Cancel the signed-in patient's booked appointment
+      description: Only its owning patient, while BOOKED, until check-in even if the original time has
+        passed. Keeps the appointment in history, frees its old slot and unlinks a fulfilled follow-up
+        atomically. Repeating an already completed cancellation returns 200 and preserves any staff
+        cancellation reason. No patient ID is accepted as a selector.
+      operationId: cancelMyAppointment
+      x-service: core
+      x-roles:
+        - PATIENT
+      parameters:
+        - $ref: "#/components/parameters/AppointmentId"
+      responses:
+        "200":
+          description: The existing appointment, with its current status and slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "INVALID_TRANSITION: check-in has happened or another change won."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /appointments/{appointmentId}/reschedule:
+    post:
+      tags:
+        - Booking
+      summary: Move the signed-in patient's booked appointment to another free slot
+      description: Only its owning patient, while BOOKED, until check-in even if the original time has
+        passed. Retains the appointment ID and booking time. Any available future slot with an active
+        doctor, clinic and department can be chosen. Target acquisition, old-slot release, follow-up
+        linking, audit and live events commit together. The old booking survives any failed move.
+        Repeating the current slot is a harmless 200.
+      operationId: rescheduleMyAppointment
+      x-service: core
+      x-roles:
+        - PATIENT
+      parameters:
+        - $ref: "#/components/parameters/AppointmentId"
+      responses:
+        "200":
+          description: The existing appointment, with its current status and slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "INVALID_TRANSITION: check-in has happened or another change won; SLOT_TAKEN or
+            SLOT_UNAVAILABLE: the new slot cannot be booked. The original booking remains intact."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [slotId]
+              properties:
+                slotId:
+                  type: string
+                  format: uuid
+
   /me/clinics:
     get:
       tags: [Booking]

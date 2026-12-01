@@ -12,3 +12,5 @@ The agreed API that every app and service follows. The fake server reads it, and
 - `events.md`: the live-update connection and its `changed` messages (who hears what), and the outbox events behind them (KAN-27).
 
 KAN-24 adds patient password recovery, private profile replacement and verified phone changes under `/auth`. The phone request and confirmation payloads, profile/contact shapes, role boundaries and code limits are in `openapi.yaml`; KAN-29 builds their mobile screens. Patient and staff login also enforce the documented failure cooldown.
+
+KAN-25 adds patient-only `POST /appointments/{appointmentId}/cancel` and `/reschedule`. BOOKED visits can change until check-in, including late visits. Rescheduling accepts a future slot ID and preserves the appointment ID and original booking time; a conflict leaves the original booking intact. The generated types in both frontends include these operations.

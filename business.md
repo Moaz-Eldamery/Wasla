@@ -60,6 +60,9 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
 - A patient's appointments are split into **upcoming** (booked and not over yet, or checked in or with the doctor right now) and **past** (everything else, including cancelled and no-shows).
 - The receptionist's day list shows the clinic's appointments for one Cairo calendar day, without cancelled ones.
 - Patients can cancel (the slot opens again) or move an appointment to another free slot.
+- **Patient cancellation/rescheduling (KAN-25):** allowed only while the appointment is `BOOKED`, until check-in, even when its original time has passed. Cancellation keeps the appointment in history as `CANCELLED` and frees its slot if that slot is otherwise bookable; staff cancellation still permanently closes the slot. Repeating a cancellation returns the existing cancelled appointment without changing its reason.
+- Rescheduling moves the same appointment ID to any available future slot of an active doctor, clinic and department, and releases the old slot in the same transaction. If the target is taken/unavailable or the visit has changed concurrently, the original booking stays intact. Asking for the current slot again returns the existing `BOOKED` appointment. Its original booking time is preserved; the audit log records the move.
+- Cancelling a linked follow-up makes its request pending again. Rescheduling with the same doctor preserves the link; changing doctor makes the original doctor's follow-up pending and can fulfil the oldest pending follow-up with the new doctor. The affected patient and staff screens receive live updates for both the old and new clinics.
 - Staff create, block and cancel a doctor's slots. Patients affected by a staff cancellation are told why.
 
 ### Doctor schedules (receptionist, KAN-28)
