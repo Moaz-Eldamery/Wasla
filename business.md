@@ -182,6 +182,10 @@ Only these moves are allowed. For example, a visit can't be completed before it 
 ## AI features
 The AI is a helper, never a decision-maker, and the rest of the system must work with the AI turned off.
 
+- **Knowledge base (what the chatbot answers from):** admins add, edit and switch off entries on the website (never delete). Every change is a new version, kept with who made it and when, and written to the audit log.
+  - Hospital information (hours, departments, locations, booking rules, what to bring, visiting hours) is used by the chatbot as soon as it is saved.
+  - A change to a `referrals` entry (which department treats which conditions), or one moving an entry into or out of that category, is medical: it waits for a doctor. Any doctor sees waiting changes on the website, beside the text in use, and approves them (used at once by the chatbot and the symptom checker) or rejects them with a reason (the approved text stays). A new referral entry is not used before its first approval. A newer change replaces one still waiting.
+  - The starting file in the repo only adds entries that don't exist yet; it never overwrites what admins changed.
 - **Admin chatbot:** answers only from the approved hospital-information knowledge base, and always shows its sources. It says "I don't have that information" rather than guessing. It refuses medical questions (symptoms, what someone has, results, medicines, doses, treatment) and requests for patient data, with one exception: referrals (below).
   - A refusal is a fixed bilingual message, not AI-written, and says which kind it was (medical or patient data). The medical refusal always gives the emergency number 123.
   - A fixed list of phrasings in Arabic and English is checked first, before anything is sent to an AI provider. Claude refuses whatever the list misses.

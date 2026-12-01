@@ -33,6 +33,7 @@ import { color } from '../../theme.ts'
 import { cairoDate, REFRESH_MS } from '../../time.ts'
 import { currentLanguage, errorMessage, localized } from '../../translations/i18n.ts'
 import { useNow } from '../../useNow.ts'
+import { KnowledgeReviewBanner } from './KnowledgeReview.tsx'
 import { ToDoPanel } from './ToDoPanel.tsx'
 import { VisitPanel } from './VisitPanel.tsx'
 
@@ -162,6 +163,7 @@ export function DoctorPage() {
 
   return (
     <AppShell controls={controls}>
+      <KnowledgeReviewBanner />
       {clinics.isPending ? (
         <Box sx={{ p: 3 }}>
           <Skeleton variant="rounded" height={420} />

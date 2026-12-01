@@ -144,7 +144,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       │                    hospital-setup, statistics and audit-log services,
     │       │                    audit-actions.ts (stored action names → screen actions)
     │       │                    (KAN-36, KAN-39, KAN-62), chatbot.service.ts (the admin
-    │       │                    chatbot, through the shared AI client) (KAN-22)
+    │       │                    chatbot, through the shared AI client) (KAN-22),
+    │       │                    knowledge-base controller and service (admins edit, doctors review)
     │       ├── realtime/        Socket.IO; only listens to events: realtime.service.ts (the server,
     │       │                    rooms), audience.ts (who hears what) (KAN-27)
     │       ├── events/          outbox.ts (publishEvent), outbox.poller.ts, events.module.ts (KAN-27)

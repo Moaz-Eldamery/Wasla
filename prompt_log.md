@@ -1,3 +1,13 @@
+## 2026-12-01 12:37 +0200 · NourElghaly
+Changes: 2026-12-01 12:49
+
+> ok, can the chatbot knowledge base be configurable by the admin?
+
+## 2026-12-01 12:36 +0200 · NourElghaly
+Changes: none
+
+> how many departments are there in this demo hospital, is this hard coded or what?
+
 ## 2026-12-01 12:31 +0200 · NourElghaly
 Changes: 2026-12-01 12:35
 

@@ -125,6 +125,16 @@ const CORE_ROUTES: readonly RoutePermission[] = [
 
   // Admin reporting & chatbot
   route('post', '/admin/chatbot/messages', ['ADMIN']),
+  // Chatbot knowledge base: admins edit, doctors review referral changes
+  route('get', '/admin/knowledge-base', ['ADMIN']),
+  route('get', '/admin/knowledge-base/:entryId', ['ADMIN']),
+  route('post', '/admin/knowledge-base', ['ADMIN']),
+  route('put', '/admin/knowledge-base/:entryId', ['ADMIN']),
+  route('post', '/admin/knowledge-base/:entryId/deactivate', ['ADMIN']),
+  route('post', '/admin/knowledge-base/:entryId/reactivate', ['ADMIN']),
+  route('get', '/knowledge-base/reviews', ['DOCTOR']),
+  route('post', '/knowledge-base/reviews/:versionId/approve', ['DOCTOR']),
+  route('post', '/knowledge-base/reviews/:versionId/reject', ['DOCTOR']),
   route('get', '/admin/departments', ['ADMIN']),
   route('post', '/admin/departments', ['ADMIN']),
   route('put', '/admin/departments/:departmentId', ['ADMIN']),

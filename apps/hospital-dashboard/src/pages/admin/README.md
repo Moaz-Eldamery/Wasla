@@ -86,6 +86,8 @@ The hospital admin's section of the staff website (KAN-20): statistics, the AI a
   - loading older entries
 - `ApprovalsPage.tsx`: `/admin/approvals` (KAN-59). Doctors' requests for a service, as Waiting, Approved and Rejected tabs. Each shows the service, the reason, the doctor, the department and when; never the patient. **Approve** (optional comment) or **Reject** (a comment is required), each confirmed in a dialog.
 - `ApprovalsPage.test.tsx`: approving, rejecting only with a reason, and the decided tab.
+- `KnowledgePage.tsx`: `/admin/knowledge`, the chatbot's knowledge base. Every entry with its category and status (In use, Change waiting for a doctor, New, Switched off), a category filter and search. **Add entry** / **Edit** in both languages; choosing Referrals says a doctor must approve, and the button becomes **Send for doctor review**. **Switch off** / **Use again**, and **History** (every version with who changed and reviewed it).
+- `KnowledgePage.test.tsx`: the list and statuses, a live save, the referral warning, and the doctor's review page (reject needs a reason).
 - `ConfirmDialog.tsx`: the "are you sure" dialog for deactivating, reactivating and removing. It stays open with the server's reason if the change is refused.
 
 - `AdminPage.tsx`: `/admin-chatbot`, a second, simpler assistant screen from KAN-6 that calls the same chatbot endpoint, outside the admin frame. The main admin assistant is `ChatPage.tsx` at `/admin/assistant`.

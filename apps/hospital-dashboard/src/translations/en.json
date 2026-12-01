@@ -357,7 +357,8 @@
       "staff": "Staff",
       "hospital": "Departments & clinics",
       "audit": "Audit log",
-      "approvals": "Approvals"
+      "approvals": "Approvals",
+      "knowledge": "Knowledge base"
     }
   },
   "staffRoles": {
@@ -654,7 +655,9 @@
       "APPROVAL_DECIDED": "Approval decided",
       "SERIES_CHANGED": "Repeat visits booked or cancelled",
       "DOCTOR_AWAY": "Doctor marked away",
-      "APPOINTMENT_MOVED": "Appointment moved (doctor away)"
+      "APPOINTMENT_MOVED": "Appointment moved (doctor away)",
+      "KNOWLEDGE_BASE_CHANGED": "Knowledge base changed",
+      "KNOWLEDGE_BASE_REVIEWED": "Knowledge base change reviewed"
     }
   },
   "walkIn": {
@@ -940,5 +943,76 @@
     "noSuggestions": "No free slot in this department soon. Add slots on Doctor schedules, or leave the booking as it is.",
     "moveTo": "Move {{name}} to {{doctor}}, {{when}}",
     "moved": "{{name}} moved to {{doctor}}, {{when}}."
+  },
+  "knowledge": {
+    "title": "Chatbot knowledge base",
+    "intro": "What the assistant answers from. Changes to hospital information are used at once. Changes to referral entries (which department treats which conditions) wait for a doctor's approval; until then the assistant keeps the approved text. Entries are switched off, never deleted.",
+    "add": "Add entry",
+    "addTitle": "Add an entry",
+    "editTitle": "Edit entry",
+    "edit": "Edit",
+    "history": "History",
+    "historyTitle": "Versions",
+    "deactivate": "Switch off",
+    "reactivate": "Use again",
+    "category": "Category",
+    "allCategories": "All categories",
+    "search": "Search",
+    "none": "No entries match.",
+    "titleEn": "Title (English)",
+    "titleAr": "Title (Arabic)",
+    "contentEn": "Text (English)",
+    "contentAr": "Text (Arabic)",
+    "save": "Save",
+    "saving": "Saving…",
+    "sendForReview": "Send for doctor review",
+    "reviewNote": "This is a referral entry (medical guidance). A doctor must approve the change before the assistant uses it.",
+    "savedLive": "Saved. The assistant uses it now.",
+    "savedForReview": "Saved and sent to a doctor for review.",
+    "deactivated": "Switched off. The assistant no longer uses it.",
+    "reactivated": "The assistant uses it again.",
+    "pendingNote": "A change by {{who}} ({{when}}) is waiting for a doctor's review. The assistant uses the text shown here until then.",
+    "versionLine": "Version {{version}} · {{status}} · {{who}} · {{when}}",
+    "reviewedBy": "reviewed by {{who}}",
+    "seedFile": "from the starting file",
+    "status": {
+      "live": "In use",
+      "new": "New, waiting for a doctor",
+      "pending": "Change waiting for a doctor",
+      "off": "Switched off"
+    },
+    "versionStatus": {
+      "PUBLISHED": "Published",
+      "PENDING_REVIEW": "Waiting for review",
+      "REJECTED": "Rejected",
+      "SUPERSEDED": "Replaced by a newer change"
+    },
+    "categories": {
+      "opening-hours": "Opening hours",
+      "departments": "Departments",
+      "locations": "Locations",
+      "booking-rules": "Booking rules",
+      "what-to-bring": "What to bring",
+      "visiting-hours": "Visiting hours",
+      "referrals": "Referrals (which department treats what)"
+    }
+  },
+  "knowledgeReview": {
+    "title": "Knowledge base reviews",
+    "intro": "Admins changed what the assistant says about which department treats which conditions. Check each change: approving puts it in use at once for the chatbot and the symptom checker; rejecting keeps the approved text. Rejecting needs a short reason.",
+    "banner_one": "{{count}} change to the assistant's referral guidance is waiting for a doctor's review.",
+    "banner_other": "{{count}} changes to the assistant's referral guidance are waiting for a doctor's review.",
+    "open": "Review",
+    "back": "Back to my day",
+    "none": "Nothing is waiting for review.",
+    "current": "In use now",
+    "proposed": "Proposed change",
+    "changedBy": "Changed by {{who}} · {{when}}",
+    "newBy": "New entry by {{who}} · {{when}}",
+    "comment": "Comment (needed to reject)",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approved": "Approved. The assistant uses it now.",
+    "rejected": "Rejected. The approved text stays in use."
   }
 }

@@ -2705,6 +2705,336 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  # ---------------------------------------------------------------- chatbot knowledge base (core → ai)
+  /admin/knowledge-base:
+    get:
+      tags: [Chatbot]
+      summary: Every knowledge-base entry, with any change waiting for a doctor
+      description: >-
+        What the admin chatbot (and the symptom checker's referral guidance) answers from. Entries
+        are kept in the AI database; the repo file only seeds ones that don't exist yet.
+      operationId: listKnowledgeEntries
+      x-service: core
+      x-roles: [ADMIN]
+      responses:
+        '200':
+          description: Entries, by ID
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/KnowledgeEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: '`AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      tags: [Chatbot]
+      summary: Add an entry
+      description: >-
+        Hospital information is used by the chatbot at once. A `referrals` entry (which department
+        treats which conditions) waits for a doctor's approval before it is used.
+      operationId: createKnowledgeEntry
+      x-service: core
+      x-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeEntryInput'
+      responses:
+        '200':
+          description: The new entry and its first version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeEntryDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: '`AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /admin/knowledge-base/{entryId}:
+    parameters:
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Chatbot]
+      summary: One entry with every version
+      operationId: getKnowledgeEntry
+      x-service: core
+      x-roles: [ADMIN]
+      responses:
+        '200':
+          description: The entry, newest version first
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeEntryDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: '`AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      tags: [Chatbot]
+      summary: Change an entry (a new version)
+      description: >-
+        Hospital information is published at once. A change that is, or was, in `referrals` waits
+        for a doctor; until then the last approved text stays in use. A newer change replaces one
+        still waiting.
+      operationId: updateKnowledgeEntry
+      x-service: core
+      x-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeEntryInput'
+      responses:
+        '200':
+          description: The entry and its versions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeEntryDetail'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: '`AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /admin/knowledge-base/{entryId}/deactivate:
+    parameters:
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Chatbot]
+      summary: Stop the chatbot using an entry (kept, never deleted)
+      operationId: deactivateKnowledgeEntry
+      x-service: core
+      x-roles: [ADMIN]
+      responses:
+        '200':
+          description: The entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeEntryDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: '`AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /admin/knowledge-base/{entryId}/reactivate:
+    parameters:
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Chatbot]
+      summary: Use an entry again
+      operationId: reactivateKnowledgeEntry
+      x-service: core
+      x-roles: [ADMIN]
+      responses:
+        '200':
+          description: The entry
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeEntryDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`INVALID_TRANSITION`: the entry was never approved by a doctor, so it cant be used yet.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '`AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /knowledge-base/reviews:
+    get:
+      tags: [Chatbot]
+      summary: Referral changes waiting for a doctor
+      description: Each proposed change with the text in use now (`null` for a new entry).
+      operationId: listKnowledgeReviews
+      x-service: core
+      x-roles: [DOCTOR]
+      responses:
+        '200':
+          description: Changes waiting, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/KnowledgeReview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          description: '`AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /knowledge-base/reviews/{versionId}/approve:
+    parameters:
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Chatbot]
+      summary: Approve a referral change; the chatbot and symptom checker use it at once
+      operationId: approveKnowledgeChange
+      x-service: core
+      x-roles: [DOCTOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeReviewInput'
+      responses:
+        '200':
+          description: Approved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeReviewResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`INVALID_TRANSITION`: the change is no longer waiting (already reviewed or replaced).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '`AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /knowledge-base/reviews/{versionId}/reject:
+    parameters:
+      - name: versionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Chatbot]
+      summary: Reject a referral change; the last approved text stays in use
+      operationId: rejectKnowledgeChange
+      x-service: core
+      x-roles: [DOCTOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeReviewInput'
+      responses:
+        '200':
+          description: Rejected
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeReviewResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: '`INVALID_TRANSITION`: the change is no longer waiting (already reviewed or replaced).'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: '`AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   # ---------------------------------------------------------------- admin (core, admins)
   /admin/departments:
     get:
@@ -5204,6 +5534,163 @@ components:
           type: string
           example: '123'
 
+    # ---- chatbot knowledge base
+    KnowledgeCategory:
+      type: string
+      enum: [opening-hours, departments, locations, booking-rules, what-to-bring, visiting-hours, referrals]
+      description: '`referrals` (which department treats which conditions) is medical: changes need a doctor.'
+
+    KnowledgeEntryInput:
+      type: object
+      required: [category, title, content]
+      properties:
+        category:
+          $ref: '#/components/schemas/KnowledgeCategory'
+        title:
+          description: Both languages, 1–200 characters each.
+          allOf:
+            - $ref: '#/components/schemas/LocalizedText'
+        content:
+          description: Both languages, 1–4,000 characters each.
+          allOf:
+            - $ref: '#/components/schemas/LocalizedText'
+
+    KnowledgeVersion:
+      type: object
+      required: [id, version, category, title, content, status, changedByName, changedAt, reviewedByName, reviewedAt, reviewComment]
+      properties:
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        category:
+          $ref: '#/components/schemas/KnowledgeCategory'
+        title:
+          $ref: '#/components/schemas/LocalizedText'
+        content:
+          $ref: '#/components/schemas/LocalizedText'
+        status:
+          type: string
+          enum: [PUBLISHED, PENDING_REVIEW, REJECTED, SUPERSEDED]
+          description: '`SUPERSEDED`: a newer change replaced it while it was waiting for review.'
+        changedByName:
+          type: [string, 'null']
+          description: '`null` for entries from the seed file.'
+        changedAt:
+          type: string
+          format: date-time
+        reviewedByName:
+          type: [string, 'null']
+        reviewedAt:
+          type: [string, 'null']
+          format: date-time
+        reviewComment:
+          type: [string, 'null']
+
+    KnowledgeEntry:
+      type: object
+      required: [id, sourceId, category, title, content, active, publishedVersion, updatedAt, pending]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sourceId:
+          type: string
+          example: KB-045
+        category:
+          $ref: '#/components/schemas/KnowledgeCategory'
+        title:
+          description: The text the chatbot uses now (for a never-approved entry, the proposed text).
+          allOf:
+            - $ref: '#/components/schemas/LocalizedText'
+        content:
+          $ref: '#/components/schemas/LocalizedText'
+        active:
+          type: boolean
+          description: Whether the chatbot uses it. A never-approved entry is never active.
+        publishedVersion:
+          type: [integer, 'null']
+          description: The version in use; `null` until a doctor first approves a referral entry.
+        updatedAt:
+          type: string
+          format: date-time
+        pending:
+          description: A change waiting for a doctor, if any.
+          oneOf:
+            - $ref: '#/components/schemas/KnowledgeVersion'
+            - type: 'null'
+
+    KnowledgeEntryDetail:
+      allOf:
+        - $ref: '#/components/schemas/KnowledgeEntry'
+        - type: object
+          required: [versions]
+          properties:
+            versions:
+              type: array
+              description: Newest first. Nothing is ever deleted.
+              items:
+                $ref: '#/components/schemas/KnowledgeVersion'
+
+    KnowledgeText:
+      type: object
+      required: [category, title, content]
+      properties:
+        category:
+          $ref: '#/components/schemas/KnowledgeCategory'
+        title:
+          $ref: '#/components/schemas/LocalizedText'
+        content:
+          $ref: '#/components/schemas/LocalizedText'
+
+    KnowledgeReview:
+      type: object
+      required: [versionId, entryId, sourceId, version, proposed, current, changedByName, changedAt]
+      properties:
+        versionId:
+          type: string
+          format: uuid
+        entryId:
+          type: string
+          format: uuid
+        sourceId:
+          type: [string, 'null']
+        version:
+          type: integer
+        proposed:
+          $ref: '#/components/schemas/KnowledgeText'
+        current:
+          description: The text in use now; `null` for a new entry.
+          oneOf:
+            - $ref: '#/components/schemas/KnowledgeText'
+            - type: 'null'
+        changedByName:
+          type: [string, 'null']
+        changedAt:
+          type: string
+          format: date-time
+
+    KnowledgeReviewInput:
+      type: object
+      properties:
+        comment:
+          type: string
+          maxLength: 500
+          description: Why; shown to the admin with the decision.
+
+    KnowledgeReviewResult:
+      type: object
+      required: [versionId, decision]
+      properties:
+        versionId:
+          type: string
+          format: uuid
+        decision:
+          type: string
+          enum: [APPROVED, REJECTED]
+
     # ---- admin
     StaffMember:
       type: object
@@ -5564,6 +6051,8 @@ components:
         - SERIES_CHANGED
         - DOCTOR_AWAY
         - APPOINTMENT_MOVED
+        - KNOWLEDGE_BASE_CHANGED
+        - KNOWLEDGE_BASE_REVIEWED
         - OTHER
       description: What happened, grouped from the dotted names the services store (`auth.login`,
         `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record

@@ -14,6 +14,7 @@ import {
 } from 'class-validator';
 import { DepartmentKind } from '../../generated/prisma/enums.js';
 import { IsCairoDay } from '../../shared/validators.js';
+import { KNOWLEDGE_CATEGORIES, type KnowledgeCategory } from './knowledge-base.service.js';
 import { AUDIT_ACTIONS, type AuditAction } from './audit-actions.js';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
@@ -136,4 +137,55 @@ export class AskChatbotDto {
   @IsString()
   @Length(1, 1000)
   question: string;
+}
+
+class KnowledgeLocalizedDto {
+  @Transform(trimText)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4000)
+  en: string;
+
+  @Transform(trimText)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4000)
+  ar: string;
+}
+
+class KnowledgeTitleDto {
+  @Transform(trimText)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  en: string;
+
+  @Transform(trimText)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  ar: string;
+}
+
+/** Body of `POST /admin/knowledge-base` and `PUT /admin/knowledge-base/{entryId}`. */
+export class KnowledgeEntryDto {
+  @IsIn(KNOWLEDGE_CATEGORIES)
+  category: KnowledgeCategory;
+
+  @ValidateNested()
+  @Type(() => KnowledgeTitleDto)
+  title: KnowledgeTitleDto;
+
+  @ValidateNested()
+  @Type(() => KnowledgeLocalizedDto)
+  content: KnowledgeLocalizedDto;
+}
+
+/** Body of a doctor's approve or reject; a rejection should say why. */
+export class KnowledgeReviewDto {
+  @IsOptional()
+  @Transform(trimText)
+  @IsString()
+  @MaxLength(500)
+  comment?: string;
 }

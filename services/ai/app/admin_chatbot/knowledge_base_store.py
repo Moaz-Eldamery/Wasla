@@ -33,57 +33,30 @@ def content_hash(language: str, text: str, model: str = EMBEDDING_MODEL) -> str:
 def sync_knowledge_base(
     connection: object, entries: list[KnowledgeBaseEntry], provider: EmbeddingProvider
 ) -> SyncResult:
-    """Upsert entries and refresh only embeddings whose content has changed.
+    """Seed entries the database doesn't have yet, then refresh embeddings that changed.
 
-    The supplied connection is expected to be a psycopg connection. This
-    function does not open connections, so callers control credentials and
-    transaction lifetime.
+    The database is the source of truth (admins edit it, see `knowledge_base_admin.py`), so
+    an entry that already exists is never overwritten or deactivated by the file. Embeddings
+    are computed from each approved entry's live text, so switching embedding model only
+    needs this sync. The caller owns the psycopg connection.
     """
     validate_entries(entries)
-    existing_hashes = _read_embedding_hashes(connection)
-    tasks: list[tuple[KnowledgeBaseEntry, str, str, str]] = []
-    unchanged = 0
-    for entry in entries:
-        for language, title, content in (
-            ("en", entry.title_en, entry.content_en),
-            ("ar", entry.title_ar, entry.content_ar),
-        ):
-            text = embedding_text(title, content)
-            digest = content_hash(language, text)
-            if existing_hashes.get((entry.id, language)) == (EMBEDDING_MODEL, digest):
-                unchanged += 1
-            else:
-                tasks.append((entry, language, text, digest))
-
-    vectors = provider.embed_documents([task[2] for task in tasks]) if tasks else []
-    if len(vectors) != len(tasks):
-        raise ValueError("Embedding provider returned an unexpected number of vectors")
-
     with connection.transaction():
         with connection.cursor() as cursor:
-            cursor.execute('UPDATE "public"."knowledge_base_entries" SET "is_active" = false')
-            entry_ids: dict[str, str] = {}
             for entry in entries:
+                entry_id = str(uuid4())
                 cursor.execute(
                     """
                     INSERT INTO "public"."knowledge_base_entries"
                       ("id", "source_id", "slug", "category", "title_en", "title_ar",
-                       "content_en", "content_ar", "data_type", "is_active", "updated_at")
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, true, CURRENT_TIMESTAMP)
-                    ON CONFLICT ("source_id") DO UPDATE SET
-                      "slug" = EXCLUDED."slug",
-                      "category" = EXCLUDED."category",
-                      "title_en" = EXCLUDED."title_en",
-                      "title_ar" = EXCLUDED."title_ar",
-                      "content_en" = EXCLUDED."content_en",
-                      "content_ar" = EXCLUDED."content_ar",
-                      "data_type" = EXCLUDED."data_type",
-                      "is_active" = true,
-                      "updated_at" = CURRENT_TIMESTAMP
+                       "content_en", "content_ar", "data_type", "is_active",
+                       "published_version", "updated_at")
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, true, 1, CURRENT_TIMESTAMP)
+                    ON CONFLICT ("source_id") DO NOTHING
                     RETURNING "id"
                     """,
                     (
-                        str(uuid4()),
+                        entry_id,
                         entry.id,
                         entry.slug,
                         entry.category,
@@ -94,11 +67,47 @@ def sync_knowledge_base(
                         entry.data_type,
                     ),
                 )
-                entry_ids[entry.id] = str(cursor.fetchone()[0])
+                if cursor.fetchone() is not None:
+                    cursor.execute(
+                        """
+                        INSERT INTO "public"."knowledge_base_versions"
+                          ("id", "entry_id", "version", "category", "title_en", "title_ar",
+                           "content_en", "content_ar", "status")
+                        VALUES (%s, %s, 1, %s, %s, %s, %s, %s, 'PUBLISHED')
+                        """,
+                        (
+                            str(uuid4()),
+                            entry_id,
+                            entry.category,
+                            entry.title_en,
+                            entry.title_ar,
+                            entry.content_en,
+                            entry.content_ar,
+                        ),
+                    )
 
-            for task, vector in zip(tasks, vectors, strict=True):
-                entry, language, _, digest = task
-                literal = _vector_literal(vector)
+    live, existing_hashes = _read_live_entries(connection)
+    tasks: list[tuple[str, str, str, str]] = []
+    unchanged = 0
+    for entry_id, title_en, title_ar, content_en, content_ar in live:
+        for language, title, content in (
+            ("en", title_en, content_en),
+            ("ar", title_ar, content_ar),
+        ):
+            text = embedding_text(title, content)
+            digest = content_hash(language, text)
+            if existing_hashes.get((entry_id, language)) == (EMBEDDING_MODEL, digest):
+                unchanged += 1
+            else:
+                tasks.append((entry_id, language, text, digest))
+
+    vectors = provider.embed_documents([task[2] for task in tasks]) if tasks else []
+    if len(vectors) != len(tasks):
+        raise ValueError("Embedding provider returned an unexpected number of vectors")
+
+    with connection.transaction():
+        with connection.cursor() as cursor:
+            for (entry_id, language, _, digest), vector in zip(tasks, vectors, strict=True):
                 cursor.execute(
                     """
                     INSERT INTO "public"."knowledge_base_embeddings"
@@ -110,26 +119,35 @@ def sync_knowledge_base(
                       "embedding" = EXCLUDED."embedding",
                       "updated_at" = CURRENT_TIMESTAMP
                     """,
-                    (entry_ids[entry.id], language, EMBEDDING_MODEL, digest, literal),
+                    (entry_id, language, EMBEDDING_MODEL, digest, _vector_literal(vector)),
                 )
 
-    return SyncResult(len(entries), len(tasks), unchanged)
+    return SyncResult(len(live), len(tasks), unchanged)
 
 
-def _read_embedding_hashes(connection: object) -> dict[tuple[str, str], tuple[str, str]]:
+def _read_live_entries(
+    connection: object,
+) -> tuple[list[tuple[str, str, str, str, str]], dict[tuple[str, str], tuple[str, str]]]:
+    """Every approved entry's live text, and the hash of each stored embedding."""
     with connection.transaction():
         with connection.cursor() as cursor:
             cursor.execute(
                 """
-                SELECT entry."source_id", embedding."language", embedding."model",
-                  embedding."content_hash"
-                FROM "public"."knowledge_base_entries" AS entry
-                JOIN "public"."knowledge_base_embeddings" AS embedding
-                  ON embedding."entry_id" = entry."id"
-                WHERE entry."is_active" = true
+                SELECT "id", "title_en", "title_ar", "content_en", "content_ar"
+                FROM "public"."knowledge_base_entries"
+                WHERE "published_version" IS NOT NULL
+                ORDER BY "source_id"
                 """
             )
-            return {(row[0], row[1]): (row[2], row[3]) for row in cursor.fetchall()}
+            live = [(str(row[0]), *row[1:]) for row in cursor.fetchall()]
+            cursor.execute(
+                """
+                SELECT "entry_id", "language", "model", "content_hash"
+                FROM "public"."knowledge_base_embeddings"
+                """
+            )
+            hashes = {(str(row[0]), row[1]): (row[2], row[3]) for row in cursor.fetchall()}
+    return live, hashes
 
 
 def _vector_literal(values: list[float]) -> str:

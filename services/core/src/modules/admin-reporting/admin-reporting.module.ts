@@ -4,13 +4,15 @@ import { AdminController } from './admin.controller.js';
 import { AuditLogService } from './audit-log.service.js';
 import { ChatbotService } from './chatbot.service.js';
 import { HospitalSetupService } from './hospital-setup.service.js';
+import { KnowledgeBaseController } from './knowledge-base.controller.js';
+import { KnowledgeBaseService } from './knowledge-base.service.js';
 import { StatisticsService } from './statistics.service.js';
 
 @Module({
   // IClinical's approvals service, for the admin's approval queue (KAN-59).
   imports: [ClinicalModule],
-  controllers: [AdminController],
-  providers: [HospitalSetupService, StatisticsService, AuditLogService, ChatbotService],
+  controllers: [AdminController, KnowledgeBaseController],
+  providers: [HospitalSetupService, StatisticsService, AuditLogService, ChatbotService, KnowledgeBaseService],
   exports: [HospitalSetupService, StatisticsService],
 })
 export class AdminReportingModule {}

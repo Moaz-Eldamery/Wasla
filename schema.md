@@ -427,7 +427,7 @@ Live-update events (KAN-27). Each is written in the same transaction as the chan
 Index: (`published_at`, `id`).
 
 ### public.knowledge_base_entries
-Approved de-identified hospital information used by the admin chatbot. `source_id` preserves the stable source-file ID so imports are idempotent. Removed source entries are marked inactive by a subsequent sync rather than physically deleted.
+De-identified hospital information used by the admin chatbot (and the symptom checker's referral guidance). Admins edit it on the website; this table holds the text in use, and `knowledge_base_versions` keeps every change. The repo file only seeds entries whose `source_id` doesn't exist yet: a sync never overwrites or deactivates an entry. Entries are switched off, never deleted.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
@@ -439,9 +439,27 @@ Approved de-identified hospital information used by the admin chatbot. `source_i
 | content_en, content_ar | text | no | bilingual content |
 | data_type | varchar(64) | no | e.g. `synthetic_demo` |
 | is_active | boolean | no | default `true`; inactive entries are excluded from retrieval |
+| published_version | int | yes | the version in use (migration `20261201103855_knowledge_base_versions`); null until a doctor first approves a new referral entry, which is never retrieved before that |
 | created_at, updated_at | timestamptz(3) | no | UTC; defaults to now |
 
 Indexes: unique `source_id`; unique `slug`; `category`.
+
+### public.knowledge_base_versions
+Every change to a knowledge-base entry (migration `20261201103855_knowledge_base_versions`, which gave each existing entry a published version 1). Never deleted. Hospital information is `PUBLISHED` at once; a change that is, or was, in `referrals` is `PENDING_REVIEW` until a doctor approves (`PUBLISHED`) or rejects (`REJECTED`) it; a newer change makes a waiting one `SUPERSEDED`.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| entry_id | uuid | no | → `public.knowledge_base_entries.id` |
+| version | int | no | 1, 2, 3… per entry |
+| category, title_en, title_ar, content_en, content_ar | varchar(64) / text | no | the text of this version |
+| status | varchar(16) | no | `PUBLISHED`, `PENDING_REVIEW`, `REJECTED` or `SUPERSEDED` (check constraint) |
+| changed_by | uuid | yes | the staff account (in `wasla_clinical`) that made the change; null for the seed file |
+| changed_at | timestamptz(3) | no | defaults to now |
+| reviewed_by, reviewed_at | uuid / timestamptz(3) | yes | the doctor who approved or rejected it, and when |
+| review_comment | text | yes | the doctor's reason |
+
+Indexes: unique (`entry_id`, `version`); `status`. The `wasla_ai` runtime role has `SELECT`, `INSERT` and `UPDATE` (a review only changes `status`); no delete.
 
 ### public.knowledge_base_embeddings
 One normalized Gemini document vector per active source entry and language. The model and source-content hash allow safe refreshes after content or model changes.

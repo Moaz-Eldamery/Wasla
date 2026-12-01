@@ -21,6 +21,12 @@ export type TestStatus = Schemas['TestStatus']
 export type OrderTestRequest = Schemas['OrderTestRequest']
 export type ResultExplanation = Schemas['ResultExplanation']
 export type ExplanationVersion = Schemas['ExplanationVersion']
+export type KnowledgeCategory = Schemas['KnowledgeCategory']
+export type KnowledgeEntry = Schemas['KnowledgeEntry']
+export type KnowledgeEntryDetail = Schemas['KnowledgeEntryDetail']
+export type KnowledgeEntryInput = Schemas['KnowledgeEntryInput']
+export type KnowledgeVersion = Schemas['KnowledgeVersion']
+export type KnowledgeReview = Schemas['KnowledgeReview']
 export type ChatbotAnswer = Schemas['ChatbotAnswer']
 
 // Doctor schedules (KAN-28), walk-ins (KAN-42), follow-ups and the doctor's to-do list (KAN-43).
@@ -630,4 +636,37 @@ export interface AuditFilter {
 /** One page of the audit log, newest first; pass the previous page's `nextCursor` for the next. */
 export function searchAuditLog(filter: AuditFilter, cursor?: string): Promise<AuditPage> {
   return request('/admin/audit-log', { query: { who: filter.who || undefined, action: filter.action, from: filter.from, to: filter.to, cursor } })
+}
+
+// ------------------------------------------------------------------ chatbot knowledge base
+
+export function listKnowledgeEntries(): Promise<KnowledgeEntry[]> {
+  return request('/admin/knowledge-base')
+}
+
+export function getKnowledgeEntry(entryId: string): Promise<KnowledgeEntryDetail> {
+  return request(`/admin/knowledge-base/${encodeURIComponent(entryId)}`)
+}
+
+export function createKnowledgeEntry(body: KnowledgeEntryInput): Promise<KnowledgeEntryDetail> {
+  return request('/admin/knowledge-base', { method: 'POST', body })
+}
+
+export function updateKnowledgeEntry(entryId: string, body: KnowledgeEntryInput): Promise<KnowledgeEntryDetail> {
+  return request(`/admin/knowledge-base/${encodeURIComponent(entryId)}`, { method: 'PUT', body })
+}
+
+export function setKnowledgeEntryActive(entryId: string, active: boolean): Promise<KnowledgeEntryDetail> {
+  return request(`/admin/knowledge-base/${encodeURIComponent(entryId)}/${active ? 'reactivate' : 'deactivate'}`, { method: 'POST' })
+}
+
+export function listKnowledgeReviews(): Promise<KnowledgeReview[]> {
+  return request('/knowledge-base/reviews')
+}
+
+export function decideKnowledgeReview(versionId: string, decision: 'approve' | 'reject', comment?: string) {
+  return request(`/knowledge-base/reviews/${encodeURIComponent(versionId)}/${decision}`, {
+    method: 'POST',
+    body: comment ? { comment } : {},
+  })
 }

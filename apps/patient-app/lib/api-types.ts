@@ -1422,6 +1422,149 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/knowledge-base": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every knowledge-base entry, with any change waiting for a doctor
+         * @description What the admin chatbot (and the symptom checker's referral guidance) answers from. Entries are kept in the AI database; the repo file only seeds ones that don't exist yet.
+         */
+        get: operations["listKnowledgeEntries"];
+        put?: never;
+        /**
+         * Add an entry
+         * @description Hospital information is used by the chatbot at once. A `referrals` entry (which department treats which conditions) waits for a doctor's approval before it is used.
+         */
+        post: operations["createKnowledgeEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/knowledge-base/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        /** One entry with every version */
+        get: operations["getKnowledgeEntry"];
+        /**
+         * Change an entry (a new version)
+         * @description Hospital information is published at once. A change that is, or was, in `referrals` waits for a doctor; until then the last approved text stays in use. A newer change replaces one still waiting.
+         */
+        put: operations["updateKnowledgeEntry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/knowledge-base/{entryId}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop the chatbot using an entry (kept, never deleted) */
+        post: operations["deactivateKnowledgeEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/knowledge-base/{entryId}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Use an entry again */
+        post: operations["reactivateKnowledgeEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-base/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Referral changes waiting for a doctor
+         * @description Each proposed change with the text in use now (`null` for a new entry).
+         */
+        get: operations["listKnowledgeReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-base/reviews/{versionId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a referral change; the chatbot and symptom checker use it at once */
+        post: operations["approveKnowledgeChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/knowledge-base/reviews/{versionId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a referral change; the last approved text stays in use */
+        post: operations["rejectKnowledgeChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/departments": {
         parameters: {
             query?: never;
@@ -2450,6 +2593,90 @@ export interface components {
             /** @example 123 */
             emergencyNumber: string;
         };
+        /**
+         * @description `referrals` (which department treats which conditions) is medical: changes need a doctor.
+         * @enum {string}
+         */
+        KnowledgeCategory: "opening-hours" | "departments" | "locations" | "booking-rules" | "what-to-bring" | "visiting-hours" | "referrals";
+        KnowledgeEntryInput: {
+            category: components["schemas"]["KnowledgeCategory"];
+            /** @description Both languages, 1–200 characters each. */
+            title: components["schemas"]["LocalizedText"];
+            /** @description Both languages, 1–4,000 characters each. */
+            content: components["schemas"]["LocalizedText"];
+        };
+        KnowledgeVersion: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            category: components["schemas"]["KnowledgeCategory"];
+            title: components["schemas"]["LocalizedText"];
+            content: components["schemas"]["LocalizedText"];
+            /**
+             * @description `SUPERSEDED`: a newer change replaced it while it was waiting for review.
+             * @enum {string}
+             */
+            status: "PUBLISHED" | "PENDING_REVIEW" | "REJECTED" | "SUPERSEDED";
+            /** @description `null` for entries from the seed file. */
+            changedByName: string | null;
+            /** Format: date-time */
+            changedAt: string;
+            reviewedByName: string | null;
+            /** Format: date-time */
+            reviewedAt: string | null;
+            reviewComment: string | null;
+        };
+        KnowledgeEntry: {
+            /** Format: uuid */
+            id: string;
+            /** @example KB-045 */
+            sourceId: string;
+            category: components["schemas"]["KnowledgeCategory"];
+            /** @description The text the chatbot uses now (for a never-approved entry, the proposed text). */
+            title: components["schemas"]["LocalizedText"];
+            content: components["schemas"]["LocalizedText"];
+            /** @description Whether the chatbot uses it. A never-approved entry is never active. */
+            active: boolean;
+            /** @description The version in use; `null` until a doctor first approves a referral entry. */
+            publishedVersion: number | null;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description A change waiting for a doctor, if any. */
+            pending: components["schemas"]["KnowledgeVersion"] | null;
+        };
+        KnowledgeEntryDetail: components["schemas"]["KnowledgeEntry"] & {
+            /** @description Newest first. Nothing is ever deleted. */
+            versions: components["schemas"]["KnowledgeVersion"][];
+        };
+        KnowledgeText: {
+            category: components["schemas"]["KnowledgeCategory"];
+            title: components["schemas"]["LocalizedText"];
+            content: components["schemas"]["LocalizedText"];
+        };
+        KnowledgeReview: {
+            /** Format: uuid */
+            versionId: string;
+            /** Format: uuid */
+            entryId: string;
+            sourceId: string | null;
+            version: number;
+            proposed: components["schemas"]["KnowledgeText"];
+            /** @description The text in use now; `null` for a new entry. */
+            current: components["schemas"]["KnowledgeText"] | null;
+            changedByName: string | null;
+            /** Format: date-time */
+            changedAt: string;
+        };
+        KnowledgeReviewInput: {
+            /** @description Why; shown to the admin with the decision. */
+            comment?: string;
+        };
+        KnowledgeReviewResult: {
+            /** Format: uuid */
+            versionId: string;
+            /** @enum {string} */
+            decision: "APPROVED" | "REJECTED";
+        };
         StaffMember: {
             /** Format: uuid */
             id: string;
@@ -2573,7 +2800,7 @@ export interface components {
          * @description What happened, grouped from the dotted names the services store (`auth.login`, `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record (appointment, queue, journey, test). `OTHER` is a stored name the core does not group yet. The mapping is in `services/core/src/modules/admin-reporting/audit-actions.ts`.
          * @enum {string}
          */
-        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "QUEUE_MOVED" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "DOCUMENT_ISSUED" | "TEMPLATE_CHANGED" | "REFERRAL_CHANGED" | "APPROVAL_REQUESTED" | "APPROVAL_DECIDED" | "SERIES_CHANGED" | "DOCTOR_AWAY" | "APPOINTMENT_MOVED" | "OTHER";
+        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "QUEUE_MOVED" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "DOCUMENT_ISSUED" | "TEMPLATE_CHANGED" | "REFERRAL_CHANGED" | "APPROVAL_REQUESTED" | "APPROVAL_DECIDED" | "SERIES_CHANGED" | "DOCTOR_AWAY" | "APPOINTMENT_MOVED" | "KNOWLEDGE_BASE_CHANGED" | "KNOWLEDGE_BASE_REVIEWED" | "OTHER";
         /** @enum {string} */
         AuditEntityType: "ACCOUNT" | "APPOINTMENT" | "SLOT" | "TEST_ORDER" | "DEPARTMENT" | "CLINIC";
         AuditEntry: {
@@ -5197,6 +5424,348 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             /** @description `AI_UNAVAILABLE`: the AI service is down and the description was not urgent. Booking still works. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listKnowledgeEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entries, by ID */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEntry"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createKnowledgeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeEntryInput"];
+            };
+        };
+        responses: {
+            /** @description The new entry and its first version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEntryDetail"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getKnowledgeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entry, newest version first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEntryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateKnowledgeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeEntryInput"];
+            };
+        };
+        responses: {
+            /** @description The entry and its versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEntryDetail"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deactivateKnowledgeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEntryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reactivateKnowledgeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeEntryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `INVALID_TRANSITION`: the entry was never approved by a doctor, so it cant be used yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listKnowledgeReviews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Changes waiting, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeReview"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description `AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    approveKnowledgeChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeReviewInput"];
+            };
+        };
+        responses: {
+            /** @description Approved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeReviewResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `INVALID_TRANSITION`: the change is no longer waiting (already reviewed or replaced). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rejectKnowledgeChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeReviewInput"];
+            };
+        };
+        responses: {
+            /** @description Rejected */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeReviewResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description `INVALID_TRANSITION`: the change is no longer waiting (already reviewed or replaced). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `AI_UNAVAILABLE`: the AI service is down. The chatbot is unavailable too; nothing else is affected. */
             503: {
                 headers: {
                     [name: string]: unknown;

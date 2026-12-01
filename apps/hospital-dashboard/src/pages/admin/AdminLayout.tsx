@@ -4,6 +4,7 @@ import FactCheckRounded from '@mui/icons-material/FactCheckRounded'
 import ForumRounded from '@mui/icons-material/ForumRounded'
 import InsightsRounded from '@mui/icons-material/InsightsRounded'
 import ManageSearchRounded from '@mui/icons-material/ManageSearchRounded'
+import MenuBookRounded from '@mui/icons-material/MenuBookRounded'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
@@ -20,11 +21,12 @@ const ADMIN_SECTIONS = [
   { path: 'hospital', icon: ApartmentRounded },
   { path: 'audit', icon: ManageSearchRounded },
   { path: 'approvals', icon: FactCheckRounded },
+  { path: 'knowledge', icon: MenuBookRounded },
 ] as const
 
 /**
  * The frame around every admin section: the shared top bar, then a rail of
- * the six sections on the start side (a strip of tabs on a phone).
+ * the sections on the start side (a strip of tabs on a phone).
  */
 export function AdminLayout() {
   const { t } = useTranslation()

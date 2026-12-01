@@ -9,14 +9,16 @@ The admin assistant answers from the approved hospital-information knowledge bas
 - `knowledge_base_store.py`: upserts validated records and normalized language-specific
   vectors into the AI database, refreshing embeddings when their source changes.
 - `embeddings.py`: English/Arabic document and query embeddings with Gemini, or a local Ollama model (`EMBEDDING_PROVIDER=ollama`, padded to 1536 numbers); sets the matching relevance threshold.
-- `sync_knowledge_base.py`: explicit import command, run after applying the AI migration.
+- `sync_knowledge_base.py`: explicit command, run after applying the AI migrations: seeds entries the database doesn't have yet from the bundled file and refreshes embeddings that changed (for example after switching embedding model). It never overwrites or deactivates an entry: the database is the source of truth.
+- `knowledge_base_admin.py`: the admin-editable knowledge base. `KnowledgeBaseEditor` holds the rules (hospital information published at once and re-embedded; referral changes wait for a doctor; a newer change supersedes a waiting one; switch off, never delete); `PostgresRepository` is its SQL over `wasla_ai`.
+- `knowledge_base_router.py`: internal routes the core calls for it (`POST /internal/knowledge-base/entries`, `/entries/list|get|update|active`, `/reviews/list|decide`). Answers `status` OK, NOT_FOUND or INVALID; real failures are 503 without details.
 - `retrieval.py`: embeds a question and searches active entries by cosine distance in
   the requested language (KAN-21).
 - `answer_generator.py`: the chatbot's prompt and answer tool. Sends Claude the retrieved
   entries only, through `app/llm.py`, and accepts only source IDs from those entries. The
   prompt allows naming a department only for a condition the question names (referrals rule
   in `business.md`).
-- `wasla_kan21_sample_knowledge_base.csv`, `wasla_kan21_sample_knowledge_base.json`: the
+- `wasla_kan21_sample_knowledge_base.csv`, `wasla_kan21_sample_knowledge_base.json`: the starting content (seed only; admins edit the live entries on the website),
   approved, synthetic hospital-information entries (44, Arabic and English) that
   `knowledge_base.py` loads; the two files must match. The 8 `referrals` entries (KB-037 to
   KB-044) map conditions to departments and are marked

@@ -19,6 +19,7 @@ Screens for doctors: today's patients, call next, visit notes, ordering tests, r
 - `ExplanationReview.tsx`: the explanation review (KAN-44). The result (PDF or image) on one side, the explanation on the other.
   - **Draft with AI** for PDFs (images get a note instead); **Write it yourself** or **Edit** saves a new version in English and Arabic.
   - Numbers the AI got wrong are listed and highlighted, and **Approve** stays disabled until the doctor fixes them. **Reject** discards a draft. Earlier versions are listed under the current one.
+- `KnowledgeReview.tsx`: `KnowledgeReviewBanner`, shown on the doctor's day only when admins' changes to the chatbot's referral entries are waiting, and `KnowledgeReviewPage` at `/doctor/knowledge-review`: each change beside the text in use, **Approve**, or **Reject** with a required comment.
 - `ToDoPanel.tsx`: the to-do list (KAN-43): results to review, notes to finish (no notes, or no patient summary) and follow-ups not booked yet. Urgent results come first, with the Urgent label, a red edge and the lab's reason (KAN-56). Results and notes open their visit.
 - `FollowUpSection.tsx`: the Follow-up tab: come back in N weeks with an optional note for the patient; it can be changed until the patient books it, then it shows the booked visit.
 - `ReferralsSection.tsx`: the Referrals tab (KAN-58): refer the patient to another clinical department with a reason, and follow each referral's status (waiting to be booked, booked with its visit, seen, cancelled). A pending one can be cancelled.

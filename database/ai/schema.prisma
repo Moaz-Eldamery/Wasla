@@ -7,20 +7,23 @@ datasource db {
 }
 
 model KnowledgeBaseEntry {
-  id        String   @id @default(uuid()) @db.Uuid
-  sourceId  String   @unique @map("source_id") @db.VarChar(64)
-  slug      String   @unique @db.VarChar(128)
-  category  String   @db.VarChar(64)
-  titleEn   String   @map("title_en")
-  titleAr   String   @map("title_ar")
-  contentEn String   @map("content_en")
-  contentAr String   @map("content_ar")
-  dataType  String   @map("data_type") @db.VarChar(64)
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id               String   @id @default(uuid()) @db.Uuid
+  sourceId         String   @unique @map("source_id") @db.VarChar(64)
+  slug             String   @unique @db.VarChar(128)
+  category         String   @db.VarChar(64)
+  titleEn          String   @map("title_en")
+  titleAr          String   @map("title_ar")
+  contentEn        String   @map("content_en")
+  contentAr        String   @map("content_ar")
+  dataType         String   @map("data_type") @db.VarChar(64)
+  isActive         Boolean  @default(true) @map("is_active")
+  /// The version the chatbot uses; null until the entry is first approved.
+  publishedVersion Int?     @map("published_version")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   embeddings KnowledgeBaseEmbedding[]
+  versions   KnowledgeBaseVersion[]
 
   @@index([category])
   @@map("knowledge_base_entries")
@@ -60,5 +63,33 @@ model WaitTimeModel {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
 
   @@map("wait_time_models")
+  @@schema("public")
+}
+
+/// Every change to a knowledge-base entry (admin-editable knowledge base). Never deleted.
+/// Referral entries wait in PENDING_REVIEW for a doctor; other changes are PUBLISHED at once.
+model KnowledgeBaseVersion {
+  id            String    @id @db.Uuid
+  entryId       String    @map("entry_id") @db.Uuid
+  version       Int
+  category      String    @db.VarChar(64)
+  titleEn       String    @map("title_en")
+  titleAr       String    @map("title_ar")
+  contentEn     String    @map("content_en")
+  contentAr     String    @map("content_ar")
+  /// PUBLISHED, PENDING_REVIEW, REJECTED or SUPERSEDED (check constraint in the migration).
+  status        String    @db.VarChar(16)
+  /// Staff account IDs from the clinical database; null for the seed file.
+  changedBy     String?   @map("changed_by") @db.Uuid
+  changedAt     DateTime  @default(now()) @map("changed_at") @db.Timestamptz(3)
+  reviewedBy    String?   @map("reviewed_by") @db.Uuid
+  reviewedAt    DateTime? @map("reviewed_at") @db.Timestamptz(3)
+  reviewComment String?   @map("review_comment")
+
+  entry KnowledgeBaseEntry @relation(fields: [entryId], references: [id], onDelete: Restrict)
+
+  @@unique([entryId, version])
+  @@index([status])
+  @@map("knowledge_base_versions")
   @@schema("public")
 }

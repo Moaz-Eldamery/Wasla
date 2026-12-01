@@ -10,6 +10,8 @@ import type { StaffRole } from './lib/api.ts'
 import { LoginPage } from './LoginPage.tsx'
 import { AdminLayout } from './pages/admin/AdminLayout.tsx'
 import { ApprovalsPage } from './pages/admin/ApprovalsPage.tsx'
+import { KnowledgePage } from './pages/admin/KnowledgePage.tsx'
+import { KnowledgeReviewPage } from './pages/physician/KnowledgeReview.tsx'
 import { AuditPage } from './pages/admin/AuditPage.tsx'
 import { ChatPage } from './pages/admin/ChatPage.tsx'
 import { HospitalPage } from './pages/admin/HospitalPage.tsx'
@@ -113,6 +115,14 @@ export default function App() {
         }
       />
       <Route
+        path="/doctor/knowledge-review"
+        element={
+          <RequireRole role="DOCTOR">
+            <KnowledgeReviewPage />
+          </RequireRole>
+        }
+      />
+      <Route
         path="/lab"
         element={
           <RequireRole role="LAB">
@@ -135,6 +145,7 @@ export default function App() {
         <Route path="hospital" element={<HospitalPage />} />
         <Route path="audit" element={<AuditPage />} />
         <Route path="approvals" element={<ApprovalsPage />} />
+        <Route path="knowledge" element={<KnowledgePage />} />
         <Route path="*" element={<Navigate to="statistics" replace />} />
       </Route>
       <Route
