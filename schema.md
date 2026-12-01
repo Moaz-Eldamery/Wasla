@@ -17,7 +17,7 @@ One Postgres server, two databases. Each service connects with its own DB user, 
 |---|---|---|---|
 | `wasla_clinical` | `auth` | Accounts (patients and staff), password hashes, sessions, OTP codes | `wasla_auth`: read/write. `wasla_core`: read-only on `auth.accounts` (id, type, name, phone, roles, active) plus `REFERENCES` for foreign keys; **no access** to password hashes, sessions or OTP codes |
 | `wasla_clinical` | `core` | Appointments, slots, queue, visits, notes, tests, results, notifications, journey, audit log, outbox | `wasla_core`: read/write (audit log: insert and read only). `wasla_auth`: insert-only on the audit log, so login events go into the same log |
-| `wasla_ai` | `public` | Knowledge-base entries and embeddings, queue history for the wait model, model versions, AI output log. **De-identified data only** | `wasla_ai`: schema usage and per-object runtime privileges; `wasla_migrator`: migration access only. The AI service has **no** user on `wasla_clinical` |
+| `wasla_ai` | `public` | Knowledge-base entries and embeddings, wait-time model versions (the training history is synthetic and generated in code, not stored). **De-identified data only** | `wasla_ai`: schema usage and per-object runtime privileges; `wasla_migrator`: migration access only. The AI service has **no** user on `wasla_clinical` |
 
 Tables in `core` may reference `auth` tables with foreign keys (same database), so an appointment can't point to a patient that doesn't exist.
 
@@ -340,6 +340,23 @@ One normalized Gemini document vector per active source entry and language. The 
 Indexes: primary key (`entry_id`, `language`); HNSW cosine similarity on `embedding`.
 
 The `wasla_ai` runtime role has `SELECT`, `INSERT`, and `UPDATE` on these two tables only. It has no delete privilege and cannot access `_prisma_migrations`.
+
+### public.wait_time_models
+Versions of the learned wait-time model (KAN-47, KAN-48; migration `20261130140443_wait_time_models`). One row per training run, never updated or deleted: the model, its test on visits it never saw, and whether it passed the gate. The newest `enabled` row is used; with none, the core keeps the simple estimate. Queue facts only, no patient data.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| version | int | no | primary key; 1, 2, 3… |
+| algorithm | varchar(64) | no | currently `linear_least_squares_v1` |
+| features | jsonb | no | the feature names, in order; a model whose features don't match the code is ignored |
+| coefficients | jsonb | no | one number per feature |
+| training_visits, test_visits | int | no | how many visits it learned from and was tested on (the most recent, at least 500) |
+| mae_model, mae_simple | double precision | no | average error in minutes on the test visits, the model's and the simple estimate's |
+| enabled | boolean | no | true only if `mae_model` is at least 10% below `mae_simple` and there were at least 500 test visits |
+| data_source | varchar(64) | no | currently `synthetic_demo` |
+| created_at | timestamptz(3) | no | UTC; defaults to now |
+
+The `wasla_ai` runtime role has `SELECT` and `INSERT` on this table only: training adds rows, nothing changes them.
 
 ## Enums
 

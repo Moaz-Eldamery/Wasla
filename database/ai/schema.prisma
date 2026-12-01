@@ -28,17 +28,37 @@ model KnowledgeBaseEntry {
 }
 
 model KnowledgeBaseEmbedding {
-  entryId     String   @map("entry_id") @db.Uuid
-  language    String   @db.VarChar(2)
-  model       String   @db.VarChar(128)
-  contentHash String   @map("content_hash") @db.Char(64)
+  entryId     String                      @map("entry_id") @db.Uuid
+  language    String                      @db.VarChar(2)
+  model       String                      @db.VarChar(128)
+  contentHash String                      @map("content_hash") @db.Char(64)
   embedding   Unsupported("vector(1536)")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt   DateTime                    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime                    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   entry KnowledgeBaseEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
 
   @@id([entryId, language])
   @@map("knowledge_base_embeddings")
+  @@schema("public")
+}
+
+/// Wait-time model versions (KAN-47, KAN-48). One row per training run, never updated:
+/// the evaluation on unseen visits and whether it passed the gate. The newest enabled
+/// version is used; with none enabled the core keeps the simple estimate.
+model WaitTimeModel {
+  version        Int      @id
+  algorithm      String   @db.VarChar(64)
+  features       Json
+  coefficients   Json
+  trainingVisits Int      @map("training_visits")
+  testVisits     Int      @map("test_visits")
+  maeModel       Float    @map("mae_model")
+  maeSimple      Float    @map("mae_simple")
+  enabled        Boolean
+  dataSource     String   @map("data_source") @db.VarChar(64)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("wait_time_models")
   @@schema("public")
 }

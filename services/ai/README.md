@@ -11,12 +11,13 @@ The Python FastAPI AI service, managed with uv. This README also covers its own 
 - `.python-version`: the Python version (3.12).
 - `Dockerfile`: the service image. Builds from the repo root.
 - `app/__init__.py`: makes `app` a package.
-- `app/main.py`: the FastAPI app; health and the internal admin-chatbot, symptom-checker and result-explanation routes.
+- `app/main.py`: the FastAPI app; health and the internal admin-chatbot, symptom-checker, result-explanation and wait-estimate routes.
 - `app/llm.py`: `ClaudeClient`, the only code that calls Claude. One forced tool call per request, so every answer comes back structured. Every feature uses it.
 - `app/privacy.py`: `redact_direct_identifiers()`, removes emails, phone numbers (9+ digits, never decimals such as reference ranges), national IDs, UUIDs and labelled patient names before anything reaches an embedding model or Claude.
 - `app/admin_chatbot/`: the knowledge base, bilingual retrieval, Claude grounding,
   source attribution, and `POST /internal/admin/chatbot/answer` (KAN-21/KAN-22).
 - `app/patient_assistant/`: the symptom checker, `POST /internal/patient/symptom-check` (KAN-49).
+- `app/queue_time_estimator/`: the learned wait estimate and its training and gate, `POST /internal/queue/wait-estimate` (KAN-47, KAN-48). Train with `python -m app.queue_time_estimator.train` after the AI migrations.
 - `app/result_explanation/`: drafts of lab-result explanations from a PDF's text, with the number check, `POST /internal/results/explanation` (KAN-51).
 
 Set `ANTHROPIC_API_KEY` and optionally `ANTHROPIC_MODEL` (defaults to

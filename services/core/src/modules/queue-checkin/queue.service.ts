@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { AppointmentStatus } from '../../generated/prisma/enums.js';
+import { AiClientService } from '../../shared/ai-client.service.js';
 import { ApiError, notFound } from '../../shared/api-error.js';
 import { AuditService } from '../../shared/audit.service.js';
 import { cairoToday } from '../../shared/cairo-time.js';
@@ -65,6 +66,31 @@ export const DEFAULT_VISIT_MINUTES = 15;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+/** The learned estimate (KAN-47) must answer within this, or the simple one is used. */
+export const WAIT_MODEL_TIMEOUT_MS = 800;
+const WAIT_MODEL_PATH = '/internal/queue/wait-estimate';
+
+interface LearnedWait {
+  status: 'ESTIMATED' | 'NO_MODEL';
+  estimatedWaitMinutes?: number;
+}
+
+const isLearnedWait = (value: unknown): value is LearnedWait => {
+  if (typeof value !== 'object' || value === null) return false;
+  const wait = value as Partial<LearnedWait>;
+  return (
+    wait.status === 'NO_MODEL' ||
+    (wait.status === 'ESTIMATED' &&
+      Number.isInteger(wait.estimatedWaitMinutes) &&
+      wait.estimatedWaitMinutes! >= 0)
+  );
+};
+
+const cairoHour = (now: Date) =>
+  Number(
+    new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(now),
+  );
+
 /**
  * IQueue: check-in, calling the next patient, finishing the visit, and
  * where everyone is in line. Other modules use this service, never the
@@ -76,6 +102,7 @@ export class QueueService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly appointments: AppointmentsService,
+    private readonly ai: AiClientService,
   ) {}
 
   // ---------------------------------------------------------------- moving through the visit
@@ -432,7 +459,13 @@ export class QueueService {
 
     const { id, status, checkedInAt, movedUpAt, slot } = appointment;
     if (status !== 'CHECKED_IN' || !checkedInAt) {
-      return { appointmentId: id, status, peopleAhead: null, estimatedWaitMinutes: null };
+      return {
+        appointmentId: id,
+        status,
+        peopleAhead: null,
+        estimatedWaitMinutes: null,
+        estimateSource: null,
+      };
     }
 
     const [peopleAhead, visitMinutes] = await Promise.all([
@@ -444,12 +477,52 @@ export class QueueService {
       }),
       this.averageVisitMinutes(slot.doctorId, now),
     ]);
+    // "You are next" shows no estimate, so only a line ahead asks the model.
+    const learned =
+      peopleAhead > 0 ? await this.learnedWait(slot.doctorId, peopleAhead, visitMinutes, now) : null;
     return {
       appointmentId: id,
       status,
       peopleAhead,
-      estimatedWaitMinutes: peopleAhead * visitMinutes,
+      estimatedWaitMinutes: learned ?? peopleAhead * visitMinutes,
+      estimateSource: learned === null ? 'SIMPLE' : 'LEARNED',
     };
+  }
+
+  /**
+   * The learned estimate (KAN-47), or null to keep the simple one: when no
+   * model passed its gate (KAN-48), or the AI service is down or slower than
+   * WAIT_MODEL_TIMEOUT_MS. Sends queue facts only, nothing about a patient.
+   */
+  private async learnedWait(
+    doctorId: string,
+    peopleAhead: number,
+    visitMinutes: number,
+    now: Date,
+  ): Promise<number | null> {
+    try {
+      const current = await this.prisma.appointment.findFirst({
+        where: { status: 'IN_CONSULTATION', slot: { doctorId } },
+        select: { startedAt: true },
+      });
+      const wait = await this.ai.post(
+        WAIT_MODEL_PATH,
+        {
+          peopleAhead,
+          doctorAverageVisitMinutes: visitMinutes,
+          doctorInConsultation: Boolean(current),
+          minutesIntoCurrentVisit: current?.startedAt
+            ? Math.max(0, (now.getTime() - current.startedAt.getTime()) / 60_000)
+            : 0,
+          cairoHour: cairoHour(now),
+        },
+        isLearnedWait,
+        WAIT_MODEL_TIMEOUT_MS,
+      );
+      return wait.status === 'ESTIMATED' ? wait.estimatedWaitMinutes! : null;
+    } catch {
+      return null;
+    }
   }
 
   /**

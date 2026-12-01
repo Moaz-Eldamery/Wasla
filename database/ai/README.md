@@ -23,6 +23,8 @@ The migration history table is explicitly kept inaccessible to `wasla_ai` by the
 
 The KAN-21 knowledge-base migration creates `knowledge_base_entries` and `knowledge_base_embeddings` and grants the runtime role only `SELECT`, `INSERT`, and `UPDATE` on those tables. The follow-up Gemini migration makes the final vector column 1536-dimensional for `gemini-embedding-2`. It clears old derived vectors because embedding spaces are incompatible; source entries remain and the explicit sync command regenerates the vectors. The pgvector extension is provisioned by `database/init.sh`; migrations do not install extensions.
 
+The KAN-47 migration creates `wait_time_models` and grants the runtime role only `SELECT` and `INSERT`: every training run is kept. Train the wait-time model from the AI container with `docker compose exec ai python -m app.queue_time_estimator.train`; until a model passes its gate, the core uses the simple estimate.
+
 After applying AI migrations and setting `GEMINI_API_KEY`, synchronize the bundled CSV/JSON sample explicitly from the AI container:
 
 ```powershell

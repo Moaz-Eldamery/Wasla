@@ -32,4 +32,4 @@ Tests for the AI service. Run with `uv run pytest` from `services/ai`.
 - `test_symptom_checker_test_set.py`: the set's shape; with `WASLA_LIVE_EVAL=1` the 80 routine
   cases through the real retrieval and Claude (≥ 72 correct). The 20 urgent cases are checked
   by the core's `urgent-symptoms.test-set.spec.ts`.
-- Planned: the release gate for the wait-time model (KAN-48).
+- `test_wait_estimator.py`: the wait-time model and its gate (KAN-47, KAN-48): the test set is the latest ≥ 500 visits, the model beats the simple estimate by ≥ 10% on them, a model that doesn't stays off, runs are saved insert-only, the service and route.

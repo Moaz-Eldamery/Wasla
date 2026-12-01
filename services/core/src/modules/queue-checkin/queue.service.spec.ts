@@ -1,3 +1,4 @@
+import type { AiClientService } from '../../shared/ai-client.service.js';
 import { ApiError } from '../../shared/api-error.js';
 import type { AuditService } from '../../shared/audit.service.js';
 import type { Caller } from '../../shared/caller.js';
@@ -48,12 +49,15 @@ function setup() {
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
   const appointments = { view: vi.fn().mockResolvedValue(VIEW) };
+  // No model has passed its gate unless a test says otherwise.
+  const ai = { post: vi.fn().mockResolvedValue({ status: 'NO_MODEL' }) };
   const service = new QueueService(
     prisma as unknown as PrismaService,
     audit as unknown as AuditService,
     appointments as unknown as AppointmentsService,
+    ai as unknown as AiClientService,
   );
-  return { prisma, audit, appointments, service };
+  return { prisma, audit, appointments, ai, service };
 }
 
 async function apiError(promise: Promise<unknown>): Promise<ApiError> {
@@ -235,6 +239,7 @@ describe('QueueService.getPosition', () => {
       peopleAhead: 2,
       // Too little history: 15 minutes a visit.
       estimatedWaitMinutes: 30,
+      estimateSource: 'SIMPLE',
     });
     expect(prisma.appointment.count).toHaveBeenCalledWith({
       where: {
@@ -281,6 +286,61 @@ describe('QueueService.getPosition', () => {
     const { prisma, service } = setup();
     prisma.appointment.findUnique.mockResolvedValue(mine('CHECKED_IN'));
     expect((await apiError(service.getPosition(bob, APPT))).code).toBe('NOT_FOUND');
+  });
+
+  describe('learned estimate (KAN-47)', () => {
+    const checkedIn = (ahead: number) => {
+      const ctx = setup();
+      ctx.prisma.appointment.findUnique.mockResolvedValue(mine('CHECKED_IN'));
+      ctx.prisma.appointment.count.mockResolvedValue(ahead);
+      ctx.prisma.appointment.findMany.mockResolvedValue([]);
+      // The doctor called someone in 6 minutes ago.
+      ctx.prisma.appointment.findFirst.mockResolvedValue({
+        startedAt: new Date(NOW.getTime() - 6 * 60_000),
+      });
+      return ctx;
+    };
+
+    it('uses the model when one passed its gate, sending queue facts only', async () => {
+      const { ai, service } = checkedIn(2);
+      ai.post.mockResolvedValue({ status: 'ESTIMATED', estimatedWaitMinutes: 37, modelVersion: 3 });
+
+      const position = await service.getPosition(alice, APPT, NOW);
+
+      expect(position).toMatchObject({ estimatedWaitMinutes: 37, estimateSource: 'LEARNED' });
+      const [path, body, , timeout] = ai.post.mock.calls[0];
+      expect(path).toBe('/internal/queue/wait-estimate');
+      expect(body).toEqual({
+        peopleAhead: 2,
+        doctorAverageVisitMinutes: 15,
+        doctorInConsultation: true,
+        minutesIntoCurrentVisit: 6,
+        cairoHour: 12,
+      });
+      expect(timeout).toBe(800);
+    });
+
+    it('keeps the simple estimate when no model passed, or the AI is down or slow', async () => {
+      const noModel = checkedIn(2);
+      expect(await noModel.service.getPosition(alice, APPT, NOW)).toMatchObject({
+        estimatedWaitMinutes: 30,
+        estimateSource: 'SIMPLE',
+      });
+
+      const down = checkedIn(2);
+      down.ai.post.mockRejectedValue(new ApiError(503, 'AI_UNAVAILABLE', 'timeout'));
+      expect(await down.service.getPosition(alice, APPT, NOW)).toMatchObject({
+        estimatedWaitMinutes: 30,
+        estimateSource: 'SIMPLE',
+      });
+    });
+
+    it('does not ask the model when the patient is next', async () => {
+      const { ai, service } = checkedIn(0);
+
+      expect((await service.getPosition(alice, APPT, NOW)).estimatedWaitMinutes).toBe(0);
+      expect(ai.post).not.toHaveBeenCalled();
+    });
   });
 });
 

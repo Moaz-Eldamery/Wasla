@@ -1715,12 +1715,18 @@ export interface components {
              */
             peopleAhead: number | null;
             /**
-             * @description An estimate, always shown as one (KAN-26): `peopleAhead` × the doctor's average visit
-             *     length (call-in to completion, rounded up to whole minutes) over their visits completed in
-             *     the last 30 days, or 15 minutes while they have fewer than 5. Only while CHECKED_IN;
-             *     `null` otherwise
+             * @description An estimate, always shown as one. The learned model's (KAN-47) when a model passed its
+             *     test (KAN-48) and the AI service answers within 800 ms; otherwise the simple one (KAN-26):
+             *     `peopleAhead` × the doctor's average visit length (call-in to completion, rounded up to
+             *     whole minutes) over their visits completed in the last 30 days, or 15 minutes while they
+             *     have fewer than 5. Only while CHECKED_IN; `null` otherwise
              */
             estimatedWaitMinutes: number | null;
+            /**
+             * @description Which estimate `estimatedWaitMinutes` is; `null` when there is none.
+             * @enum {string|null}
+             */
+            estimateSource?: "SIMPLE" | "LEARNED" | null;
         };
         /** @enum {string} */
         JourneyStageCode: "BOOKED" | "CHECKED_IN" | "WITH_DOCTOR" | "TEST_ORDERED" | "RESULT_READY" | "DONE";

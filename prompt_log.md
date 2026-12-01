@@ -1,5 +1,10 @@
+## 2026-12-01 11:40 +0200 · NourElghaly
+Changes: 2026-12-01 11:42
+
+> can you continue? and also tell me what kans we have not done for me yet
+
 ## 2026-11-30 16:00 +0200 · NourElghaly
-Changes: (pending)
+Changes: 2026-11-30 16:02, 2026-12-01 11:42
 
 > check there new push added by moaz, resolve all conflicts, then do the test of the tasks
 

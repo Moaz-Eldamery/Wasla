@@ -164,6 +164,9 @@ The AI is a helper, never a decision-maker, and the rest of the system must work
   - Every draft, edit, approval and rejection is kept as a version and written to the audit log. Nothing is deleted.
   - The patient sees the newest approved version under the result, only after the result is released, in the app's language and marked as not medical advice. Releasing a result never waits for an explanation.
 - **Wait-time estimate:** uses a learned model only if it beats the simple estimate (people ahead × average visit length) by at least 10%. Otherwise it uses the simple estimate.
+  - The model (KAN-47) sees queue facts only: people ahead, the doctor's average visit length, whether the doctor is with a patient and for how long, and the Cairo hour. Nothing about any patient.
+  - It is trained on synthetic past visits for the prototype (there is no real history) and tested (KAN-48) on the most recent visits it never saw, at least 500. It is switched on only if its average error is at least 10% lower than the simple estimate's; otherwise that is reported and the simple estimate stays. Every training run is kept with its result.
+  - The patient's estimate uses the model only when one is switched on and the AI service answers within 800 ms; otherwise, and for "you are next", it is the simple estimate. Either way it is labelled as an estimate.
 - Nothing that identifies a patient (name, phone, ID) is ever sent to the AI.
 
 ## Always

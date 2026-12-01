@@ -27,8 +27,10 @@ export interface QueuePositionView {
   appointmentId: string;
   status: AppointmentStatus;
   peopleAhead: number | null;
-  /** peopleAhead × the doctor's average visit length; always shown as an estimate. */
+  /** Always shown as an estimate: the learned model's, or peopleAhead × the doctor's average visit length. */
   estimatedWaitMinutes: number | null;
+  /** Which estimate it is (KAN-47); null when there is none. */
+  estimateSource: 'SIMPLE' | 'LEARNED' | null;
 }
 
 /** What the desk prints for a walk-in (`WalkInTicket`). */
