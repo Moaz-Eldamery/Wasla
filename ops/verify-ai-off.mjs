@@ -72,7 +72,7 @@ async function main() {
       method: 'POST',
       body: { phone, code: reg.body.simulatedCode },
     }),
-    200,
+    204,
     'POST /auth/verify-phone',
   );
 

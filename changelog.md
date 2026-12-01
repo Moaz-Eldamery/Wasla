@@ -1,3 +1,8 @@
+## 2026-12-01 06:04 +0200 · Youssef Salem
+Prompt: 2026-12-01 06:04 · Youssef Salem
+What: KAN-34. Fixed expected HTTP status code for POST /auth/verify-phone in ops/verify-ai-off.mjs from 200 to 204 (No Content) to match AuthenticationController and unblock the CI stack job.
+Files: ops/verify-ai-off.mjs
+
 ## 2026-12-01 00:34 +0200 · Youssef Salem
 Prompt: 2026-12-01 00:32 · Youssef Salem
 What: KAN-35. Added behavioral security test suites that execute real adversarial HTTP requests against auth, core, and the live Traefik gateway: identity-header spoofing and privilege escalation, fail-closed /auth/check, SQLi/path-traversal UUID params, mass-assignment and oversized payloads, non-clinical medical-record blocks, OTP/phone and unexpected-error HTTP+log redaction, and live gateway CORS/body-limit/strip-identity checks wired into CI.
