@@ -943,6 +943,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in patient's pending follow-up requests
+         * @description Only the caller's pending requests, soonest due first, then creation time and ID.
+         *     Includes the doctor's patient-facing note and an active assigned clinical department
+         *     to preselect in the booking form (or null if the doctor cannot currently be booked).
+         *     Booking uses POST /appointments and fulfils the oldest pending request with that doctor;
+         *     it never accepts another patient's ID or promises to fulfil a newer request first.
+         *     Private/no-store response. No clinical notes, result contents or other patients are returned.
+         */
+        get: operations["listMyFollowUps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/appointments/{appointmentId}/follow-up": {
         parameters: {
             query?: never;
@@ -1773,6 +1798,13 @@ export interface components {
                 /** Format: date-time */
                 startsAt: string;
             };
+        };
+        PatientFollowUp: components["schemas"]["FollowUp"] & {
+            /**
+             * Format: uuid
+             * @description An active assigned clinical department to preselect for this doctor; null when unavailable.
+             */
+            bookingDepartmentId: string | null;
         };
         DoctorToDo: {
             resultsToReview: {
@@ -3795,6 +3827,28 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listMyFollowUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending requests for the signed-in patient */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientFollowUp"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getFollowUp: {

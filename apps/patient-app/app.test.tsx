@@ -10,6 +10,7 @@ import BookScreen from './app/(tabs)/book';
 import ResultsScreen from './app/(tabs)/results';
 import VisitScreen from './app/(tabs)/visit';
 import NotificationsScreen from './app/(tabs)/notifications';
+import FollowUpsScreen from './app/(tabs)/follow-ups';
 import Index from './app/index';
 import { VISIT_REFRESH_MS, getVisitSteps } from './components/VisitSteps';
 import {
@@ -31,6 +32,7 @@ import { isRtlLanguage, setAppLanguage } from './translations/i18n';
 
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+let mockSearchParams: Record<string, string> = {};
 
 // No test opens a real live connection (KAN-27). Tests push changes with liveSend().
 const mockLiveHandlers = new Set<{ onChange(change: unknown): void; onReconnect(): void }>();
@@ -45,6 +47,7 @@ function liveSend(change: unknown): void {
 }
 
 jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => mockSearchParams,
   useRouter: () => ({
     push: mockPush,
     replace: mockReplace,
@@ -174,6 +177,7 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
   beforeEach(async () => {
     mockPush.mockClear();
     mockReplace.mockClear();
+    mockSearchParams = {};
     clearSession();
     setPendingVerification(null, null);
     await setAppLanguage('en');
@@ -273,6 +277,108 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
       await render(<NotificationsScreen />);
       await screen.findByText(en.errors.UNAUTHENTICATED);
       expect(getSessionToken()).toBeNull();
+    });
+  });
+
+  describe('KAN-40 patient follow-ups', () => {
+    const follow = {
+      id: 'f0000000-0000-4000-8000-000000000001', appointmentId: 'a0000000-0000-4000-8000-000000000001',
+      patient: { id: patientUser.id, name: patientUser.name }, doctor: { id: 'd0000000-0000-4000-8000-000000000001', name: 'Dr. Synthetic Follow-up' },
+      dueOn: '2026-12-15', note: 'Bring your synthetic visit record', createdAt: '2026-12-01T10:00:00Z', bookedAppointment: null, bookingDepartmentId: clinic.departmentId,
+    };
+    beforeEach(() => setSession('follow-up-token', patientUser));
+    it('shows the doctor note and due day, and hands the same doctor to booking', async () => {
+      routeFetch({ 'GET /me/follow-ups': [follow] });
+      await render(<FollowUpsScreen />);
+      expect(await screen.findByText(follow.note)).toBeTruthy();
+      expect(screen.getByText('Requested return date: 15 Dec 2026')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: `Book with ${follow.doctor.name}` }));
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/book', params: { followUpDoctorId: follow.doctor.id, followUpDepartmentId: follow.bookingDepartmentId } });
+      expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining('/me/follow-ups'), expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer follow-up-token' }) }));
+    });
+    it('retains an unavailable request without offering to book a different doctor', async () => {
+      routeFetch({ 'GET /me/follow-ups': [{ ...follow, bookingDepartmentId: null }] });
+      await render(<FollowUpsScreen />);
+      expect(await screen.findByText(follow.note)).toBeTruthy();
+      const button = screen.getByRole('button', { name: `Book with ${follow.doctor.name}` });
+      expect(button.props.accessibilityState.disabled).toBe(true);
+      await fireEvent.press(button);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+    it('updates the pending list after a booking event and disconnects when closed', async () => {
+      const routes = { 'GET /me/follow-ups': [follow] };
+      routeFetch(routes); const rendered = await render(<FollowUpsScreen />);
+      await screen.findByText(follow.note);
+      routes['GET /me/follow-ups'] = [];
+      await act(async () => liveSend({ type: 'appointment.changed', appointmentId: follow.appointmentId }));
+      expect(await screen.findByText('You have no pending follow-ups.')).toBeTruthy();
+      await rendered.unmount(); expect(mockLiveHandlers.size).toBe(0);
+    });
+    it('ignores a slow older answer after a newer live refresh', async () => {
+      let finish!: (value: unknown) => void;
+      const slow = new Promise((resolve) => { finish = resolve; });
+      const routes: Record<string, unknown> = { 'GET /me/follow-ups': () => slow };
+      routeFetch(routes); await render(<FollowUpsScreen />);
+      routes['GET /me/follow-ups'] = [];
+      await act(async () => liveSend({ type: 'appointment.changed' }));
+      await screen.findByText('You have no pending follow-ups.');
+      await act(async () => finish(jsonResponse([follow])));
+      expect(screen.queryByText(follow.note)).toBeNull();
+    });
+    it('handles a failed load with retry and renders the Arabic interface', async () => {
+      await setAppLanguage('ar');
+      const routes: Record<string, unknown> = { 'GET /me/follow-ups': () => jsonResponse({ error: { code: 'INTERNAL', message: 'Synthetic failure' } }, 500) };
+      routeFetch(routes); await render(<FollowUpsScreen />);
+      await screen.findByText(ar.errors.INTERNAL);
+      routes['GET /me/follow-ups'] = [{ ...follow, note: 'ملاحظة تجريبية للمريض' }];
+      await fireEvent.press(screen.getByText('حاول مجددًا'));
+      expect(await screen.findByText('ملاحظة تجريبية للمريض')).toBeTruthy();
+      expect(screen.getByText('المتابعات')).toBeTruthy();
+    });
+    it('opens follow-ups from booking without adding another visible tab', async () => {
+      routeFetch({ 'GET /departments?kind=CLINICAL': [] });
+      await render(<BookScreen />);
+      await fireEvent.press(screen.getByText('Follow-ups'));
+      expect(mockPush).toHaveBeenCalledWith('/(tabs)/follow-ups');
+    });
+    it('preselects the requested doctor among multiple options and books only that doctors slot', async () => {
+      const dept = department(clinic.departmentId, 'Synthetic Department', 'قسم تجريبي');
+      const selected = doctorNamed(follow.doctor.id, follow.doctor.name);
+      const other = doctorNamed('d0000000-0000-4000-8000-000000000002', 'Other Synthetic Doctor');
+      const free = slotAt('s-follow-up', selected.id, '2026-12-14T09:00:00Z');
+      mockSearchParams = { followUpDoctorId: selected.id, followUpDepartmentId: dept.id };
+      routeFetch({
+        'GET /departments?kind=CLINICAL': [dept], [`GET /departments/${dept.id}/doctors`]: [other, selected],
+        [`GET /doctors/${selected.id}/slots`]: [free], 'POST /appointments': appointmentWith('booked-follow-up', 'BOOKED', free.startsAt),
+      });
+      await render(<BookScreen />);
+      await waitFor(() => expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(false));
+      await fireEvent.press(screen.getByTestId('book-button'));
+      await screen.findByTestId('booking-success');
+      expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/appointments$/), expect.objectContaining({ method: 'POST', body: JSON.stringify({ slotId: free.id }) }));
+      expect((globalThis.fetch as jest.Mock).mock.calls.some(([url]) => String(url).includes(`/doctors/${other.id}/slots`))).toBe(false);
+    });
+    it('never silently chooses another doctor when the follow-up doctor disappeared', async () => {
+      const dept = department(clinic.departmentId, 'Synthetic Department', 'قسم تجريبي');
+      const other = doctorNamed('d0000000-0000-4000-8000-000000000002', 'Other Synthetic Doctor');
+      mockSearchParams = { followUpDoctorId: follow.doctor.id, followUpDepartmentId: dept.id };
+      routeFetch({ 'GET /departments?kind=CLINICAL': [dept], [`GET /departments/${dept.id}/doctors`]: [other] });
+      await render(<BookScreen />);
+      expect(await screen.findByText(en.followUps.unavailable)).toBeTruthy();
+      expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(true);
+      expect((globalThis.fetch as jest.Mock).mock.calls.some(([url]) => String(url).includes('/slots'))).toBe(false);
+    });
+    it('clears a mounted booking tabs old selections when a new handoff targets an unavailable department', async () => {
+      const dept = department(clinic.departmentId, 'Synthetic Department', 'قسم تجريبي');
+      const doctor = doctorNamed(follow.doctor.id, follow.doctor.name);
+      const free = slotAt('s-before-handoff', doctor.id, '2026-12-14T09:00:00Z');
+      routeFetch({ 'GET /departments?kind=CLINICAL': [dept], [`GET /departments/${dept.id}/doctors`]: [doctor], [`GET /doctors/${doctor.id}/slots`]: [free] });
+      const rendered = await render(<BookScreen />);
+      await waitFor(() => expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(false));
+      mockSearchParams = { followUpDoctorId: 'missing-doctor', followUpDepartmentId: 'missing-department' };
+      await rendered.rerender(<BookScreen />);
+      await screen.findByText(en.followUps.unavailable);
+      expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(true);
     });
   });
 

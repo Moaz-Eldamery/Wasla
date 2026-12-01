@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dropdown, type DropdownOption } from '../../components/Dropdown';
@@ -22,12 +22,16 @@ import {
   getCairoDayKey,
   isRtlLanguage,
   pickLocalized,
+  translate,
   translateErrorCode,
   useTranslation,
 } from '../../translations/i18n';
 
 /** Booking: Department → Doctor → Day → Time, then one Book button. */
 export default function BookScreen() {
+  const params = useLocalSearchParams<{ followUpDoctorId?: string; followUpDepartmentId?: string }>();
+  const preferredDoctor = typeof params.followUpDoctorId === 'string' ? params.followUpDoctorId : undefined;
+  const preferredDepartment = typeof params.followUpDepartmentId === 'string' ? params.followUpDepartmentId : undefined;
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -90,7 +94,7 @@ export default function BookScreen() {
   );
 
   const selectDepartment = useCallback(
-    async (id: string) => {
+    async (id: string, requestedDoctor?: string) => {
       latestDepartment.current = id;
       latestDoctor.current = null;
       setDepartmentId(id);
@@ -107,7 +111,11 @@ export default function BookScreen() {
         if (!isCurrent()) return;
         setDoctors(data);
         // Only one doctor: nothing to choose, so pick them.
-        if (data.length === 1) selectDoctor(data[0].id);
+        if (requestedDoctor) {
+          const requested = data.find((d) => d.id === requestedDoctor);
+          if (requested) selectDoctor(requested.id);
+          else setErrorMessage(translate('followUps.unavailable'));
+        } else if (data.length === 1) selectDoctor(data[0].id);
       } catch (err) {
         if (isCurrent()) showError(err);
       } finally {
@@ -117,15 +125,30 @@ export default function BookScreen() {
     [selectDoctor, showError],
   );
 
-  useEffect(() => {
+  useFocusEffect(useCallback(() => {
     let cancelled = false;
+    // A follow-up handoff replaces any selections left in this mounted tab.
+    latestDepartment.current = null;
+    latestDoctor.current = null;
+    setDepartmentId(null);
+    setDoctorId(null);
+    setDoctors([]);
+    setSlots([]);
+    setDayKey(null);
+    setSlotId(null);
+    setBooked(false);
+    setErrorMessage(null);
     void (async () => {
       setLoadingDepartments(true);
       try {
         const data = await listDepartments('CLINICAL');
         if (cancelled) return;
         setDepartments(data);
-        if (data.length === 1) void selectDepartment(data[0].id);
+        if (preferredDepartment) {
+          const requested = data.find((d) => d.id === preferredDepartment);
+          if (requested) void selectDepartment(requested.id, preferredDoctor);
+          else setErrorMessage(translate('followUps.unavailable'));
+        } else if (data.length === 1) void selectDepartment(data[0].id, preferredDoctor);
       } catch (err) {
         if (!cancelled) showError(err);
       } finally {
@@ -134,8 +157,10 @@ export default function BookScreen() {
     })();
     return () => {
       cancelled = true;
+      latestDepartment.current = null;
+      latestDoctor.current = null;
     };
-  }, [selectDepartment, showError]);
+  }, [selectDepartment, showError, preferredDepartment, preferredDoctor]));
 
   // The days that still have free slots, in slot order.
   const dayOptions = useMemo<DropdownOption[]>(() => {
@@ -205,6 +230,10 @@ export default function BookScreen() {
         title={t('booking.screenTitle')}
         subtitle={user ? t('booking.greeting', { name: user.name }) : undefined}
       />
+
+      <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/follow-ups')} style={{ minHeight: 44, justifyContent: 'center', marginBottom: 12 }}>
+        <Text style={[styles.successLink, rtl && styles.textRtl]}>{t('followUps.title')}</Text>
+      </Pressable>
 
       {errorMessage ? (
         <View style={styles.errorBox} testID="booking-error">

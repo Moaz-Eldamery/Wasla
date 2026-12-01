@@ -1739,6 +1739,31 @@ paths:
           $ref: '#/components/responses/NotFound'
 
   # ---------------------------------------------------------------- visit notes (core)
+  /me/follow-ups:
+    get:
+      tags: [Follow-ups]
+      summary: The signed-in patient's pending follow-up requests
+      description: |
+        Only the caller's pending requests, soonest due first, then creation time and ID.
+        Includes the doctor's patient-facing note and an active assigned clinical department
+        to preselect in the booking form (or null if the doctor cannot currently be booked).
+        Booking uses POST /appointments and fulfils the oldest pending request with that doctor;
+        it never accepts another patient's ID or promises to fulfil a newer request first.
+        Private/no-store response. No clinical notes, result contents or other patients are returned.
+      operationId: listMyFollowUps
+      x-service: core
+      x-roles: [PATIENT]
+      responses:
+        '200':
+          description: Pending requests for the signed-in patient
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PatientFollowUp' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /appointments/{appointmentId}/follow-up:
     get:
       tags: [Follow-ups]
@@ -3903,6 +3928,17 @@ components:
                 startsAt:
                   type: string
                   format: date-time
+
+    PatientFollowUp:
+      allOf:
+        - $ref: '#/components/schemas/FollowUp'
+        - type: object
+          required: [bookingDepartmentId]
+          properties:
+            bookingDepartmentId:
+              type: [string, 'null']
+              format: uuid
+              description: An active assigned clinical department to preselect for this doctor; null when unavailable.
 
     DoctorToDo:
       type: object

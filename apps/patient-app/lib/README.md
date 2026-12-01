@@ -12,3 +12,5 @@ The only code in the app that talks to the backend, always through the gateway.
 
 KAN-38 adds typed `listMyNotifications(cursor?)` and `markMyNotificationRead(id)` calls to `api.ts`; the generated Notification/Page shapes carry bilingual saved messages and first-read timestamps. `socket.ts` also accepts the patient-only `notifications.changed` pulse used by the inbox.
 
+KAN-40 adds `listMyFollowUps()` and the generated PatientFollowUp type. The owned pending list includes the patient-facing note and a nullable booking department. Booking still calls the existing slot-only appointment endpoint, which links the oldest pending request for that doctor on the server.
+

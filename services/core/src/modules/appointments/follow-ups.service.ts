@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { publishEvent } from '../../events/outbox.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { ApiError, notFound } from '../../shared/api-error.js';
 import { AuditService } from '../../shared/audit.service.js';
@@ -28,10 +29,14 @@ export const followUpSelect = {
   createdAt: true,
   patient: { select: { id: true, name: true } },
   doctor: { select: { id: true, name: true } },
-  bookedAppointment: { select: { id: true, slot: { select: { startsAt: true } } } },
+  bookedAppointment: {
+    select: { id: true, slot: { select: { startsAt: true } } },
+  },
 } satisfies Prisma.FollowUpRequestSelect;
 
-type FollowUpRow = Prisma.FollowUpRequestGetPayload<{ select: typeof followUpSelect }>;
+type FollowUpRow = Prisma.FollowUpRequestGetPayload<{
+  select: typeof followUpSelect;
+}>;
 
 export function toFollowUpView(f: FollowUpRow): FollowUpView {
   return {
@@ -43,7 +48,10 @@ export function toFollowUpView(f: FollowUpRow): FollowUpView {
     note: f.note,
     createdAt: f.createdAt,
     bookedAppointment: f.bookedAppointment
-      ? { id: f.bookedAppointment.id, startsAt: f.bookedAppointment.slot.startsAt }
+      ? {
+          id: f.bookedAppointment.id,
+          startsAt: f.bookedAppointment.slot.startsAt,
+        }
       : null,
   };
 }
@@ -58,9 +66,15 @@ export async function linkFollowUp(
   doctorId: string,
   appointmentId: string,
 ): Promise<void> {
+  await lockFollowUps(tx, patientId, doctorId);
   const pending = await tx.followUpRequest.findFirst({
-    where: { patientId, doctorId, bookedAppointmentId: null, appointmentId: { not: appointmentId } },
-    orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }],
+    where: {
+      patientId,
+      doctorId,
+      bookedAppointmentId: null,
+      appointmentId: { not: appointmentId },
+    },
+    orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     select: { id: true },
   });
   if (!pending) return;
@@ -70,6 +84,15 @@ export async function linkFollowUp(
   });
 }
 
+/** Serializes claims/edits for one patient and doctor, after the caller's slot locks. */
+async function lockFollowUps(
+  db: Prisma.TransactionClient,
+  patientId: string,
+  doctorId: string,
+) {
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`follow-up:${patientId.toLowerCase()}:${doctorId.toLowerCase()}`}))`;
+}
+
 /**
  * Follow-ups (KAN-40, KAN-43): the doctor asks the patient to come back in
  * about N weeks. The request stays pending until the patient books with the
@@ -77,6 +100,7 @@ export async function linkFollowUp(
  */
 @Injectable()
 export class FollowUpsService {
+  private readonly logger = new Logger(FollowUpsService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -91,48 +115,83 @@ export class FollowUpsService {
     appointmentId: string,
     input: { weeks: number; note?: string },
   ): Promise<FollowUpView> {
-    const visit = await this.ownVisit(caller, appointmentId, 'follow_up.request');
+    const visit = await this.ownVisit(
+      caller,
+      appointmentId,
+      'follow_up.request',
+    );
     if (visit.status !== 'IN_CONSULTATION' && visit.status !== 'COMPLETED') {
-      throw new ApiError(409, 'INVALID_TRANSITION', 'A follow-up can only be requested once the visit has started.');
+      throw new ApiError(
+        409,
+        'INVALID_TRANSITION',
+        'A follow-up can only be requested once the visit has started.',
+      );
     }
 
-    const dueOn = new Date(`${addDays(cairoToday(visit.slot.startsAt), input.weeks * 7)}T00:00:00Z`);
+    const dueOn = new Date(
+      `${addDays(cairoToday(visit.slot.startsAt), input.weeks * 7)}T00:00:00Z`,
+    );
     const note = input.note?.trim() || null;
 
-    const row = await this.prisma.$transaction(async (tx) => {
-      const existing = await tx.followUpRequest.findUnique({
-        where: { appointmentId },
-        select: { id: true, bookedAppointmentId: true },
+    const row = await this.prisma
+      .$transaction(async (tx) => {
+        await lockFollowUps(tx, visit.patientId, caller.id);
+        const existing = await tx.followUpRequest.findUnique({
+          where: { appointmentId },
+          select: { id: true, bookedAppointmentId: true },
+        });
+        if (existing?.bookedAppointmentId) {
+          throw new ApiError(
+            409,
+            'INVALID_TRANSITION',
+            'The patient has already booked this follow-up.',
+          );
+        }
+        const saved = existing
+          ? await tx.followUpRequest.update({
+              where: { id: existing.id },
+              data: { dueOn, note },
+              select: followUpSelect,
+            })
+          : await tx.followUpRequest.create({
+              data: {
+                appointmentId,
+                patientId: visit.patientId,
+                doctorId: caller.id,
+                dueOn,
+                note,
+              },
+              select: followUpSelect,
+            });
+        await this.audit.record(
+          {
+            caller,
+            action: 'follow_up.request',
+            entityType: 'appointment',
+            entityId: appointmentId,
+            outcome: 'SUCCESS',
+            details: { weeks: input.weeks, changed: Boolean(existing) },
+          },
+          tx,
+        );
+        await publishEvent(tx, { type: 'appointment.changed', appointmentId });
+        return saved;
+      })
+      .catch((error: unknown) => {
+        if (error instanceof ApiError) throw error;
+        this.logger.error('Follow-up request failed.');
+        throw new ApiError(500, 'INTERNAL', 'Something went wrong.');
       });
-      if (existing?.bookedAppointmentId) {
-        throw new ApiError(409, 'INVALID_TRANSITION', 'The patient has already booked this follow-up.');
-      }
-      const saved = existing
-        ? await tx.followUpRequest.update({ where: { id: existing.id }, data: { dueOn, note }, select: followUpSelect })
-        : await tx.followUpRequest.create({
-            data: { appointmentId, patientId: visit.patientId, doctorId: caller.id, dueOn, note },
-            select: followUpSelect,
-          });
-      await this.audit.record(
-        {
-          caller,
-          action: 'follow_up.request',
-          entityType: 'appointment',
-          entityId: appointmentId,
-          outcome: 'SUCCESS',
-          details: { weeks: input.weeks, changed: Boolean(existing) },
-        },
-        tx,
-      );
-      return saved;
-    });
     return toFollowUpView(row);
   }
 
   /** The visit's follow-up request, for its doctor; 404 when there is none. */
   async get(caller: Caller, appointmentId: string): Promise<FollowUpView> {
     await this.ownVisit(caller, appointmentId, 'follow_up.read');
-    const row = await this.prisma.followUpRequest.findUnique({ where: { appointmentId }, select: followUpSelect });
+    const row = await this.prisma.followUpRequest.findUnique({
+      where: { appointmentId },
+      select: followUpSelect,
+    });
     if (!row) throw notFound();
     return toFollowUpView(row);
   }
@@ -142,19 +201,86 @@ export class FollowUpsService {
     const rows = await this.prisma.followUpRequest.findMany({
       where: { doctorId, bookedAppointmentId: null },
       select: followUpSelect,
-      orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }],
+      orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map(toFollowUpView);
   }
 
-  private async ownVisit(caller: Caller, appointmentId: string, action: string) {
+  /** Patient-owned pending requests, without private visit or result contents. */
+  async listMine(caller: Caller) {
+    return this.prisma.$transaction(async (db) => {
+      const rows = await db.followUpRequest.findMany({
+        where: { patientId: caller.id, bookedAppointmentId: null },
+        orderBy: [{ dueOn: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        select: {
+          ...followUpSelect,
+          doctor: {
+            select: {
+              ...followUpSelect.doctor.select,
+              active: true,
+              type: true,
+              roles: true,
+              staffClinics: {
+                where: {
+                  clinic: {
+                    active: true,
+                    department: { active: true, kind: 'CLINICAL' },
+                  },
+                },
+                select: { clinic: { select: { departmentId: true } } },
+              },
+            },
+          },
+        },
+      });
+      await this.audit.record(
+        {
+          caller,
+          action: 'follow_up.read',
+          entityType: 'account',
+          entityId: caller.id,
+          outcome: 'SUCCESS',
+        },
+        db,
+      );
+      return rows.map((row) => ({
+        ...toFollowUpView(row),
+        // Keep internal doctor status/assignment fields out of the response.
+        doctor: { id: row.doctor.id, name: row.doctor.name },
+        bookingDepartmentId:
+          row.doctor.active &&
+          row.doctor.type === 'STAFF' &&
+          row.doctor.roles.includes('DOCTOR')
+            ? (row.doctor.staffClinics
+                .map((a) => a.clinic.departmentId)
+                .sort((a, b) => a.localeCompare(b))[0] ?? null)
+            : null,
+      }));
+    });
+  }
+
+  private async ownVisit(
+    caller: Caller,
+    appointmentId: string,
+    action: string,
+  ) {
     const visit = await this.prisma.appointment.findUnique({
       where: { id: appointmentId },
-      select: { status: true, patientId: true, slot: { select: { doctorId: true, startsAt: true } } },
+      select: {
+        status: true,
+        patientId: true,
+        slot: { select: { doctorId: true, startsAt: true } },
+      },
     });
     if (!visit) throw notFound();
     if (visit.slot.doctorId !== caller.id) {
-      await this.audit.record({ caller, action, entityType: 'appointment', entityId: appointmentId, outcome: 'DENIED' });
+      await this.audit.record({
+        caller,
+        action,
+        entityType: 'appointment',
+        entityId: appointmentId,
+        outcome: 'DENIED',
+      });
       throw notFound();
     }
     return visit;

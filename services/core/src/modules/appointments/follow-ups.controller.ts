@@ -1,22 +1,32 @@
-import { Body, Controller, Get, Param, Put } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, Put } from '@nestjs/common';
 import { IdPipe } from '../../shared/api-error.js';
 import { CurrentCaller, type Caller } from '../../shared/caller.js';
 import { Roles } from '../../shared/roles.guard.js';
 import { FollowUpDto } from './dto/follow-up.dto.js';
 import { FollowUpsService } from './follow-ups.service.js';
 
-/** A visit's follow-up request (KAN-43), for the visit's own doctor. */
-@Controller('appointments/:appointmentId/follow-up')
+/** Doctor-owned follow-up requests and the patient's private pending list. */
+@Controller()
 export class FollowUpsController {
   constructor(private readonly followUps: FollowUpsService) {}
 
-  @Get()
+  @Get('me/follow-ups')
+  @Header('Cache-Control', 'private, no-store')
+  @Roles('PATIENT')
+  listMine(@CurrentCaller() caller: Caller) {
+    return this.followUps.listMine(caller);
+  }
+
+  @Get('appointments/:appointmentId/follow-up')
   @Roles('DOCTOR')
-  get(@CurrentCaller() caller: Caller, @Param('appointmentId', IdPipe) appointmentId: string) {
+  get(
+    @CurrentCaller() caller: Caller,
+    @Param('appointmentId', IdPipe) appointmentId: string,
+  ) {
     return this.followUps.get(caller, appointmentId);
   }
 
-  @Put()
+  @Put('appointments/:appointmentId/follow-up')
   @Roles('DOCTOR')
   request(
     @CurrentCaller() caller: Caller,

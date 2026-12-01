@@ -90,7 +90,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │   │   ├── app/                 _layout.tsx + one file per screen (index.tsx redirects to (auth) or (tabs))
 │   │   ├── app/(auth)/          screens before login: _layout.tsx, sign-up, verify-code, login
 │   │   ├── app/(tabs)/          screens after login: _layout.tsx, book, visit (My Visit), results, assistant
-│   │   │                        (AI placeholder), notifications (saved inbox, KAN-38); profile planned (KAN-29)
+│   │   │                        (AI placeholder), notifications (saved inbox, KAN-38), follow-ups
+│   │   │                        (hidden route from booking, KAN-40); profile planned (KAN-29)
 │   │   ├── components/          UI pieces several screens share: Dropdown, ScreenHeader, VisitSteps
 │   │   ├── lib/                 api.ts, socket.ts, api-types.ts: the ONLY backend calls
 │   │   └── translations/        ar.json, en.json, i18n.ts
@@ -211,6 +212,7 @@ Only the folders above are ours. Everything else follows the framework's standar
 - **Scheduling regressions (KAN-25):** `services/core/test/scheduling.e2e-spec.ts` exercises staff schedules, patient cancellation/rescheduling, ownership, follow-up links, retries, audit/event rollback and concurrent booking/staff/check-in changes against the clinical database. Slot holders and mutations share the appointments module's `slot-locks.ts`. Check-in also requires the originally read slot ID so a concurrent reschedule cannot bypass the clinic/day checks. No database schema change is needed.
 - **Walk-in regressions (KAN-37):** `services/auth/test/walk-in.e2e-spec.ts` covers desk registration, session/phone boundaries, concurrent reuse, atomic auditing and later app sign-up retaining visits. `services/core/test/walk-in.e2e-spec.ts` covers immediate check-in, ticket ordering, clinic/patient/slot boundaries, follow-ups and audit/event rollback. Both use the existing services, response shapes and clinical schema.
 - **Saved notifications (KAN-38):** `services/core/test/notifications.e2e-spec.ts` covers the private paginated inbox, first-read timestamps, business triggers, queue threshold/deduplication, rollback, live audiences and grants. The notifications public service writes inside the originating transaction; outbox events only refresh open inboxes. `database/clinical/migrations/20261201093800_notifications/` creates the inbox. The patient app's `app/(tabs)/notifications.tsx` adds the Inbox tab; its tests live in `app.test.tsx`.
+- **Follow-ups (KAN-40):** `services/core/test/follow-ups.e2e-spec.ts` covers private patient lists, doctor requests/to-do ownership, input/state boundaries, concurrency, oldest linking, cancellation/no-show restoration and audit rollback. The existing appointments public service now serves `GET /me/follow-ups` and serializes requests/claims per patient and doctor. `apps/patient-app/app/(tabs)/follow-ups.tsx` is a hidden route opened from booking; the booking form preselects its doctor/department on focus. No schema or directory changes are needed.
 - **Frontends:** shared UI pieces go in `components/` (the dashboard has one, added in KAN-17; the patient app has one since its UI was simplified on 2026-11-07). Tests sit next to the code as `*.test.tsx`. The exception is the patient app's `app/` folder: expo-router turns every file there into a screen, so screen tests go in the patient app's root folder instead (for example `app.test.tsx`).
 - **AI service:** tests go in `services/ai/tests/`.
 

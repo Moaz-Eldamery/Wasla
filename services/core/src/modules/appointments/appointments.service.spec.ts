@@ -65,6 +65,7 @@ function openSlot(holders: { id: string; patientId: string }[] = []) {
 function setup() {
   const prisma = {
     $queryRaw: vi.fn().mockResolvedValue([]),
+    $executeRaw: vi.fn().mockResolvedValue(1),
     slot: { findUnique: vi.fn(), findFirst: vi.fn() },
     account: { findFirst: vi.fn() },
     followUpRequest: { findFirst: vi.fn().mockResolvedValue(null), updateMany: vi.fn() },

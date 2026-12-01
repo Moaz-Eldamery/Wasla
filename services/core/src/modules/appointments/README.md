@@ -17,13 +17,13 @@ Slots, booking, cancel and reschedule, walk-ins, follow-ups.
 - `schedule.service.ts`: the clinic's schedule with each slot's booking; creating a run of slots (Cairo wall-clock times, past and overlapping times skipped, a per-doctor lock); block, unblock and cancel with a reason. Cancelling a booked slot cancels its appointment with the same reason. Every change is audited (`slot.*`). Test: `schedule.service.spec.ts`.
 - `slot-locks.ts`: normalizes and locks slot IDs in a stable order inside the caller's transaction. Booking and walk-in creation validate slot availability after taking this lock; staff block/unblock/cancel take the same lock. Staff cancellation reloads the current booking under the lock so a concurrent booking is cancelled with its reason rather than left on a cancelled slot.
 - `schedule.views.ts`: the `ScheduleSlot` and `CreateSlotsResult` shapes, and the select that loads a slot with its booking.
-- `follow-ups.controller.ts`: `GET` and `PUT /appointments/{id}/follow-up` (KAN-43), the visit's own doctor only.
-- `follow-ups.service.ts`: a visit's follow-up request (create, or change while pending), the doctor's pending list, and `linkFollowUp()`, which booking calls inside its transaction. Test: `follow-ups.service.spec.ts`.
+- `follow-ups.controller.ts`: doctor-only `GET` and `PUT /appointments/{id}/follow-up` (KAN-43), and patient-only private/no-store `GET /me/follow-ups` (KAN-40).
+- `follow-ups.service.ts`: a visit's follow-up request (create, or change while pending), doctor/patient pending lists, and `linkFollowUp()`, which booking calls inside its transaction. A per-patient/doctor advisory lock serializes requests and claims; due day, creation time and ID define the oldest request. Patient views include an active assigned clinical department for booking, or null for unavailable doctors, and omit internal account fields. Request changes publish an ID-only live event; unexpected write errors are redacted. Tests: `follow-ups.service.spec.ts` and `test/follow-ups.e2e-spec.ts`.
 - `dto/booking.dto.ts`: request bodies and query parameters, validated with class-validator.
 - `dto/schedule.dto.ts`: the schedule query, the create-slots body and the block/cancel reason.
 - `dto/follow-up.dto.ts`: the follow-up body (weeks, optional note).
 
-Still to come: patients seeing their follow-ups in the app (KAN-40).
+KAN-40 adds the patient's pending list and booking handoff, retaining the existing oldest-request linking rule.
 
 KAN-38 injects the public NotificationsService into booking, patient changes and staff schedule changes. New bookings/reschedules and cancellations save generic bilingual inbox items inside the same transaction. Walk-in check-in also refreshes near-turn alerts.
 

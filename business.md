@@ -87,7 +87,7 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
 ### Follow-ups and the doctor's to-do list (doctor, KAN-43)
 - During or after a visit (`IN_CONSULTATION` or `COMPLETED`), the visit's own doctor can ask the patient to come back in about N weeks (1 to 52), with an optional note the patient sees. The due day is the visit's Cairo day plus N weeks. One request per visit; the doctor can change it until the patient books it.
 - The request is **pending** until the patient books a visit with the same doctor. Booking (in the app, or as a walk-in) links that visit to the patient's oldest pending follow-up with that doctor. If staff cancel the linked visit's slot, the follow-up is pending again.
-- Patients seeing and booking their follow-up in the app is part of KAN-40.
+- Patients see their own pending follow-ups in the app (KAN-40), soonest due first, with the doctor's name, due day and patient-facing note. Booking with that doctor fulfils their oldest pending request (due day, creation time, then ID); the app explains this when several requests share a doctor. The booking form preselects an active assigned clinical department and the requested doctor, and never silently substitutes a different doctor. An unavailable doctor leaves the request visible with booking disabled.
 - The doctor's **to-do list** shows only their own work:
   - **Results to review:** tests on their visits that are `AWAITING_REVIEW`.
   - **Notes to finish:** their visits from the last 30 days that are `IN_CONSULTATION` or `COMPLETED` and have no notes, or whose latest notes have no summary for the patient.

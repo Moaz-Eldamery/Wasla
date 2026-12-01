@@ -23,7 +23,7 @@ One event name, `changed`, with:
 
 | `type` | Sent when | Sent to |
 |---|---|---|
-| `appointment.changed` | an appointment is booked (in the app or as a walk-in), checked in, called in, completed, marked a no-show, moved to the front, cancelled by its patient or with its slot, or rescheduled | the appointment's current clinic and its patient |
+| `appointment.changed` | an appointment is booked (in the app or as a walk-in), checked in, called in, completed, marked a no-show, moved to the front, cancelled by its patient or with its slot, rescheduled, or has a follow-up requested/edited | the appointment's current clinic and its patient |
 | `queue.changed` | the same, for the other patients waiting in that doctor's line in that clinic (their place may have moved). No other field | those patients |
 | `test.changed` | a test is ordered, started, given a result or released | the test's lab or radiology clinic, the visit's clinic and the patient |
 | `slots.changed` | slots are added, blocked, opened again or cancelled, or a patient cancels/reschedules a booking | the clinic; rescheduling notifies both the old and new clinics |

@@ -1,4 +1,8 @@
 {
+  "followUps": {
+    "title": "Follow-ups", "oldest": "Booking with a doctor fulfils your oldest pending follow-up with that doctor.", "due": "Requested return date: {{date}}", "empty": "You have no pending follow-ups.",
+    "loading": "Loading follow-ups…", "retry": "Try again", "book": "Book with this doctor", "bookDoctor": "Book with {{name}}", "back": "Back to booking", "unavailable": "This doctor is currently unavailable for booking. Please contact the clinic."
+  },
   "inbox": {
     "tabTitle": "Inbox", "title": "Notifications", "unread_zero": "No unread notifications", "unread_one": "{{count}} unread notification", "unread_two": "{{count}} unread notifications", "unread_few": "{{count}} unread notifications", "unread_many": "{{count}} unread notifications", "unread_other": "{{count}} unread notifications",
     "loading": "Loading notifications…", "empty": "You have no notifications yet.", "retry": "Try again", "more": "Load older notifications",

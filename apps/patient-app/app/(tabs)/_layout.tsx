@@ -34,6 +34,7 @@ export default function TabsLayout() {
         },
       }}
     >
+      <Tabs.Screen name="follow-ups" options={{ href: null, title: t('followUps.title') }} />
       <Tabs.Screen
         name="book"
         options={{

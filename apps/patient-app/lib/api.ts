@@ -24,6 +24,10 @@ export type JourneyStageCode = components['schemas']['JourneyStageCode'];
 export type PatientResult = components['schemas']['PatientResult'];
 export type ResultFile = components['schemas']['ResultFile'];
 export type VisitSummary = components['schemas']['VisitSummary'];
+export type PatientFollowUp = components['schemas']['PatientFollowUp'];
+export function listMyFollowUps(): Promise<PatientFollowUp[]> {
+  return request('/me/follow-ups');
+}
 export type Notification = components['schemas']['Notification'];
 export type NotificationPage = components['schemas']['NotificationPage'];
 
