@@ -22,6 +22,30 @@ Files: database/clinical/migrations/20261130224500_referrals/migration.sql, data
 Prompt: 2026-11-30 22:24 · Moaz Mohamed
 What: KAN-57. Doctors keep their own templates for prescriptions, medical reports and sick notes, and issue one in a visit (in consultation or completed): pick a template, edit it for the patient, issue and print. An issued document is an unchangeable copy on the visit (new tables core.document_templates and core.issued_documents; wasla_core can't update or delete issued documents). Issuing and template changes are audited without the text (new audit actions DOCUMENT_ISSUED and TEMPLATE_CHANGED). The dashboard's en/ar files were rewritten by a script, which also merged a duplicated errors.AI_UNAVAILABLE key (the text shown is unchanged).
 Files: database/clinical/migrations/20261130223000_document_templates/migration.sql, database/clinical/schema.prisma, schema.md, contracts/openapi.yaml, services/core/src/modules/clinical-care/ (documents.controller.ts, documents.service.ts, documents.dto.ts, documents.views.ts, documents.service.spec.ts, clinical.module.ts, README.md), services/core/src/modules/admin-reporting/audit-actions.ts, apps/hospital-dashboard/src/lib/ (api.ts, api-types.ts, README.md), apps/hospital-dashboard/src/pages/physician/ (DocumentsSection.tsx, VisitPanel.tsx, DoctorPage.test.tsx, README.md), apps/hospital-dashboard/src/pages/admin/audit.ts, apps/hospital-dashboard/src/translations/en.json, apps/hospital-dashboard/src/translations/ar.json, apps/patient-app/lib/api-types.ts, business.md, structure.md
+## 2026-12-01 06:09 +0200 · Youssef Salem
+Prompt: 2026-12-01 06:04 · Youssef Salem
+What: KAN-34. Fixed ops/verify-ai-off.mjs to read GET /me/appointments as a flat array of AppointmentView items and accept either clinicId or clinic.id on slot items.
+Files: ops/verify-ai-off.mjs
+
+## 2026-12-01 06:04 +0200 · Youssef Salem
+Prompt: 2026-12-01 06:04 · Youssef Salem
+What: KAN-34. Fixed expected HTTP status code for POST /auth/verify-phone in ops/verify-ai-off.mjs from 200 to 204 (No Content) to match AuthenticationController and unblock the CI stack job.
+Files: ops/verify-ai-off.mjs
+
+## 2026-12-01 00:34 +0200 · Youssef Salem
+Prompt: 2026-12-01 00:32 · Youssef Salem
+What: KAN-35. Added behavioral security test suites that execute real adversarial HTTP requests against auth, core, and the live Traefik gateway: identity-header spoofing and privilege escalation, fail-closed /auth/check, SQLi/path-traversal UUID params, mass-assignment and oversized payloads, non-clinical medical-record blocks, OTP/phone and unexpected-error HTTP+log redaction, and live gateway CORS/body-limit/strip-identity checks wired into CI.
+Files: services/core/test/security.e2e-spec.ts, services/auth/test/security.e2e-spec.ts, ops/verify-gateway-security.mjs, .github/workflows/ci.yml, services/core/README.md, services/auth/README.md, ops/README.md, .github/workflows/README.md
+
+## 2026-11-30 23:45 +0200 · Youssef Salem
+Prompt: 2026-11-30 23:43 · Youssef Salem
+What: KAN-35. Hardened logging, security checks, and database backups: removed plaintext OTP codes from auth logs, redacted unexpected exception logs in auth and core with unit tests, set NODE_ENV=production in docker-compose.production.yml, added ops/verify-security.mjs (git secret scan + Compose port/network/TLS isolation check), added nightly PostgreSQL backup and restore-drill scripts (ops/backup-db.sh, ops/restore-db.sh) with Uptime Kuma Discord setup docs in ops/README.md, and wired both verify-security and the backup/restore drill into CI.
+Files: services/auth/src/authentication/otp.service.ts, services/auth/src/api-exception.filter.ts, services/auth/src/api-exception.filter.spec.ts, services/core/src/shared/api-exception.filter.ts, services/core/src/shared/api-exception.filter.spec.ts, docker-compose.production.yml, ops/verify-security.mjs, ops/backup-db.sh, ops/restore-db.sh, ops/README.md, .github/workflows/ci.yml, .github/workflows/README.md, services/auth/README.md, services/core/src/shared/README.md, business.md
+
+## 2026-11-30 23:26 +0200 · Youssef Salem
+Prompt: 2026-11-30 23:19 · Youssef Salem
+What: KAN-34. Added automated pre-release verification gates: full role-permission matrix e2e tests covering all five roles (PATIENT, RECEPTIONIST, DOCTOR, LAB, ADMIN) and unauthenticated callers on every core route and role-protected auth route, an AI-disabled degradation verification script (ops/verify-ai-off.mjs), and a 100-user concurrent load test asserting sub-2s latency (ops/load-test.mjs). Wired the AI-off and 100-user load checks into the CI stack job alongside the existing real-DB concurrent booking test in services/core/test/booking.e2e-spec.ts.
+Files: services/core/test/permissions.e2e-spec.ts, services/auth/test/permissions.e2e-spec.ts, ops/verify-ai-off.mjs, ops/load-test.mjs, .github/workflows/ci.yml, services/core/README.md, services/auth/README.md, .github/workflows/README.md
 
 ## 2026-11-30 22:10 +0200 · Moaz Mohamed
 Prompt: 2026-11-30 21:31 · Moaz Mohamed

@@ -38,7 +38,14 @@ export class ApiExceptionFilter implements ExceptionFilter {
       return;
     }
 
-    this.logger.error(exception);
+    const errName = exception instanceof Error ? exception.name : 'UnknownError';
+    const errCode =
+      typeof exception === 'object' && exception !== null && 'code' in exception
+        ? String((exception as { code: unknown }).code)
+        : undefined;
+    this.logger.error(
+      errCode ? `Unhandled exception (${errName}, code=${errCode})` : `Unhandled exception (${errName})`,
+    );
     res
       .status(500)
       .json({ error: { code: 'INTERNAL', message: 'Something went wrong.' } });
