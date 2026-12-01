@@ -1,3 +1,38 @@
+## 2026-12-01 06:04 +0200 · Youssef Salem
+Changes: 2026-12-01 06:04, 2026-12-01 06:09
+
+> do 34 first
+
+## 2026-12-01 00:37 +0200 · Youssef Salem
+Changes: none
+
+> PUSH
+
+## 2026-12-01 00:32 +0200 · Youssef Salem
+Changes: 2026-12-01 00:34
+
+> HOW DID YOU CHECKED THE PROGRAM IS SECURED, SCANNING THE CODE ONLY IS NOT ENOUGH MAKE TEST CASES AND SEE HOW IT BEHAVES
+
+## 2026-11-30 23:43 +0200 · Youssef Salem
+Changes: 2026-11-30 23:45
+
+> DO TASK 35 WITH CLEAR SUMMARY FOR WHAT YOU DONE
+
+## 2026-11-30 23:40 +0200 · Youssef Salem
+Changes: none
+
+> keeep working on this branch
+
+## 2026-11-30 23:35 +0200 · Youssef Salem
+Changes: none
+
+> why to open pr ?
+
+## 2026-11-30 23:19 +0200 · Youssef Salem
+Changes: 2026-11-30 23:26
+
+> lets start by 34
+
 ## 2026-11-30 22:11 +0200 · Moaz Mohamed
 Changes: none
 

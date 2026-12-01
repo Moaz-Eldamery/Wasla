@@ -34,7 +34,7 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
 - The chart lists every active clinical department, and an inactive one only while it has visits in the range.
 
 ## Accounts
-- Patients register with name, phone number and password. The phone is verified with a 6-digit code. SMS is **simulated** in the prototype: the code is shown on screen and in the logs.
+- Patients register with name, phone number and password. The phone is verified with a 6-digit code. SMS is **simulated** in the prototype: the code is shown on screen and never written to logs (KAN-35).
 - Patients are identified by an internal ID, **not** a National ID.
 - Staff accounts are created by an admin, with a name, the staff member's work email, an optional phone number and one or more roles. Wasla makes a temporary password that the admin sees once, to hand over in person; it is never shown or sent again.
 - Deactivating a staff member logs them out immediately. Reactivating them lets them log in again with the password they had.

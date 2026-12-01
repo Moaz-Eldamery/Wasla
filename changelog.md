@@ -1,3 +1,28 @@
+## 2026-12-01 06:09 +0200 · Youssef Salem
+Prompt: 2026-12-01 06:04 · Youssef Salem
+What: KAN-34. Fixed ops/verify-ai-off.mjs to read GET /me/appointments as a flat array of AppointmentView items and accept either clinicId or clinic.id on slot items.
+Files: ops/verify-ai-off.mjs
+
+## 2026-12-01 06:04 +0200 · Youssef Salem
+Prompt: 2026-12-01 06:04 · Youssef Salem
+What: KAN-34. Fixed expected HTTP status code for POST /auth/verify-phone in ops/verify-ai-off.mjs from 200 to 204 (No Content) to match AuthenticationController and unblock the CI stack job.
+Files: ops/verify-ai-off.mjs
+
+## 2026-12-01 00:34 +0200 · Youssef Salem
+Prompt: 2026-12-01 00:32 · Youssef Salem
+What: KAN-35. Added behavioral security test suites that execute real adversarial HTTP requests against auth, core, and the live Traefik gateway: identity-header spoofing and privilege escalation, fail-closed /auth/check, SQLi/path-traversal UUID params, mass-assignment and oversized payloads, non-clinical medical-record blocks, OTP/phone and unexpected-error HTTP+log redaction, and live gateway CORS/body-limit/strip-identity checks wired into CI.
+Files: services/core/test/security.e2e-spec.ts, services/auth/test/security.e2e-spec.ts, ops/verify-gateway-security.mjs, .github/workflows/ci.yml, services/core/README.md, services/auth/README.md, ops/README.md, .github/workflows/README.md
+
+## 2026-11-30 23:45 +0200 · Youssef Salem
+Prompt: 2026-11-30 23:43 · Youssef Salem
+What: KAN-35. Hardened logging, security checks, and database backups: removed plaintext OTP codes from auth logs, redacted unexpected exception logs in auth and core with unit tests, set NODE_ENV=production in docker-compose.production.yml, added ops/verify-security.mjs (git secret scan + Compose port/network/TLS isolation check), added nightly PostgreSQL backup and restore-drill scripts (ops/backup-db.sh, ops/restore-db.sh) with Uptime Kuma Discord setup docs in ops/README.md, and wired both verify-security and the backup/restore drill into CI.
+Files: services/auth/src/authentication/otp.service.ts, services/auth/src/api-exception.filter.ts, services/auth/src/api-exception.filter.spec.ts, services/core/src/shared/api-exception.filter.ts, services/core/src/shared/api-exception.filter.spec.ts, docker-compose.production.yml, ops/verify-security.mjs, ops/backup-db.sh, ops/restore-db.sh, ops/README.md, .github/workflows/ci.yml, .github/workflows/README.md, services/auth/README.md, services/core/src/shared/README.md, business.md
+
+## 2026-11-30 23:26 +0200 · Youssef Salem
+Prompt: 2026-11-30 23:19 · Youssef Salem
+What: KAN-34. Added automated pre-release verification gates: full role-permission matrix e2e tests covering all five roles (PATIENT, RECEPTIONIST, DOCTOR, LAB, ADMIN) and unauthenticated callers on every core route and role-protected auth route, an AI-disabled degradation verification script (ops/verify-ai-off.mjs), and a 100-user concurrent load test asserting sub-2s latency (ops/load-test.mjs). Wired the AI-off and 100-user load checks into the CI stack job alongside the existing real-DB concurrent booking test in services/core/test/booking.e2e-spec.ts.
+Files: services/core/test/permissions.e2e-spec.ts, services/auth/test/permissions.e2e-spec.ts, ops/verify-ai-off.mjs, ops/load-test.mjs, .github/workflows/ci.yml, services/core/README.md, services/auth/README.md, .github/workflows/README.md
+
 ## 2026-11-30 22:10 +0200 · Moaz Mohamed
 Prompt: 2026-11-30 21:31 · Moaz Mohamed
 What: KAN-27. Live updates: every queue, visit, test and slot change now saves an event (IDs only) in a new core.outbox_events table in the same transaction; a poller in the core delivers it about every 500 ms to a Socket.IO server at /socket.io (through the gateway, long-polling so the session header is checked like any request). Staff hear about their assigned clinics, patients about their own visits plus "the line moved". The website reloads what is on screen on each change and after a reconnect (polling slowed to a 60 s safety net); the patient app's My Visit does the same instead of its 30 s polling. Messages are documented in contracts/events.md.
