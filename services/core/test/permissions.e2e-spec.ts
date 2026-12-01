@@ -89,6 +89,33 @@ const CORE_ROUTES: readonly RoutePermission[] = [
   route('get', '/appointments/:appointmentId/summary', ['PATIENT']),
   route('get', '/doctors/me/to-do', ['DOCTOR']),
 
+  // Documents (KAN-57): a doctor's own templates and a visit's issued documents
+  route('get', '/doctors/me/document-templates', ['DOCTOR']),
+  route('post', '/doctors/me/document-templates', ['DOCTOR']),
+  route('put', '/doctors/me/document-templates/:templateId', ['DOCTOR']),
+  route('delete', '/doctors/me/document-templates/:templateId', ['DOCTOR']),
+  route('get', '/appointments/:appointmentId/documents', ['DOCTOR']),
+  route('post', '/appointments/:appointmentId/documents', ['DOCTOR']),
+
+  // Referrals (KAN-58): doctors refer, receptionists of the department book
+  route('get', '/appointments/:appointmentId/referrals', ['DOCTOR']),
+  route('post', '/appointments/:appointmentId/referrals', ['DOCTOR']),
+  route('post', '/referrals/:referralId/cancel', ['DOCTOR']),
+  route('get', '/referrals', ['RECEPTIONIST']),
+  route('post', '/referrals/:referralId/book', ['RECEPTIONIST']),
+
+  // Service approvals (KAN-59): doctors ask, admins decide
+  route('get', '/appointments/:appointmentId/approvals', ['DOCTOR']),
+  route('post', '/appointments/:appointmentId/approvals', ['DOCTOR']),
+
+  // Repeat visits (KAN-60) and doctor away (KAN-54): receptionists
+  route('get', '/appointments/:appointmentId/series', ['RECEPTIONIST']),
+  route('post', '/appointments/:appointmentId/series', ['RECEPTIONIST']),
+  route('post', '/series/:seriesId/cancel', ['RECEPTIONIST']),
+  route('get', '/clinics/:clinicId/absences', ['RECEPTIONIST']),
+  route('post', '/clinics/:clinicId/absences', ['RECEPTIONIST']),
+  route('post', '/appointments/:appointmentId/reassign', ['RECEPTIONIST']),
+
   // Admin reporting & chatbot
   route('post', '/admin/chatbot/messages', ['ADMIN']),
   route('get', '/admin/departments', ['ADMIN']),
@@ -104,6 +131,8 @@ const CORE_ROUTES: readonly RoutePermission[] = [
   route('delete', '/admin/clinics/:clinicId/staff/:staffId', ['ADMIN']),
   route('get', '/admin/statistics', ['ADMIN']),
   route('get', '/admin/audit-log', ['ADMIN']),
+  route('get', '/admin/approvals', ['ADMIN']),
+  route('post', '/admin/approvals/:approvalId/decision', ['ADMIN']),
 ];
 
 function headersFor(role: Role): Record<string, string> {

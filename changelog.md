@@ -1,3 +1,8 @@
+## 2026-12-01 08:38 +0200 · Moaz Mohamed
+Prompt: 2026-12-01 08:32 · Moaz Mohamed
+What: The pull request's CI failed because KAN-34's role-permission matrix (merged from main) lists every core route, and the 21 routes added by KAN-54, KAN-57, KAN-58, KAN-59 and KAN-60 weren't in it. Added each with its allowed roles, so the test now checks 401 without a session, 403 (audited) for every other role, and access for the right ones. Reproduced CI's Apps, auth and core job locally: install, security check, lint, tests, e2e and build all pass.
+Files: services/core/test/permissions.e2e-spec.ts
+
 ## 2026-11-30 23:22 +0200 · Moaz Mohamed
 Prompt: 2026-11-30 22:24 · Moaz Mohamed
 What: KAN-54. Doctor away: a receptionist marks one of their clinic's doctors away for some days with a reason, which blocks the doctor's free slots in those days; a new Doctor away tab lists each patient booked in those days with suggested slots (other doctors of the department first, closest to the visit's time, then the same doctor once back), and one click moves the booking. The patient app's My Visit shows that the visit was moved and why. New table core.doctor_absences, appointments.rescheduled_at and reschedule_reason, audit actions DOCTOR_AWAY and APPOINTMENT_MOVED.
