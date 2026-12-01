@@ -198,6 +198,7 @@ Each folder we write code in has a `README.md` that says what the folder is for,
 ## Inside each app and service: framework defaults
 Only the folders above are ours. Everything else follows the framework's standard layout, as its generator creates it: Nest CLI for `auth` and `core`, Expo for the patient app, Vite for the dashboard, FastAPI conventions for `ai`.
 - **Inside a NestJS module or area folder:** the Nest defaults (`*.module.ts`, `*.controller.ts`, `*.service.ts`, `dto/`). Unit tests sit next to the code as `*.spec.ts`; end-to-end tests go in the service's `test/` folder.
+- **Authorization regression tests (KAN-23):** `services/auth/test/access.e2e-spec.ts` and `services/core/test/access.e2e-spec.ts` compare registered HTTP endpoints with `contracts/openapi.yaml` and test every role's access. They run in the existing e2e commands without a database; feature ownership and privacy remain covered by the real-database suites. Both services use the `yaml` development dependency to read the contract.
 - **Frontends:** shared UI pieces go in `components/` (the dashboard has one, added in KAN-17; the patient app has one since its UI was simplified on 2026-11-07). Tests sit next to the code as `*.test.tsx`. The exception is the patient app's `app/` folder: expo-router turns every file there into a screen, so screen tests go in the patient app's root folder instead (for example `app.test.tsx`).
 - **AI service:** tests go in `services/ai/tests/`.
 

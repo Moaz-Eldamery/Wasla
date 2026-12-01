@@ -1,3 +1,13 @@
+## 2026-12-01 02:56 +0200 · reemeldeib
+Changes: 2026-12-01 02:57
+
+> push to the repo and start with the next
+
+## 2026-12-01 02:26 +0200 · reemeldeib
+Changes: 2026-12-01 02:39
+
+> Start working on the tasks assigned to me in the backlog 
+
 ## 2026-11-30 22:11 +0200 · Moaz Mohamed
 Changes: none
 
@@ -396,6 +406,36 @@ Changes: 2026-11-06 18:00, 2026-11-06 18:01, 2026-11-06 18:03, 2026-11-06 18:04,
 Changes: none
 
 > what are the 2 ai features that are covered in the sprint backlog?
+## 2026-11-17 23:14 +0200 · reemeldeib
+Changes: none
+
+> you can add some extra details if needed 
+
+## 2026-11-17 23:09 +0200 · reemeldeib
+Changes: none
+
+> Provide me with a script for an introduction that will showcase our jira board and the stories, like the features we impemented in this sprint. Be breif, my teammates will show a demo of the application anyways afterwards. we only have 10 exact minutes
+
+## 2026-11-07 20:01 +0200 · reemeldeib
+Changes: none
+
+> access jira and give the needed information
+
+## 2026-11-07 19:48 +0200 · reemeldeib
+Changes: none
+
+> looking at the context of all resources that you have can you provide me the sprint goal
+
+## 2026-11-07 19:41 +0200 · reemeldeib
+Changes: none
+
+> i am responsible for doing the presenation, untill the rest of the deliverables are done by teammates...Tell me how should i structure my slides starting from the title till the thank you slide
+
+## 2026-11-07 18:54 +0200 · reemeldeib
+Changes: none
+
+> We are currently at milestone 2, look at the deliverables and tell me what have we done so far and what is still missing
+
 ## 2026-11-06 18:17 +0200 · reemeldeib
 Changes: 2026-11-06 18:17
 

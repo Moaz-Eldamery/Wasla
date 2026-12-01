@@ -1,3 +1,13 @@
+## 2026-12-01 02:57 +0200 · reemeldeib
+Prompt: 2026-12-01 02:56 · reemeldeib
+What: Prepared the verified KAN-23 authorization and audit regression tests for publication on feat/kan-23-data-access. Recorded the request to push this work and begin KAN-24.
+Files: prompt_log.md, changelog.md
+
+## 2026-12-01 02:39 +0200 · reemeldeib
+Prompt: 2026-12-01 02:26 · reemeldeib
+What: Added KAN-23 authorization regression coverage against the existing API contract: every registered auth/core HTTP endpoint is checked for every role, with session expiry/revocation/deactivation, forged identity, missing role metadata, denied-access auditing and fail-closed audit errors. Added rollback-safe UPDATE, DELETE and TRUNCATE checks against the audit log as both the runtime user and table owner. Existing ownership and clinical privacy protections passed without application or schema changes. Verified 252 unit tests and 696 e2e tests (including real Postgres and private MinIO alongside synthetic demo data), both services' lint and production builds, new-test formatting and frozen-lockfile installation. Started KAN-23 in Jira on feat/kan-23-data-access; preserved the pre-existing prompt log edits.
+Files: services/auth/test/access.e2e-spec.ts, services/core/test/access.e2e-spec.ts, services/core/test/booking.e2e-spec.ts, services/auth/package.json, services/core/package.json, pnpm-lock.yaml, services/auth/README.md, services/core/README.md, structure.md, prompt_log.md, changelog.md
+
 ## 2026-11-30 22:10 +0200 · Moaz Mohamed
 Prompt: 2026-11-30 21:31 · Moaz Mohamed
 What: KAN-27. Live updates: every queue, visit, test and slot change now saves an event (IDs only) in a new core.outbox_events table in the same transaction; a poller in the core delivers it about every 500 ms to a Socket.IO server at /socket.io (through the gateway, long-polling so the session header is checked like any request). Staff hear about their assigned clinics, patients about their own visits plus "the line moved". The website reloads what is on screen on each change and after a reconnect (polling slowed to a 60 s safety net); the patient app's My Visit does the same instead of its 30 s polling. Messages are documented in contracts/events.md.
