@@ -120,6 +120,7 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       ├── modules/         appointments/  queue-checkin/  clinical-care/
     │       │                    patient-journey/  notifications/  admin-reporting/
     │       │                    appointments: also schedule.controller.ts, schedule.service.ts,
+    │       │                    slot-locks.ts (transactional booking/staff slot locks, KAN-25),
     │       │                    schedule.views.ts (KAN-28) and follow-ups.controller.ts,
     │       │                    follow-ups.service.ts (KAN-43), with their dto/ files and tests;
     │       │                    bookWalkIn() for walk-ins (KAN-42)
@@ -204,6 +205,7 @@ Only the folders above are ours. Everything else follows the framework's standar
 - **Inside a NestJS module or area folder:** the Nest defaults (`*.module.ts`, `*.controller.ts`, `*.service.ts`, `dto/`). Unit tests sit next to the code as `*.spec.ts`; end-to-end tests go in the service's `test/` folder.
 - **Authorization regression tests (KAN-23):** `services/auth/test/access.e2e-spec.ts` and `services/core/test/access.e2e-spec.ts` compare registered HTTP endpoints with `contracts/openapi.yaml` and test every role's access. They run in the existing e2e commands without a database; feature ownership and privacy remain covered by the real-database suites. Both services use the `yaml` development dependency to read the contract.
 - **Account recovery (KAN-24):** auth owns all recovery/profile routes. `services/auth/test/recovery.e2e-spec.ts` runs their database/concurrency/privacy checks. The approved `database/clinical/migrations/20261201030000_account_recovery/` migration adds private auth data; migrations remain covered by `database/clinical/README.md`. Patient screens are a separate card (KAN-29); both apps' API types are generated from the updated contract.
+- **Scheduling regressions (KAN-25):** `services/core/test/scheduling.e2e-spec.ts` exercises staff schedules and booking/staff-change races against the clinical database. Slot holders and staff slot mutations share the locks in the appointments module's `slot-locks.ts`; no database schema change is needed.
 - **Frontends:** shared UI pieces go in `components/` (the dashboard has one, added in KAN-17; the patient app has one since its UI was simplified on 2026-11-07). Tests sit next to the code as `*.test.tsx`. The exception is the patient app's `app/` folder: expo-router turns every file there into a screen, so screen tests go in the patient app's root folder instead (for example `app.test.tsx`).
 - **AI service:** tests go in `services/ai/tests/`.
 

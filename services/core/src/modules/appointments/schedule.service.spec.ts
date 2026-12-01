@@ -29,6 +29,7 @@ function scheduleRow(overrides: Record<string, unknown> = {}) {
 
 function setup() {
   const prisma = {
+    $queryRaw: vi.fn().mockResolvedValue([]),
     staffClinic: { findUnique: vi.fn().mockResolvedValue({ clinicId: CLINIC }), findFirst: vi.fn().mockResolvedValue({ staffId: DOCTOR }) },
     clinic: { findUnique: vi.fn().mockResolvedValue({ active: true, department: { active: true, kind: 'CLINICAL' } }) },
     slot: {
