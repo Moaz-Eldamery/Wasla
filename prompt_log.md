@@ -1,3 +1,8 @@
+## 2026-12-01 08:50 +0200 · Moaz Mohamed
+Changes: none
+
+> now what is left in the dashboard
+
 ## 2026-12-01 08:32 +0200 · Moaz Mohamed
 Changes: 2026-12-01 08:38
 
