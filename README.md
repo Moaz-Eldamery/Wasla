@@ -7,8 +7,17 @@ Hospital visit app: a patient mobile app, a staff website and the backend behind
 - Node 24.18+ (`nvm use` reads `.nvmrc`), with pnpm (`corepack enable` sets up the version in `package.json`)
 - Docker Desktop (or Docker Engine with Compose)
 - uv (Python), only if you work on the AI service
+- Ollama (https://ollama.com), only for the AI features (free local models)
 
-## Run everything with one command
+## Start here: one command for everything
+
+```sh
+./start.sh          # macOS, Linux, or Git Bash on Windows
+```
+
+It checks Docker, Node and pnpm (and starts Docker if it isn't running), creates or completes `.env`, gets the free local AI models through Ollama (a few GB the first time), builds and starts the backend, loads the demo hospital, the chatbot's knowledge base and the wait-time model, then opens the staff website and the patient app in your browser. Run it again any time: every step is skipped when it's already done. `./start.sh --no-ai` skips the AI models (the AI features then say they're unavailable; everything else works). If the build says Docker was refused a download, run `docker logout ghcr.io` (an expired saved login) and start again.
+
+## Run parts with dev.sh
 
 ```sh
 ./dev.sh          # backend in Docker (+ demo data on an empty database), staff website, patient app (Expo)

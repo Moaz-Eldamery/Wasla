@@ -19,6 +19,8 @@ For an existing Postgres volume, first start only Postgres so the script is moun
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres -f /etc/wasla/ai-migrator-permissions.sql
 ```
 
+**Only on a database the AI migrations never reached:** the script also removes the AI service's table grants (each migration grants its own), so running it on a migrated database breaks the AI service until those grants are given again. `./start.sh` runs it only when `wasla_migrator` can't connect to `wasla_ai` yet.
+
 The migration history table is explicitly kept inaccessible to `wasla_ai` by the first AI migration. Runtime table and sequence privileges belong in the migration that creates each application object; do not add schema-wide default DML grants.
 
 The KAN-21 knowledge-base migration creates `knowledge_base_entries` and `knowledge_base_embeddings` and grants the runtime role only `SELECT`, `INSERT`, and `UPDATE` on those tables. The follow-up Gemini migration makes the final vector column 1536-dimensional for `gemini-embedding-2`. It clears old derived vectors because embedding spaces are incompatible; source entries remain and the explicit sync command regenerates the vectors. The pgvector extension is provisioned by `database/init.sh`; migrations do not install extensions.

@@ -1,3 +1,8 @@
+## 2026-12-01 12:51 +0200 · NourElghaly
+Changes: 2026-12-01 12:55
+
+> can you create a script that basically runs everything, like starts a build and opens up the app and website for any person that runs it. like a command that literally runs everything. for any computer?
+
 ## 2026-12-01 12:37 +0200 · NourElghaly
 Changes: 2026-12-01 12:49
 
