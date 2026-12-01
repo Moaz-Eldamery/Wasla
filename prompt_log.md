@@ -1,3 +1,8 @@
+## 2026-12-01 15:34 +0200 · NourElghaly
+Changes: none
+
+> push the changes and resolve all conflicts and see if there are any acetive brancfhes
+
 ## 2026-12-01 12:56 +0200 · NourElghaly
 Changes: 2026-12-01 12:59
 
