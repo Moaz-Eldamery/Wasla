@@ -1,3 +1,23 @@
+## 2026-12-01 16:18 +0200 · Moaz Mohamed
+Changes: none
+
+> push it to main
+
+## 2026-12-01 15:53 +0200 · Moaz Mohamed
+Changes: none
+
+> merge them on main
+
+## 2026-12-01 15:51 +0200 · Moaz Mohamed
+Changes: none
+
+> do i need to merge them or the newer push is already there
+
+## 2026-12-01 15:48 +0200 · Moaz Mohamed
+Changes: none
+
+> is every thing done pushed in main or not. i mean there is a branch that has some pushed to main?
+
 ## 2026-12-01 16:08 +0200 · NourElghaly
 Changes: 2026-12-01 16:16
 
