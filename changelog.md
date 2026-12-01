@@ -1,3 +1,8 @@
+## 2026-12-01 16:56 +0200 · NourElghaly
+Prompt: 2026-12-01 16:56 · NourElghaly
+What: The patient app is now an Expo project owned by the nours_swe-team organization (NourElghaly ran `eas init`), so the computer's Expo CLI can sign it and Expo Go opens it. Unsigned, Expo Go refused it ("You need to be signed in to Expo Go and Expo CLI"). Any org member, such as Moaz, can open it on their phone, and run the phone server if logged in to the CLI. The same project ID is what KAN-61's native push needs. Removed the router default that eas init copied into app.json; the expo-router plugin already sets it.
+Files: apps/patient-app/app.json, apps/patient-app/README.md, README.md
+
 ## 2026-12-01 16:16 +0200 · NourElghaly
 Prompt: 2026-12-01 16:08 · NourElghaly
 What: CI's failover job (KAN-63) failed on main right after the merge, before testing anything: `ha.sh up` started the stack with `--pull never`, and core depends on MinIO, whose image a fresh runner hasn't downloaded ("No such image: pgsty/minio"). It passed only where the image was already cached; Reem's branch never ran CI. Now `--pull missing`: backend images are still built once and not rebuilt, and missing dependency images are downloaded. `bash ha-smoke.sh` passes locally on its own isolated project and port.

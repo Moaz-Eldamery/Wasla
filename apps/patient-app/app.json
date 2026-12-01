@@ -26,6 +26,12 @@
     "plugins": [
       "expo-router",
       "expo-notifications"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "832ef303-919e-4865-b80e-ce1b9fbcadc3"
+      }
+    },
+    "owner": "nours_swe-team"
   }
 }

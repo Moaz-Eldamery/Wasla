@@ -17,6 +17,44 @@ Changes: none
 Changes: none
 
 > is every thing done pushed in main or not. i mean there is a branch that has some pushed to main?
+## 2026-12-01 16:56 +0200 · NourElghaly
+Changes: 2026-12-01 16:56
+
+> then what
+
+## 2026-12-01 16:53 +0200 · NourElghaly
+Changes: none
+
+> im sturggling i made an org but i can't sign in to it
+
+## 2026-12-01 16:49 +0200 · NourElghaly
+Changes: none
+
+> can you do this for me
+
+## 2026-12-01 16:48 +0200 · NourElghaly
+Changes: none
+
+> You need to be signed in to Expo Go and Expo CLI to open your project. Run "npx expo login" on your computer to sign in with Expo CLI
+
+## 2026-12-01 16:45 +0200 · NourElghaly
+Changes: none
+
+> [pasted terminal output: expo start says an update 58.0.23 → ~58.1.0 is available, then twice: "iOS ERROR You're signed in to Expo Go as "moaz1177", but not signed in to Expo CLI. Run "npx expo login" on your computer to sign in to Expo CLI as "moaz1177" so you can open this project."]
+>
+> i want two people to be able to laod, one of them is moaz
+
+## 2026-12-01 16:43 +0200 · NourElghaly
+Changes: none
+
+> [pasted terminal output: `npx expo start` run from the repo root; npx installed expo@58.1.0, loaded .env, then failed with "ConfigError: Cannot determine the project's Expo SDK version because the module `expo` is not installed."]
+>
+> allow me to open it on react expo on my phone
+
+## 2026-12-01 16:35 +0200 · NourElghaly
+Changes: none
+
+> ok, so are we ready for testing now? is everything done?
 
 ## 2026-12-01 16:08 +0200 · NourElghaly
 Changes: 2026-12-01 16:16
