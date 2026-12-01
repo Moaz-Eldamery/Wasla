@@ -17,6 +17,7 @@ The patient mobile app (React Native + Expo, expo-router), in Arabic and English
 - `eas.json`: internal Android preview APK profile.
 - KAN-38 adds the Inbox tab. `app.test.tsx` covers authenticated loading, unread/read state, failed-read retries, older pages, live refresh and stale-page rejection, Arabic text, navigation and expired sessions. No phone push service is used.
 - KAN-40 adds patient follow-ups through a hidden tab route linked from booking. `app.test.tsx` checks private loading, doctor notes/dates, booking handoff and preselection, unavailable doctors/departments, stale mounted-form selections, live refresh, retries and Arabic text.
+- KAN-53 adds an appointment-only Dependents route from booking. Tests cover new-profile creation, Arabic error/retry, profile-switch response isolation, cancellation/rescheduling, verified booking targets and refusal to fall back to self for an unknown profile.
 
 ## Android preview APK
 

@@ -16,7 +16,7 @@ One Postgres server, two databases. Each service connects with its own DB user, 
 | Database | Schema | Holds | DB users with access |
 |---|---|---|---|
 | `wasla_clinical` | `auth` | Accounts (patients and staff), private emergency contacts, password hashes, sessions, OTP codes and request counters | `wasla_auth`: read/write. `wasla_core`: read-only on `auth.accounts` (id, type, name, phone, roles, active) plus `REFERENCES` for foreign keys; **no access** to password hashes, contacts, sessions, OTP codes or request counters |
-| `wasla_clinical` | `core` | Appointments, slots, queue, visits, notes, tests, results, notifications, journey, audit log, outbox | `wasla_core`: read/write (audit log: insert and read only). `wasla_auth`: insert-only on the audit log, so login events go into the same log |
+| `wasla_clinical` | `core` | Appointments, slots, queue, visits, notes, tests, results, notifications, dependents, journey, audit log, outbox | `wasla_core`: read/write (audit log: insert/read; dependents: read only). `wasla_auth`: insert-only audit plus SELECT/INSERT on dependents |
 | `wasla_ai` | `public` | Knowledge-base entries and embeddings, queue history for the wait model, model versions, AI output log. **De-identified data only** | `wasla_ai`: schema usage and per-object runtime privileges; `wasla_migrator`: migration access only. The AI service has **no** user on `wasla_clinical` |
 
 Tables in `core` may reference `auth` tables with foreign keys (same database), so an appointment can't point to a patient that doesn't exist.
@@ -54,12 +54,13 @@ Every patient and staff account.
 | id | uuid | no | primary key |
 | type | AccountType | no | `PATIENT` or `STAFF` |
 | name | text | no | |
-| phone | text | yes | unique; E.164, e.g. `+201000000001`. Patients: required, their app login. Staff: optional contact number, never a login |
+| phone | text | yes | unique; E.164, e.g. `+201000000001`. Independent patients: required app login. Managed profiles: null. Staff: optional contact number, never a login |
 | email | text | yes | unique, stored lowercase. Staff: required, their website login (work email). Patients: always null |
 | password_hash | text | no | argon2. Only `wasla_auth` can read it |
 | roles | StaffRole[] | no | empty for patients |
 | active | boolean | no | default `true`. `false` = can't log in; sessions are revoked |
-| phone_verified_at | timestamptz | yes | patients can't log in until set. Not used for staff. Walk-in patients registered at the desk stay null until they sign up in the app |
+| managed_only | boolean | no | default false; KAN-53 profiles without independent login, phone or email. Auth-only column; not granted to core |
+| phone_verified_at | timestamptz | yes | independent patients can't log in until set. Managed profiles must keep it null. Walk-in patients registered at the desk stay null until app sign-up |
 | emergency_contact_name | text | yes | patient-editable emergency contact; paired with emergency_contact_phone |
 | emergency_contact_phone | text | yes | Egyptian mobile number, paired with emergency_contact_name; neither column is granted to wasla_core |
 | created_at | timestamptz | no | default now |
@@ -68,7 +69,8 @@ Every patient and staff account.
 Indexes / constraints:
 - unique `phone`; unique `email`
 - check: patients have no roles (raw SQL, first migration)
-- check `accounts_login_identifier`: a patient has a phone and no email; a staff account has an email (raw SQL, migration `20261106152244_staff_email_login`)
+- check `accounts_login_identifier`: an independent patient has a phone and no email; a managed patient may have no phone; staff have email (updated by `20261201125400_dependents`)
+- check `accounts_managed_profile`: managed_only implies PATIENT, null phone/email/phone_verified_at (KAN-53). Session validation refuses managed-only accounts even if a session row exists.
 - check `accounts_email_lowercase`: `email = lower(email)` (same migration)
 
 `wasla_core` can't read `email` (its column grant is `id, type, name, phone, roles, active`).
@@ -204,6 +206,18 @@ A patient's booking of a slot, and the visit that follows. There is no queue tab
 Indexes / constraints:
 - `patient_id`; `slot_id`; (`status`, `checked_in_at`)
 - **unique `slot_id` where `status <> 'CANCELLED'`** (raw SQL): one active booking per slot, enforced by the database
+
+### core.dependents
+Appointment-only delegation for new managed profiles (KAN-53). Existing independent patient accounts cannot be linked.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key and FK to auth.accounts.id; the managed profile |
+| caregiver_id | uuid | no | FK to auth.accounts.id; the single caregiver |
+| relationship | text | no | trimmed label, 1–100 characters |
+| created_at | timestamptz | no | default now |
+
+Index: (caregiver_id, created_at, id). Checks require distinct accounts and a nonblank bounded relationship. The insert/update trigger requires an active managed-only PATIENT profile and an active independent PATIENT caregiver. Foreign keys restrict deletes and cascade key updates. Auth has SELECT/INSERT only; core has SELECT only (default write grants revoked); AI has no access. Neither runtime service can transfer or delete ownership.
 
 ### core.follow_up_requests
 A doctor asks the patient to come back in about N weeks (KAN-43). Pending until the patient books a visit with the same doctor; then `booked_appointment_id` points to it. Rules are in `business.md`.
@@ -403,3 +417,4 @@ Prisma can't express these, so they are written by hand at the end of `database/
 - `20261201030000_account_recovery`: paired optional emergency-contact check on `auth.accounts`; nonnegative attempts and 64-character SHA-256 counter-key checks on `auth.rate_limits`.
 
 - `20261201093800_notifications`: check `notifications_result_test` on `core.notifications`; test IDs are present exactly for released-result notifications.
+- `20261201125400_dependents`: managed-only account/login checks, dependency relationship checks and ownership validation trigger; auth SELECT/INSERT and core SELECT-only grants on core.dependents.

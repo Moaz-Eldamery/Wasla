@@ -24,6 +24,13 @@ export type JourneyStageCode = components['schemas']['JourneyStageCode'];
 export type PatientResult = components['schemas']['PatientResult'];
 export type ResultFile = components['schemas']['ResultFile'];
 export type VisitSummary = components['schemas']['VisitSummary'];
+export type DependentProfile = components['schemas']['DependentProfile'];
+export const listMyDependents = (): Promise<DependentProfile[]> => request('/auth/me/dependents');
+export const createMyDependent = (name: string, relationship: string): Promise<DependentProfile> => request('/auth/me/dependents', { method: 'POST', body: { name, relationship } });
+export const listDependentAppointments = (id: string): Promise<Appointment[]> => request(`/dependents/${encodeURIComponent(id)}/appointments`);
+export const bookDependentAppointment = (id: string, slotId: string): Promise<Appointment> => request(`/dependents/${encodeURIComponent(id)}/appointments`, { method: 'POST', body: { slotId } });
+export const cancelDependentAppointment = (id: string, appointmentId: string): Promise<Appointment> => request(`/dependents/${encodeURIComponent(id)}/appointments/${encodeURIComponent(appointmentId)}/cancel`, { method: 'POST' });
+export const rescheduleDependentAppointment = (id: string, appointmentId: string, slotId: string): Promise<Appointment> => request(`/dependents/${encodeURIComponent(id)}/appointments/${encodeURIComponent(appointmentId)}/reschedule`, { method: 'POST', body: { slotId } });
 export type PatientFollowUp = components['schemas']['PatientFollowUp'];
 export function listMyFollowUps(): Promise<PatientFollowUp[]> {
   return request('/me/follow-ups');

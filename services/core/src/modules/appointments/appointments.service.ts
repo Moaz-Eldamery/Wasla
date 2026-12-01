@@ -31,6 +31,7 @@ import {
 } from './appointment.views.js';
 import { linkFollowUp } from './follow-ups.service.js';
 import { lockSlots } from './slot-locks.js';
+import { ownedDependent } from './dependent-access.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 
 export type { AppointmentView } from './appointment.views.js';
@@ -185,6 +186,24 @@ export class AppointmentsService {
     slotId: string,
     now: Date = new Date(),
   ): Promise<BookingResult> {
+    return this.bookPatient(caller, caller.id, slotId, now);
+  }
+
+  async bookForDependent(caller: Caller, dependentId: string, slotId: string, now = new Date()) {
+    const patientId = await ownedDependent(this.prisma, this.audit, caller, dependentId);
+    return this.bookPatient(caller, patientId, slotId, now);
+  }
+
+  async listForDependent(caller: Caller, dependentId: string) {
+    const patientId = await ownedDependent(this.prisma, this.audit, caller, dependentId);
+    return this.prisma.$transaction(async (db) => {
+      const rows = await db.appointment.findMany({ where: { patientId }, select: appointmentSelect, orderBy: [{ slot: { startsAt: 'desc' } }, { id: 'desc' }] });
+      await this.audit.record({ caller, action: 'appointment.read', entityType: 'account', entityId: patientId, outcome: 'SUCCESS' }, db);
+      return rows.map(toAppointmentView);
+    });
+  }
+
+  private async bookPatient(caller: Caller, patientId: string, slotId: string, now: Date): Promise<BookingResult> {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await lockSlots(tx, [slotId]);
@@ -211,7 +230,7 @@ export class AppointmentsService {
 
         const holder = slot.appointments[0];
         if (holder) {
-          if (holder.patientId !== caller.id)
+          if (holder.patientId !== patientId)
             throw new ApiError(
               409,
               'SLOT_TAKEN',
@@ -239,10 +258,10 @@ export class AppointmentsService {
         }
 
         const created = await tx.appointment.create({
-          data: { patientId: caller.id, slotId },
+          data: { patientId, slotId },
           select: appointmentSelect,
         });
-        await linkFollowUp(tx, caller.id, slot.doctorId, created.id);
+        await linkFollowUp(tx, patientId, slot.doctorId, created.id);
         await this.notifications.confirmed(tx, created);
         await publishEvent(tx, {
           type: 'appointment.changed',
@@ -255,7 +274,7 @@ export class AppointmentsService {
             entityType: 'appointment',
             entityId: created.id,
             outcome: 'SUCCESS',
-            details: { slotId },
+            details: { slotId, ...(patientId !== caller.id ? { dependentId: patientId } : {}) },
           },
           tx,
         );
@@ -274,7 +293,7 @@ export class AppointmentsService {
           where: { slotId, ...HOLDS_SLOT },
           select: { id: true, patientId: true },
         });
-        if (winner) return this.alreadyHeld(caller, slotId, winner);
+        if (winner) return this.alreadyHeld(caller, slotId, winner, patientId);
       }
       throw error;
     }
@@ -424,8 +443,9 @@ export class AppointmentsService {
     caller: Caller,
     slotId: string,
     holder: { id: string; patientId: string },
+    patientId = caller.id,
   ): Promise<BookingResult> {
-    if (holder.patientId === caller.id) {
+    if (holder.patientId === patientId) {
       const row = await this.prisma.appointment.findUniqueOrThrow({
         where: { id: holder.id },
         select: appointmentSelect,

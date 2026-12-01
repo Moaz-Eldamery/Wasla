@@ -10,6 +10,8 @@ import { WalkInController } from './walk-in.controller.js';
 import { PatientProfileController } from './profile.controller.js';
 import { PatientProfileService } from './profile.service.js';
 import { PatientGuard } from './patient.guard.js';
+import { DependentsController } from './dependents.controller.js';
+import { DependentsService } from './dependents.service.js';
 
 @Module({
   imports: [AuthenticationModule],
@@ -18,6 +20,7 @@ import { PatientGuard } from './patient.guard.js';
     StaffController,
     WalkInController,
     PatientProfileController,
+    DependentsController,
   ],
   providers: [
     IdentityService,
@@ -26,6 +29,7 @@ import { PatientGuard } from './patient.guard.js';
     ReceptionistGuard,
     PatientProfileService,
     PatientGuard,
+    DependentsService,
   ],
 })
 export class IdentityModule {}

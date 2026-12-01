@@ -86,6 +86,7 @@ export class SessionService {
             email: true,
             roles: true,
             active: true,
+            managedOnly: true,
           },
         },
       },
@@ -94,7 +95,7 @@ export class SessionService {
       !session ||
       session.revokedAt ||
       session.expiresAt <= now ||
-      !session.account.active
+      !session.account.active || session.account.managedOnly
     ) {
       return null;
     }
@@ -106,7 +107,7 @@ export class SessionService {
         select: { id: true },
       });
     }
-    const { active: _active, ...user } = session.account;
+    const { active: _active, managedOnly: _managedOnly, ...user } = session.account;
     return user;
   }
 

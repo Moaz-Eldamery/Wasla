@@ -11,6 +11,7 @@ import ResultsScreen from './app/(tabs)/results';
 import VisitScreen from './app/(tabs)/visit';
 import NotificationsScreen from './app/(tabs)/notifications';
 import FollowUpsScreen from './app/(tabs)/follow-ups';
+import DependentsScreen from './app/(tabs)/dependents';
 import Index from './app/index';
 import { VISIT_REFRESH_MS, getVisitSteps } from './components/VisitSteps';
 import {
@@ -379,6 +380,86 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
       await rendered.rerender(<BookScreen />);
       await screen.findByText(en.followUps.unavailable);
       expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(true);
+    });
+  });
+
+  describe('KAN-53 managed dependents', () => {
+    const a = { id: 'c0000000-0000-4000-8000-000000000001', name: 'Synthetic Child A', relationship: 'Child', createdAt: '2026-12-01T10:00:00Z' };
+    const b = { ...a, id: 'c0000000-0000-4000-8000-000000000002', name: 'Synthetic Relative B', relationship: 'Relative' };
+    const visit = { ...appointmentWith('dependent-visit', 'BOOKED', '2026-12-14T09:00:00Z'), patient: { id: a.id, name: a.name }, cancelReason: null };
+    beforeEach(() => setSession('caregiver-token', patientUser));
+    it('creates a named profile without login identifiers and opens its appointments', async () => {
+      routeFetch({ 'GET /auth/me/dependents': [], 'POST /auth/me/dependents': a, [`GET /dependents/${a.id}/appointments`]: [] });
+      await render(<DependentsScreen />);
+      await screen.findByText('No dependent profiles yet.');
+      await fireEvent.changeText(screen.getByLabelText('Dependent name'), a.name);
+      await fireEvent.changeText(screen.getByLabelText('Relationship'), a.relationship);
+      await fireEvent.press(screen.getByText('Create profile'));
+      expect(await screen.findByText(`Appointments for ${a.name}`)).toBeTruthy();
+      expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/auth\/me\/dependents$/), expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: a.name, relationship: a.relationship }) }));
+    });
+    it('keeps a failed profile form available for retry, with Arabic labels', async () => {
+      await setAppLanguage('ar');
+      routeFetch({ 'GET /auth/me/dependents': [], 'POST /auth/me/dependents': () => jsonResponse({ error: { code: 'INTERNAL', message: 'Synthetic outage' } }, 500) });
+      await render(<DependentsScreen />);
+      await fireEvent.changeText(screen.getByLabelText('اسم التابع'), a.name);
+      await fireEvent.changeText(screen.getByLabelText('صلة القرابة'), a.relationship);
+      await fireEvent.press(screen.getByText('إنشاء الملف'));
+      await screen.findByText(ar.errors.INTERNAL);
+      expect(screen.getByLabelText('اسم التابع').props.value).toBe(a.name);
+    });
+    it('ignores an earlier profile response after selecting a different dependent', async () => {
+      let finish!: (value: unknown) => void;
+      const pending = new Promise((resolve) => { finish = resolve; });
+      routeFetch({ 'GET /auth/me/dependents': [a, b], [`GET /dependents/${a.id}/appointments`]: () => pending, [`GET /dependents/${b.id}/appointments`]: [{ ...visit, patient: { id: b.id, name: b.name }, doctor: { id: 'doctor-b', name: 'Doctor B only' } }] });
+      await render(<DependentsScreen />);
+      await fireEvent.press(await screen.findByTestId('dependent-picker'));
+      await fireEvent.press(screen.getByTestId(`dependent-picker-option-${b.id}`));
+      await screen.findByText('Doctor B only');
+      await act(async () => finish(jsonResponse([{ ...visit, doctor: { id: 'doctor-a', name: 'Doctor A stale' } }])));
+      expect(screen.queryByText('Doctor A stale')).toBeNull();
+      expect(screen.getByText(`Appointments for ${b.name}`)).toBeTruthy();
+    });
+    it('cancels and opens rescheduling only for the selected dependent', async () => {
+      const routes: Record<string, unknown> = { 'GET /auth/me/dependents': [a], [`GET /dependents/${a.id}/appointments`]: [visit], [`POST /dependents/${a.id}/appointments/${visit.id}/cancel`]: { ...visit, status: 'CANCELLED' } };
+      routeFetch(routes); await render(<DependentsScreen />);
+      await fireEvent.press(await screen.findByText('Reschedule appointment'));
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/book', params: { dependentId: a.id, changeAppointmentId: visit.id } });
+      routes[`GET /dependents/${a.id}/appointments`] = [{ ...visit, status: 'CANCELLED' }];
+      await fireEvent.press(screen.getByText('Cancel appointment'));
+      await waitFor(() => expect(screen.queryByText('Cancel appointment')).toBeNull());
+    });
+    const catalog = () => {
+      const d = department(clinic.departmentId, 'Synthetic Department', 'تجريبي');
+      const doctor = doctorNamed('d-child', 'Synthetic Doctor'); const free = slotAt('s-child', doctor.id, '2026-12-14T09:00:00Z');
+      return { d, doctor, free, routes: { 'GET /auth/me/dependents': [a], 'GET /departments?kind=CLINICAL': [d], [`GET /departments/${d.id}/doctors`]: [doctor], [`GET /doctors/${doctor.id}/slots`]: [free] } };
+    };
+    it('books for the dependent and links success back to dependent appointments', async () => {
+      const f = catalog(); mockSearchParams = { dependentId: a.id };
+      routeFetch({ ...f.routes, [`POST /dependents/${a.id}/appointments`]: visit });
+      await render(<BookScreen />);
+      await screen.findByText(`Booking for ${a.name}`);
+      await waitFor(() => expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(false));
+      await fireEvent.press(screen.getByTestId('book-button'));
+      await fireEvent.press(await screen.findByText('View dependent appointments'));
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/dependents', params: { dependentId: a.id } });
+      expect((globalThis.fetch as jest.Mock).mock.calls.some(([url, init]) => String(url).endsWith('/appointments') && !String(url).includes('/dependents/') && init?.method === 'POST')).toBe(false);
+    });
+    it('moves an existing appointment instead of creating a new one during rescheduling', async () => {
+      const f = catalog(); mockSearchParams = { dependentId: a.id, changeAppointmentId: visit.id };
+      routeFetch({ ...f.routes, [`POST /dependents/${a.id}/appointments/${visit.id}/reschedule`]: visit });
+      await render(<BookScreen />);
+      await waitFor(() => expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(false));
+      await fireEvent.press(screen.getByTestId('book-button'));
+      expect(await screen.findByText('Appointment rescheduled.')).toBeTruthy();
+      expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining(`/${visit.id}/reschedule`), expect.objectContaining({ method: 'POST', body: JSON.stringify({ slotId: f.free.id }) }));
+    });
+    it('never falls back to booking for self when the dependent target is unknown', async () => {
+      mockSearchParams = { dependentId: 'missing-dependent' };
+      routeFetch({ 'GET /auth/me/dependents': [a] }); await render(<BookScreen />);
+      await screen.findByText(en.errors.NOT_FOUND);
+      expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(true);
+      expect((globalThis.fetch as jest.Mock).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
     });
   });
 

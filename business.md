@@ -54,6 +54,12 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
 - Recovery and phone-change codes use the existing 10-minute lifetime, five guesses and three sends per target phone per hour. Phone changes also allow at most three sends per patient per hour. Codes, passwords and contact details never enter the audit log. Profile changes, phone changes and password resets are audited; failed auditing rolls back the change.
 
 ## Booking
+### Caregivers and new dependents (KAN-53)
+- A signed-in patient can create a new managed dependent profile using a name and relationship. Each has one caregiver. Profiles have no phone, email, verified phone or independent login; existing accounts cannot be linked or claimed.
+- The caregiver can list, book, cancel and reschedule only their own dependent's appointments. These use the same slot availability, retry and until-check-in rules as self bookings. Audit entries identify the actual caregiver; the appointment identifies the dependent being seen.
+- This feature gives no access to the dependent's clinical notes, results, summaries or medical journey. Existing self-only clinical endpoints remain self-only. No delegated notifications or account-linking/transfer feature is added.
+
+### Self booking
 - Patients pick a department, then a doctor, then a day, then a free time, then book it. In the app each is a dropdown, and one with a single option is picked for them.
 - Each slot has its own start and end time; there is no fixed slot length.
 - A slot can only ever have one active booking. Two people booking at the same moment: one succeeds, the other is told the slot was taken.

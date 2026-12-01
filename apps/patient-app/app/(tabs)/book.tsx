@@ -7,6 +7,7 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 import {
   ApiClientError,
   bookAppointment,
+  listMyDependents, bookDependentAppointment, rescheduleDependentAppointment, type DependentProfile,
   getCurrentUser,
   listDepartmentDoctors,
   listDepartments,
@@ -29,9 +30,13 @@ import {
 
 /** Booking: Department → Doctor → Day → Time, then one Book button. */
 export default function BookScreen() {
-  const params = useLocalSearchParams<{ followUpDoctorId?: string; followUpDepartmentId?: string }>();
-  const preferredDoctor = typeof params.followUpDoctorId === 'string' ? params.followUpDoctorId : undefined;
-  const preferredDepartment = typeof params.followUpDepartmentId === 'string' ? params.followUpDepartmentId : undefined;
+  const params = useLocalSearchParams<{ followUpDoctorId?: string; followUpDepartmentId?: string; dependentId?: string; changeAppointmentId?: string }>();
+  const dependentId = typeof params.dependentId === 'string' && params.dependentId ? params.dependentId : undefined;
+  const changeAppointmentId = typeof params.changeAppointmentId === 'string' && params.changeAppointmentId ? params.changeAppointmentId : undefined;
+  const preferredDoctor = !dependentId && typeof params.followUpDoctorId === 'string' ? params.followUpDoctorId : undefined;
+  const preferredDepartment = !dependentId && typeof params.followUpDepartmentId === 'string' ? params.followUpDepartmentId : undefined;
+  const [dependent, setDependent] = useState<DependentProfile | null>(null);
+  const invalidTarget = Boolean(dependentId && dependent?.id !== dependentId) || Boolean(changeAppointmentId && !dependentId);
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -137,10 +142,19 @@ export default function BookScreen() {
     setDayKey(null);
     setSlotId(null);
     setBooked(false);
+    setDependent(null);
     setErrorMessage(null);
     void (async () => {
       setLoadingDepartments(true);
       try {
+        if (changeAppointmentId && !dependentId) throw new ApiClientError(400, 'INVALID_TRANSITION', 'Invalid booking target.');
+        if (dependentId) {
+          const profiles = await listMyDependents();
+          if (cancelled) return;
+          const target = profiles.find((p) => p.id === dependentId);
+          if (!target) throw new ApiClientError(404, 'NOT_FOUND', 'Not found.');
+          setDependent(target);
+        }
         const data = await listDepartments('CLINICAL');
         if (cancelled) return;
         setDepartments(data);
@@ -160,7 +174,7 @@ export default function BookScreen() {
       latestDepartment.current = null;
       latestDoctor.current = null;
     };
-  }, [selectDepartment, showError, preferredDepartment, preferredDoctor]));
+  }, [selectDepartment, showError, preferredDepartment, preferredDoctor, dependentId, changeAppointmentId]));
 
   // The days that still have free slots, in slot order.
   const dayOptions = useMemo<DropdownOption[]>(() => {
@@ -200,11 +214,14 @@ export default function BookScreen() {
   };
 
   const handleBook = async () => {
-    if (!selectedSlot || !doctorId) return;
+    if (!selectedSlot || !doctorId || invalidTarget) return;
     clearMessages();
     setBooking(true);
     try {
-      await bookAppointment(selectedSlot.id);
+      if (dependentId) {
+        if (changeAppointmentId) await rescheduleDependentAppointment(dependentId, changeAppointmentId, selectedSlot.id);
+        else await bookDependentAppointment(dependentId, selectedSlot.id);
+      } else await bookAppointment(selectedSlot.id);
       setBooked(true);
       setDayKey(null);
       setSlotId(null);
@@ -231,9 +248,11 @@ export default function BookScreen() {
         subtitle={user ? t('booking.greeting', { name: user.name }) : undefined}
       />
 
-      <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/follow-ups')} style={{ minHeight: 44, justifyContent: 'center', marginBottom: 12 }}>
+      {dependentId && <Text style={[styles.slotInfoTitle, rtl && styles.textRtl]}>{dependent ? t('dependents.bookingFor', { name: dependent.name }) : t('dependents.loading')}</Text>}
+      <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/dependents')} style={{ minHeight: 44, justifyContent: 'center', marginBottom: 12 }}><Text style={[styles.successLink, rtl && styles.textRtl]}>{t('dependents.title')}</Text></Pressable>
+      {!dependentId && <Pressable accessibilityRole="button" onPress={() => router.push('/(tabs)/follow-ups')} style={{ minHeight: 44, justifyContent: 'center', marginBottom: 12 }}>
         <Text style={[styles.successLink, rtl && styles.textRtl]}>{t('followUps.title')}</Text>
-      </Pressable>
+      </Pressable>}
 
       {errorMessage ? (
         <View style={styles.errorBox} testID="booking-error">
@@ -244,15 +263,15 @@ export default function BookScreen() {
       {booked ? (
         <View style={styles.successBox} testID="booking-success">
           <Text style={[styles.successText, rtl && styles.textRtl]}>
-            {t('booking.bookingSuccess')}
+            {t(changeAppointmentId ? 'dependents.changed' : 'booking.bookingSuccess')}
           </Text>
           <Pressable
             accessibilityRole="link"
             testID="booking-see-visit"
-            onPress={() => router.push('/(tabs)/visit')}
+            onPress={() => dependentId ? router.push({ pathname: '/(tabs)/dependents', params: { dependentId } }) : router.push('/(tabs)/visit')}
           >
             <Text style={[styles.successLink, rtl && styles.textRtl]}>
-              {t('booking.seeInMyVisit')}
+              {t(dependentId ? 'dependents.openAppointments' : 'booking.seeInMyVisit')}
             </Text>
           </Pressable>
         </View>
@@ -335,16 +354,16 @@ export default function BookScreen() {
 
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ disabled: !selectedSlot || booking }}
+              accessibilityState={{ disabled: !selectedSlot || booking || invalidTarget }}
               testID="book-button"
-              disabled={!selectedSlot || booking}
+              disabled={!selectedSlot || booking || invalidTarget}
               onPress={() => void handleBook()}
               style={[styles.bookButton, (!selectedSlot || booking) && styles.bookButtonDisabled]}
             >
               {booking ? (
                 <ActivityIndicator color="#FFFFFF" />
               ) : (
-                <Text style={styles.bookButtonText}>{t('booking.bookButton')}</Text>
+                <Text style={styles.bookButtonText}>{t(changeAppointmentId ? 'dependents.reschedule' : 'booking.bookButton')}</Text>
               )}
             </Pressable>
           </>

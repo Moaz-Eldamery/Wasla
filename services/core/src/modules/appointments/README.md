@@ -22,6 +22,10 @@ Slots, booking, cancel and reschedule, walk-ins, follow-ups.
 - `dto/booking.dto.ts`: request bodies and query parameters, validated with class-validator.
 - `dto/schedule.dto.ts`: the schedule query, the create-slots body and the block/cancel reason.
 - `dto/follow-up.dto.ts`: the follow-up body (weeks, optional note).
+- `dependent-appointments.controller.ts`: patient-only appointment list/book/cancel/reschedule routes under `/dependents/{id}/appointments`. Responses are private/no-store and contain the ordinary appointment shape only.
+- `dependent-access.ts`: verifies the immutable caregiver link and active managed profile, with audited generic 404 denials. It is used only by appointment delegation; clinical ownership is unchanged.
+
+KAN-53 public delegation methods authorize the dependent before the existing booking/change transaction. Booking uses a separate target patient ID while preserving the actual caller in audit entries, retries and slot locking. The generic clinical record routes continue to check the signed-in patient's own ID. Tests: `test/dependents.e2e-spec.ts`.
 
 KAN-40 adds the patient's pending list and booking handoff, retaining the existing oldest-request linking rule.
 

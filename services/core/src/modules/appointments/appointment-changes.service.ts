@@ -12,6 +12,7 @@ import {
 } from './appointment.views.js';
 import { linkFollowUp } from './follow-ups.service.js';
 import { lockSlots } from './slot-locks.js';
+import { ownedDependent } from './dependent-access.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 
 const changed = () =>
@@ -49,11 +50,21 @@ export class AppointmentChangesService {
     return this.change(caller, appointmentId, slotId.toLowerCase(), now);
   }
 
+  async cancelForDependent(caller: Caller, dependentId: string, appointmentId: string) {
+    const patientId = await ownedDependent(this.prisma, this.audit, caller, dependentId);
+    return this.change(caller, appointmentId, undefined, new Date(), patientId);
+  }
+  async rescheduleForDependent(caller: Caller, dependentId: string, appointmentId: string, slotId: string) {
+    const patientId = await ownedDependent(this.prisma, this.audit, caller, dependentId);
+    return this.change(caller, appointmentId, slotId.toLowerCase(), new Date(), patientId);
+  }
+
   private async change(
     caller: Caller,
     appointmentId: string,
     targetSlotId: string | undefined,
     now: Date,
+    patientId = caller.id,
   ): Promise<AppointmentView> {
     const action = targetSlotId
       ? 'appointment.reschedule'
@@ -63,7 +74,7 @@ export class AppointmentChangesService {
       // Find the source without selecting another patient's data. We must lock
       // slots before the appointment, the same order as booking/staff changes.
       const initial = await this.prisma.appointment.findFirst({
-        where: { id: appointmentId, patientId: caller.id },
+        where: { id: appointmentId, patientId },
         select: { slotId: true },
       });
       if (!initial) throw notFound();
@@ -75,7 +86,7 @@ export class AppointmentChangesService {
         );
         await db.$queryRaw`SELECT id FROM core.appointments WHERE id = ${appointmentId}::uuid FOR UPDATE`;
         const visit = await db.appointment.findFirst({
-          where: { id: appointmentId, patientId: caller.id },
+          where: { id: appointmentId, patientId },
           select: { ...appointmentSelect, slotId: true },
         });
         if (!visit) throw notFound();
@@ -159,7 +170,7 @@ export class AppointmentChangesService {
             select: { id: true },
           });
           if (!linked)
-            await linkFollowUp(db, caller.id, target.doctorId, appointmentId);
+            await linkFollowUp(db, patientId, target.doctorId, appointmentId);
           newClinicId = target.clinicId;
           await this.notifications.confirmed(db, result);
         } else {
@@ -186,7 +197,7 @@ export class AppointmentChangesService {
             entityId: appointmentId,
             outcome: 'SUCCESS',
             details: {
-              by: 'patient',
+              by: patientId === caller.id ? 'patient' : 'caregiver',
               fromSlotId: visit.slotId,
               ...(targetSlotId ? { toSlotId: targetSlotId } : {}),
             },

@@ -1,3 +1,20 @@
+## 2026-12-01 12:55 +0200 · reemeldeib
+Changes: 2026-12-01 13:13
+
+> Approve the migration folder (Recommended)
+
+## 2026-12-01 12:54 +0200 · reemeldeib
+Changes: 2026-12-01 13:13
+
+> Use this scope (Recommended)
+
+## 2026-12-01 12:51 +0200 · reemeldeib
+Changes: 2026-12-01 13:13
+
+> pushed
+
+> push **KAN-40:&#x20;**&#x20; and start on next task 
+
 ## 2026-12-01 12:27 +0200 · reemeldeib
 Changes: 2026-12-01 12:45
 

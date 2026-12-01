@@ -386,6 +386,93 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/me/dependents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the signed-in patient's managed profiles */
+        get: operations["listMyDependents"];
+        put?: never;
+        /**
+         * Create a new managed profile without an independent login
+         * @description New profile, one caregiver link and audit commit together. Existing account IDs, credentials and caregiver selectors are refused. Grants appointment management only, without clinical access.
+         */
+        post: operations["createMyDependent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dependents/{dependentId}/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List an owned dependent's appointments, newest slot first
+         * @description Appointment details only. Clinical endpoints remain self-only. Foreign and missing dependents both return 404. Private/no-store.
+         */
+        get: operations["listDependentAppointments"];
+        put?: never;
+        /**
+         * Book a slot for an owned dependent
+         * @description Ordinary availability rules and same-profile retries apply. Audit identifies the actual caregiver. No patient selector is accepted in the body.
+         */
+        post: operations["bookDependentAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dependents/{dependentId}/appointments/{appointmentId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an owned dependent's BOOKED appointment until check-in */
+        post: operations["cancelDependentAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dependents/{dependentId}/appointments/{appointmentId}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reschedule an owned dependent's BOOKED appointment until check-in */
+        post: operations["rescheduleDependentAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/walk-in-patients": {
         parameters: {
             query?: never;
@@ -1541,6 +1628,14 @@ export interface components {
             expiresAt: string;
             user: components["schemas"]["User"];
         };
+        DependentProfile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            relationship: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         User: {
             /** Format: uuid */
             id: string;
@@ -2196,6 +2291,7 @@ export interface components {
         };
     };
     parameters: {
+        DependentId: string;
         AppointmentId: string;
         ClinicId: string;
         DepartmentId: string;
@@ -2980,6 +3076,212 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listMyDependents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Only the caregiver's profiles; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependentProfile"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMyDependent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    relationship: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Profile without phone, email or credentials; private/no-store */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependentProfile"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listDependentAppointments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Appointment history without clinical records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    bookDependentAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    slotId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The owned dependent's appointment; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            /** @description The owned dependent's appointment; private/no-store */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description SLOT_TAKEN, SLOT_UNAVAILABLE or INVALID_TRANSITION; no partial change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancelDependentAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The owned dependent's appointment; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description SLOT_TAKEN, SLOT_UNAVAILABLE or INVALID_TRANSITION; no partial change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rescheduleDependentAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    slotId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The owned dependent's appointment; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description SLOT_TAKEN, SLOT_UNAVAILABLE or INVALID_TRANSITION; no partial change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     registerWalkInPatient: {

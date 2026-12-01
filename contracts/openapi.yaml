@@ -55,6 +55,7 @@ tags:
   - name: Schedules
   - name: Walk-ins
   - name: Notifications
+  - name: Dependents
   - name: Follow-ups
   - name: Queue
   - name: Journey
@@ -819,6 +820,137 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /auth/me/dependents:
+    get:
+      tags: [Dependents]
+      summary: List the signed-in patient's managed profiles
+      operationId: listMyDependents
+      x-service: auth
+      x-roles: [PATIENT]
+      responses:
+        '200':
+          description: Only the caregiver's profiles; private/no-store
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/DependentProfile' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Dependents]
+      summary: Create a new managed profile without an independent login
+      description: New profile, one caregiver link and audit commit together. Existing account IDs, credentials and caregiver selectors are refused. Grants appointment management only, without clinical access.
+      operationId: createMyDependent
+      x-service: auth
+      x-roles: [PATIENT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, relationship]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 100 }
+                relationship: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        '201':
+          description: Profile without phone, email or credentials; private/no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DependentProfile' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /dependents/{dependentId}/appointments:
+    parameters:
+      - $ref: '#/components/parameters/DependentId'
+    get:
+      tags: [Dependents]
+      summary: List an owned dependent's appointments, newest slot first
+      description: Appointment details only. Clinical endpoints remain self-only. Foreign and missing dependents both return 404. Private/no-store.
+      operationId: listDependentAppointments
+      x-service: core
+      x-roles: [PATIENT]
+      responses:
+        '200':
+          description: Appointment history without clinical records
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Dependents]
+      summary: Book a slot for an owned dependent
+      description: Ordinary availability rules and same-profile retries apply. Audit identifies the actual caregiver. No patient selector is accepted in the body.
+      operationId: bookDependentAppointment
+      x-service: core
+      x-roles: [PATIENT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [slotId], properties: { slotId: { type: string, format: uuid } } }
+      responses:
+        '200': &dependentAppointmentResponse
+          description: The owned dependent's appointment; private/no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '201': *dependentAppointmentResponse
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': &dependentConflict
+          description: SLOT_TAKEN, SLOT_UNAVAILABLE or INVALID_TRANSITION; no partial change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /dependents/{dependentId}/appointments/{appointmentId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/DependentId'
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      tags: [Dependents]
+      summary: Cancel an owned dependent's BOOKED appointment until check-in
+      operationId: cancelDependentAppointment
+      x-service: core
+      x-roles: [PATIENT]
+      responses:
+        '200': *dependentAppointmentResponse
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': *dependentConflict
+
+  /dependents/{dependentId}/appointments/{appointmentId}/reschedule:
+    parameters:
+      - $ref: '#/components/parameters/DependentId'
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      tags: [Dependents]
+      summary: Reschedule an owned dependent's BOOKED appointment until check-in
+      operationId: rescheduleDependentAppointment
+      x-service: core
+      x-roles: [PATIENT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [slotId], properties: { slotId: { type: string, format: uuid } } }
+      responses:
+        '200': *dependentAppointmentResponse
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': *dependentConflict
 
   /auth/walk-in-patients:
     post:
@@ -3177,6 +3309,11 @@ components:
       description: The opaque session token from `POST /auth/login`.
 
   parameters:
+    DependentId:
+      name: dependentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     AppointmentId:
       name: appointmentId
       in: path
@@ -3426,6 +3563,15 @@ components:
           format: date-time
         user:
           $ref: '#/components/schemas/User'
+
+    DependentProfile:
+      type: object
+      required: [id, name, relationship, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        relationship: { type: string }
+        createdAt: { type: string, format: date-time }
 
     User:
       type: object

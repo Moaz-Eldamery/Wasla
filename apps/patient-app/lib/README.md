@@ -14,3 +14,5 @@ KAN-38 adds typed `listMyNotifications(cursor?)` and `markMyNotificationRead(id)
 
 KAN-40 adds `listMyFollowUps()` and the generated PatientFollowUp type. The owned pending list includes the patient-facing note and a nullable booking department. Booking still calls the existing slot-only appointment endpoint, which links the oldest pending request for that doctor on the server.
 
+KAN-53 adds managed-profile list/create calls under auth and appointment-only delegated list/book/cancel/reschedule calls under core. All use the signed-in caregiver's session; the client never sends a caregiver ID or impersonated identity headers.
+

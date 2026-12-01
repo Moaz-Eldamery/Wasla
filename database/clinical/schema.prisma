@@ -64,6 +64,7 @@ model Account {
   passwordHash          String      @map("password_hash")
   roles                 StaffRole[]
   active                Boolean     @default(true)
+  managedOnly           Boolean     @default(false) @map("managed_only")
   phoneVerifiedAt       DateTime?   @map("phone_verified_at") @db.Timestamptz(3)
   emergencyContactName  String?     @map("emergency_contact_name")
   emergencyContactPhone String?     @map("emergency_contact_phone")
@@ -84,9 +85,25 @@ model Account {
   resultFilesUploads TestResultFile[]
   auditEntries       AuditLog[]
   notifications      Notification[]
+  dependentProfile   Dependent?  @relation("DependentProfile")
+  managedDependents  Dependent[] @relation("Caregiver")
 
   @@map("accounts")
   @@schema("auth")
+}
+
+model Dependent {
+  id           String   @id @db.Uuid
+  caregiverId  String   @map("caregiver_id") @db.Uuid
+  relationship String
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  profile   Account @relation("DependentProfile", fields: [id], references: [id])
+  caregiver Account @relation("Caregiver", fields: [caregiverId], references: [id])
+
+  @@index([caregiverId, createdAt, id])
+  @@map("dependents")
+  @@schema("core")
 }
 
 model Session {
