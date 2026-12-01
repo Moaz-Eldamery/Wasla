@@ -12,12 +12,14 @@ The NestJS core backend: the six business modules, live updates and events, in o
 - `vitest.config.ts`, `vitest.config.e2e.ts`, `vitest.config.integration.ts`: unit tests (`src/**/*.spec.ts`), end-to-end tests (`test/*.e2e-spec.ts`) and the Core-to-AI chatbot test (`src/modules/admin-reporting/*.cross.integration.spec.ts`, left out of the unit run).
 - `.oxlintrc.json`, `.prettierrc`: lint and formatting rules. Lint skips `src/generated/`.
 - `src/main.ts`: starts the service on `PORT` (3000).
-- `src/app.module.ts`: the root module: the shared module, the feature modules, health.
+- `src/app.module.ts`: the root module: the shared module, events and realtime (KAN-27), the feature modules, health.
 - `src/health.controller.ts`: `GET /health`, for Docker and Uptime Kuma. Test: `health.controller.spec.ts`.
 - Run the Core-to-AI chatbot contract test with `pnpm --filter @wasla/core test:integration`
   after `uv sync --locked` in `services/ai`. It starts a local FastAPI fixture with
   test-only retrieval, Gemini, and Claude mocks; it does not call external providers.
 - `test/app.e2e-spec.ts`: end-to-end test for the health endpoint.
+- `test/permissions.e2e-spec.ts`: role-based permission matrix (KAN-34) covering every registered core route (except `GET /health`) across unauthenticated callers (401) and all five roles (`PATIENT`, `RECEPTIONIST`, `DOCTOR`, `LAB`, `ADMIN`; 403 + `access.forbidden` audit for disallowed roles). Runs in CI without requiring a database.
+- `test/security.e2e-spec.ts`: behavioral security tests (KAN-35) probing identity-header tampering, privilege escalation, SQLi/path-traversal UUID params, mass-assignment/oversized payloads, medical-record isolation for non-clinical roles, and redacted HTTP/log output under unexpected failures. Runs in CI without requiring a database.
 - `test/booking.e2e-spec.ts`: booking against a real, migrated database (simultaneous bookings, record ownership, audit log, DB grants). Skipped unless `DATABASE_URL` (as `wasla_core`) and `SEED_DATABASE_URL` (as `wasla_migrator`) are set; use a throwaway database. CI's `database` job runs it; to run it yourself, follow that job's steps in `.github/workflows/ci.yml`.
 - `test/queue.e2e-spec.ts`: check-in and the queue against a real, migrated database (simultaneous check-ins and call-next presses, each doctor's own line, record ownership, audit log). Same setup and skip rule as the booking test.
 - `test/journey.e2e-spec.ts`: patient journey against a real, migrated database (`BOOKED` → `CHECKED_IN` → `WITH_DOCTOR` → `TEST_ORDERED` → `RESULT_READY` → `DONE`, bilingual stage rows in `core.journey_stages`, location resolution, record ownership, audit log). Same setup and skip rule as the booking test.

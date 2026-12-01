@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { publishEvent } from '../../events/outbox.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { DepartmentKind } from '../../generated/prisma/enums.js';
 import { ApiError, notFound } from '../../shared/api-error.js';
@@ -37,7 +38,7 @@ const DEFAULT_SLOT_DAYS = 14;
 const MAX_SLOT_DAYS = 31;
 
 /** An appointment holds its slot unless it was cancelled. */
-const HOLDS_SLOT = { status: { not: 'CANCELLED' } } satisfies Prisma.AppointmentWhereInput;
+export const HOLDS_SLOT = { status: { not: 'CANCELLED' } } satisfies Prisma.AppointmentWhereInput;
 
 /** Upcoming = still booked and not over yet, or the patient is at the hospital now. */
 function upcoming(now: Date): Prisma.AppointmentWhereInput {
@@ -217,6 +218,7 @@ export class AppointmentsService {
           select: appointmentSelect,
         });
         await linkFollowUp(tx, caller.id, slot.doctorId, created.id);
+        await publishEvent(tx, { type: 'appointment.changed', appointmentId: created.id });
         await this.audit.record(
           {
             caller,
@@ -303,6 +305,7 @@ export class AppointmentsService {
           select: appointmentSelect,
         });
         await linkFollowUp(tx, patient.id, slot.doctorId, created.id);
+        await publishEvent(tx, { type: 'appointment.changed', appointmentId: created.id });
         for (const action of ['appointment.book', 'appointment.check_in']) {
           await this.audit.record(
             {
@@ -492,7 +495,7 @@ export class AppointmentsService {
   }
 }
 
-function isUniqueViolation(error: unknown): boolean {
+export function isUniqueViolation(error: unknown): boolean {
   return (
     error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'
   );

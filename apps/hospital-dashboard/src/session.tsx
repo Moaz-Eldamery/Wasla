@@ -9,6 +9,10 @@ import {
   type StaffLoginRequest,
   type User,
 } from './lib/api.ts'
+import { connectLive } from './lib/socket.ts'
+
+/** Live changes that arrive this close together cause one reload. */
+export const LIVE_BATCH_MS = 250
 
 
 type SessionState =
@@ -47,6 +51,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setUnauthenticatedHandler(signOutLocally)
     return () => setUnauthenticatedHandler(null)
   }, [signOutLocally])
+
+  // Live updates (KAN-27) while signed in: a change reloads what's on screen
+  // (a burst of changes reloads once), and so does coming back after the
+  // connection dropped, since anything may have changed meanwhile.
+  const signedIn = state.status === 'signed-in'
+  useEffect(() => {
+    if (!signedIn) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const reload = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => void queryClient.invalidateQueries(), LIVE_BATCH_MS)
+    }
+    const close = connectLive({ onChange: reload, onReconnect: reload })
+    return () => {
+      clearTimeout(timer)
+      close()
+    }
+  }, [signedIn, queryClient])
 
   // A reload keeps the token; ask who it belongs to.
   useEffect(() => {

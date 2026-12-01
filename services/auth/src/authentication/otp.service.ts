@@ -63,7 +63,7 @@ export class OtpService {
       select: { id: true },
     });
 
-    this.logger.log(`Verification code for ${maskPhone(account.phone)}: ${code}`);
+    this.logger.log(`Verification code issued for ${maskPhone(account.phone)}`);
     return { expiresAt, simulatedCode: code };
   }
 

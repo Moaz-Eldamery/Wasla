@@ -21,6 +21,8 @@ services:
       - letsencrypt:/letsencrypt
 
   auth:
+    environment:
+      NODE_ENV: production
     labels:
       - traefik.http.routers.auth-api.rule=Host(`${DOMAIN:?Set DOMAIN in the VM .env}`) && PathPrefix(`/api/auth`)
       - traefik.http.routers.auth-api.entrypoints=websecure
@@ -31,6 +33,8 @@ services:
       - traefik.http.routers.auth-api.service=auth
 
   core:
+    environment:
+      NODE_ENV: production
     labels:
       - traefik.http.middlewares.api-prefix.stripprefix.prefixes=/api
       - traefik.http.routers.core-api.rule=Host(`${DOMAIN:?Set DOMAIN in the VM .env}`) && PathPrefix(`/api`)

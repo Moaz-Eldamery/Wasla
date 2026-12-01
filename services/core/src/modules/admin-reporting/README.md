@@ -7,8 +7,8 @@ Departments, clinics, staff assignments, hospital statistics, the audit log view
 ## Files
 
 - `admin-reporting.module.ts`: the module.
-- `admin.controller.ts`: every `/admin/*` route here, all `@Roles('ADMIN')`. Test: `admin.controller.spec.ts` (the chatbot route's role check and validation).
-- `admin.dto.ts`: request bodies and queries (bilingual names, clinic details, statistics range, audit filters, chatbot question).
+- `admin.controller.ts`: every `/admin/*` route here, all `@Roles('ADMIN')`. Since KAN-59 also `GET /admin/approvals` and `POST /admin/approvals/{id}/decision`, through IClinical's `ApprovalsService` (the module imports `ClinicalModule`). Test: `admin.controller.spec.ts` (the chatbot route's role check and validation).
+- `admin.dto.ts`: request bodies and queries (bilingual names, clinic details, statistics range, audit filters, approval decisions, chatbot question).
 - `hospital-setup.service.ts`: departments and clinics (add, edit, deactivate, reactivate; never delete) and who works in each clinic. Only active staff with a clinic role can be assigned. Departments come in a fixed order: clinical, lab, radiology, each by English name. Test: `hospital-setup.service.spec.ts` (KAN-36).
 - `statistics.service.ts`: visits per clinical department, average wait and no-show rate per Cairo day, with totals for the range (definitions in `business.md`). Test: `statistics.service.spec.ts` (KAN-39).
 - `audit-log.service.ts`: searches the audit log by who, action and Cairo days, newest first, 50 per page, paged by id. Test: `audit-log.service.spec.ts` (KAN-62).

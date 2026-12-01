@@ -58,6 +58,7 @@ function setup(status = 'IN_PROGRESS') {
       }),
       upsert: vi.fn(),
     },
+    outboxEvent: { create: vi.fn().mockResolvedValue({}) },
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };

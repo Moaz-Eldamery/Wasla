@@ -64,8 +64,11 @@ export function getVisitSteps(stage: JourneyStageCode, hasTests: boolean): Visit
   return { steps, testsPhase };
 }
 
-/** How often My Visit refreshes an active visit while it is open (until live updates, KAN-27). */
-export const VISIT_REFRESH_MS = 30_000;
+/**
+ * How often My Visit refreshes an active visit while it is open anyway.
+ * Changes arrive live (KAN-27); this is only a safety net.
+ */
+export const VISIT_REFRESH_MS = 60_000;
 
 /** True while the patient is in the hospital and the visit can still move on its own. */
 export function isActiveStage(stage: JourneyStageCode): boolean {

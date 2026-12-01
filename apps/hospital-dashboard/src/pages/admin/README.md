@@ -1,13 +1,13 @@
 # Admin pages
 
-The hospital admin's section of the staff website (KAN-20): statistics, the AI assistant, staff and roles, departments and clinics, and the audit log, under `/admin/...`.
+The hospital admin's section of the staff website (KAN-20): statistics, the AI assistant, staff and roles, departments and clinics, the audit log, and service approvals (KAN-59), under `/admin/...`.
 
 **Rule:** No medical records on any admin screen: no visit notes, results or patient names (the audit log names who did something, never what a record says). Staff are added with a work email (their login) and an optional phone number.
 
 ## Files
 
-- `AdminLayout.tsx`: the frame around every admin section. The shared top bar, then a rail of the five sections on the start side (icons with short labels on a tablet, a strip of tabs on a phone). Also `PageHeader` (title, intro, actions) and `PageBody` (the content column) that every section uses.
-- `AdminLayout.test.tsx`: landing on Statistics with the five sections, moving between them, "not allowed" for other roles (with no admin data requested), and the Arabic menu.
+- `AdminLayout.tsx`: the frame around every admin section. The shared top bar, then a rail of the six sections on the start side (icons with short labels on a tablet, a strip of tabs on a phone). Also `PageHeader` (title, intro, actions) and `PageBody` (the content column) that every section uses.
+- `AdminLayout.test.tsx`: landing on Statistics with the six sections, moving between them, "not allowed" for other roles (with no admin data requested), and the Arabic menu.
 - `StatisticsPage.tsx`: `/admin/statistics`, where `/admin` opens.
   - **Filters:** last 7, 30 or 90 days, or a custom range of at most 92 days, and one clinical department or all. They scope every chart.
   - **Measures:** visits per day by department (stacked columns), average wait from check-in to the consultation starting, and the no-show rate (lines). Each shows its figure for the whole range.
@@ -84,8 +84,9 @@ The hospital admin's section of the staff website (KAN-20): statistics, the AI a
   - each filter, and clearing them
   - a backwards range
   - loading older entries
+- `ApprovalsPage.tsx`: `/admin/approvals` (KAN-59). Doctors' requests for a service, as Waiting, Approved and Rejected tabs. Each shows the service, the reason, the doctor, the department and when; never the patient. **Approve** (optional comment) or **Reject** (a comment is required), each confirmed in a dialog.
+- `ApprovalsPage.test.tsx`: approving, rejecting only with a reason, and the decided tab.
 - `ConfirmDialog.tsx`: the "are you sure" dialog for deactivating, reactivating and removing. It stays open with the server's reason if the change is refused.
 
-The KAN-6 worktree also contains an additional assistant screen at `/admin-chatbot`
-that calls the same Core chatbot endpoint. The primary admin assistant is
-`ChatPage.tsx` at `/admin/assistant`.
+- `AdminPage.tsx`: `/admin-chatbot`, a second, simpler assistant screen from KAN-6 that calls the same chatbot endpoint, outside the admin frame. The main admin assistant is `ChatPage.tsx` at `/admin/assistant`.
+- `AdminPage.test.tsx`: asking that screen a question and showing its answer and sources.

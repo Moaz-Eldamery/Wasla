@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { publishEvent } from '../../events/outbox.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import type { TestStatus } from '../../generated/prisma/enums.js';
 import { ApiError, notFound } from '../../shared/api-error.js';
@@ -85,6 +86,7 @@ export class ClinicalService {
         },
         select: testOrderSelect,
       });
+      await publishEvent(tx, { type: 'test.changed', testId: test.id });
       await this.record(caller, 'test.order', test.id, tx);
       return toTestView(test);
     });
@@ -143,6 +145,7 @@ export class ClinicalService {
         data: { status: 'IN_PROGRESS', startedAt: new Date() },
         select: testOrderSelect,
       });
+      await publishEvent(tx, { type: 'test.changed', testId: testId });
       await this.record(caller, 'test.start', testId, tx);
       return toTestView(updated);
     });
@@ -213,6 +216,7 @@ export class ClinicalService {
           data: { status: 'AWAITING_REVIEW', ...urgency },
           select: testOrderSelect,
         });
+        await publishEvent(tx, { type: 'test.changed', testId: testId });
         await this.record(caller, 'result.upload', testId, tx);
         return toTestView(updated);
       });
@@ -249,6 +253,7 @@ export class ClinicalService {
         },
         select: testOrderSelect,
       });
+      await publishEvent(tx, { type: 'test.changed', testId: testId });
       await this.record(caller, 'result.release', testId, tx);
       return toTestView(updated);
     });

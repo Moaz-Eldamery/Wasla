@@ -89,7 +89,8 @@
     "youAreNext": "أنت التالي!",
     "waitEstimate": "الانتظار حوالي {{minutes}} دقيقة (تقدير، وقد يتغير)",
     "whatToDoLabel": "ماذا تفعل",
-    "whereToGoLabel": "إلى أين تتجه"
+    "whereToGoLabel": "إلى أين تتجه",
+    "moved": "تم نقل زيارتك إلى هذا الموعد: {{reason}}"
   },
   "results": {
     "tabTitle": "النتائج",

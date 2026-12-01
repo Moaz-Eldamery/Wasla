@@ -9,6 +9,7 @@ import { NotAllowed } from './components/NotAllowed.tsx'
 import type { StaffRole } from './lib/api.ts'
 import { LoginPage } from './LoginPage.tsx'
 import { AdminLayout } from './pages/admin/AdminLayout.tsx'
+import { ApprovalsPage } from './pages/admin/ApprovalsPage.tsx'
 import { AuditPage } from './pages/admin/AuditPage.tsx'
 import { ChatPage } from './pages/admin/ChatPage.tsx'
 import { HospitalPage } from './pages/admin/HospitalPage.tsx'
@@ -16,6 +17,8 @@ import { StaffPage } from './pages/admin/StaffPage.tsx'
 import { StatisticsPage } from './pages/admin/StatisticsPage.tsx'
 import { LabPage } from './pages/lab/LabPage.tsx'
 import { DoctorPage } from './pages/physician/DoctorPage.tsx'
+import { AbsencesPage } from './pages/receptionist/AbsencesPage.tsx'
+import { ReferralsPage } from './pages/receptionist/ReferralsPage.tsx'
 import { SchedulePage } from './pages/receptionist/SchedulePage.tsx'
 import { TodayPage } from './pages/receptionist/TodayPage.tsx'
 import { AdminPage } from './pages/admin/AdminPage.tsx'
@@ -86,6 +89,22 @@ export default function App() {
         }
       />
       <Route
+        path="/reception/absences"
+        element={
+          <RequireRole role="RECEPTIONIST">
+            <AbsencesPage />
+          </RequireRole>
+        }
+      />
+      <Route
+        path="/reception/referrals"
+        element={
+          <RequireRole role="RECEPTIONIST">
+            <ReferralsPage />
+          </RequireRole>
+        }
+      />
+      <Route
         path="/doctor"
         element={
           <RequireRole role="DOCTOR">
@@ -115,6 +134,7 @@ export default function App() {
         <Route path="staff" element={<StaffPage />} />
         <Route path="hospital" element={<HospitalPage />} />
         <Route path="audit" element={<AuditPage />} />
+        <Route path="approvals" element={<ApprovalsPage />} />
         <Route path="*" element={<Navigate to="statistics" replace />} />
       </Route>
       <Route

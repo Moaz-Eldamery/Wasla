@@ -40,7 +40,9 @@ function setup() {
     },
     appointment: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     followUpRequest: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    referral: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     $executeRaw: vi.fn().mockResolvedValue(1),
+    outboxEvent: { create: vi.fn().mockResolvedValue({}) },
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };

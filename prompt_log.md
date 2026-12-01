@@ -1,5 +1,5 @@
 ## 2026-12-01 11:43 +0200 · NourElghaly
-Changes: (pending)
+Changes: 2026-12-01 11:45
 
 > can you push all my changes and see if you can maange all conflicts when pushing to main? make sure to pull and see if any branches are not mereged yet
 
@@ -62,6 +62,94 @@ Changes: none
 Changes: none
 
 > do you have the jira mcp server open? https://nourelghaly-csce3701.atlassian.net/jira/software/projects/KAN/boards/2?filter=&groupBy=none
+## 2026-12-01 08:32 +0200 · Moaz Mohamed
+Changes: 2026-12-01 08:38
+
+> [Image #2] i dont think this is safe to merge
+
+## 2026-12-01 08:22 +0200 · Moaz Mohamed
+Changes: none
+
+> wait (KAN-54, 57, 58, 59, 60) are not yet merged?
+
+## 2026-12-01 08:21 +0200 · Moaz Mohamed
+Changes: none
+
+> I am talking for the staff dashboard
+
+## 2026-12-01 08:20 +0200 · Moaz Mohamed
+Changes: none
+
+> are there any other KAN for the yet to be done excluding AI or we are good?
+
+## 2026-11-30 23:27 +0200 · Moaz Mohamed
+Changes: none
+
+> what other tasks are left for the dashboards
+
+## 2026-11-30 22:24 +0200 · Moaz Mohamed
+Changes: 2026-11-30 22:40, 2026-11-30 22:53, 2026-11-30 23:01, 2026-11-30 23:10, 2026-11-30 23:22
+
+> nvm claude continue the tasks you were doing as we agreed on before. dont forget to update teh jira as well
+## 2026-12-01 06:04 +0200 · Youssef Salem
+Changes: 2026-12-01 06:04, 2026-12-01 06:09
+
+> do 34 first
+
+## 2026-12-01 00:37 +0200 · Youssef Salem
+Changes: none
+
+> PUSH
+
+## 2026-12-01 00:32 +0200 · Youssef Salem
+Changes: 2026-12-01 00:34
+
+> HOW DID YOU CHECKED THE PROGRAM IS SECURED, SCANNING THE CODE ONLY IS NOT ENOUGH MAKE TEST CASES AND SEE HOW IT BEHAVES
+
+## 2026-11-30 23:43 +0200 · Youssef Salem
+Changes: 2026-11-30 23:45
+
+> DO TASK 35 WITH CLEAR SUMMARY FOR WHAT YOU DONE
+
+## 2026-11-30 23:40 +0200 · Youssef Salem
+Changes: none
+
+> keeep working on this branch
+
+## 2026-11-30 23:35 +0200 · Youssef Salem
+Changes: none
+
+> why to open pr ?
+
+## 2026-11-30 23:19 +0200 · Youssef Salem
+Changes: 2026-11-30 23:26
+
+> lets start by 34
+
+## 2026-11-30 22:11 +0200 · Moaz Mohamed
+Changes: none
+
+> after you finish the current KAN you are working on, please unassign any KAN that is not yet done on the jira board
+
+## 2026-11-30 22:06 +0200 · Moaz Mohamed
+Changes: 2026-11-30 22:10
+
+> finish the current KAN you are working on and then stop ok there a slight change in plans
+
+## 2026-11-30 21:32 +0200 · Moaz Mohamed
+Changes: none
+
+> for each of those create a commit and after you finish all of them create a pull request that i will approve. also do not forget to update the jira dashboard
+
+## 2026-11-30 21:31 +0200 · Moaz Mohamed
+Changes: 2026-11-30 21:56, 2026-11-30 22:10
+
+> start working on KAN-41, KAN-27, KAN-57 up to KAN-60 and KAN-54
+
+## 2026-11-30 21:28 +0200 · Moaz Mohamed
+Changes: none
+
+> what other dashboard KAN are left
 
 ## 2026-11-30 15:36 +0200 · Moaz Mohamed
 Changes: 2026-11-30 15:36

@@ -51,6 +51,9 @@ export interface AppointmentView {
   cancelReason: string | null;
   /** Why the receptionist marked a no-show (KAN-26); null otherwise. */
   noShowReason: string | null;
+  /** When staff moved it to another slot because its doctor is away (KAN-54), and why; null otherwise. */
+  rescheduledAt: Date | null;
+  rescheduleReason: string | null;
 }
 
 export const slotSelect = {
@@ -71,6 +74,8 @@ export const appointmentSelect = {
   completedAt: true,
   cancelReason: true,
   noShowReason: true,
+  rescheduledAt: true,
+  rescheduleReason: true,
   patient: { select: { id: true, name: true } },
   slot: {
     select: {
@@ -114,5 +119,7 @@ export function toAppointmentView(a: AppointmentRow): AppointmentView {
     completedAt: a.completedAt,
     cancelReason: a.cancelReason ?? null,
     noShowReason: a.noShowReason ?? null,
+    rescheduledAt: a.rescheduledAt ?? null,
+    rescheduleReason: a.rescheduleReason ?? null,
   };
 }

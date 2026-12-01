@@ -34,6 +34,26 @@ export type WalkInTicket = Schemas['WalkInTicket']
 export type FollowUp = Schemas['FollowUp']
 export type FollowUpRequest = Schemas['FollowUpRequest']
 export type DoctorToDo = Schemas['DoctorToDo']
+export type DocumentKind = Schemas['DocumentKind']
+export type DocumentTemplate = Schemas['DocumentTemplate']
+export type DocumentTemplateRequest = Schemas['DocumentTemplateRequest']
+export type IssuedDocument = Schemas['IssuedDocument']
+export type IssueDocumentRequest = Schemas['IssueDocumentRequest']
+export type Referral = Schemas['Referral']
+export type ReferralStatus = Schemas['ReferralStatus']
+export type VisitReferrals = Schemas['VisitReferrals']
+export type ReferralRequest = Schemas['ReferralRequest']
+export type ServiceApproval = Schemas['ServiceApproval']
+export type ApprovalStatus = Schemas['ApprovalStatus']
+export type ApprovalRequest = Schemas['ApprovalRequest']
+export type ApprovalDecision = Schemas['ApprovalDecision']
+export type AppointmentSeries = Schemas['AppointmentSeries']
+export type SeriesBooking = Schemas['SeriesBooking']
+export type SeriesRequest = Schemas['SeriesRequest']
+export type DoctorAbsence = Schemas['DoctorAbsence']
+export type ClinicAbsences = Schemas['ClinicAbsences']
+export type AbsenceRequest = Schemas['AbsenceRequest']
+export type SlotSuggestion = Schemas['SlotSuggestion']
 
 // Admin screens: staff (auth service), hospital setup, statistics and the audit log (core).
 export type StaffMember = Schemas['StaffMember']
@@ -291,6 +311,110 @@ export async function getFollowUp(appointmentId: string): Promise<FollowUp | nul
 /** Asks the patient to come back in about `weeks` weeks; changes the request while it is still pending. */
 export function requestFollowUp(appointmentId: string, body: FollowUpRequest): Promise<FollowUp> {
   return request(`/appointments/${encodeURIComponent(appointmentId)}/follow-up`, { method: 'PUT', body })
+}
+
+// ---- doctor away (KAN-54)
+
+/** Absences of the clinic's doctors that aren't over, and the bookings to move with suggested slots. */
+export function getClinicAbsences(clinicId: string): Promise<ClinicAbsences> {
+  return request(`/clinics/${encodeURIComponent(clinicId)}/absences`)
+}
+
+export function markDoctorAway(clinicId: string, body: AbsenceRequest): Promise<{ absence: DoctorAbsence; blocked: number }> {
+  return request(`/clinics/${encodeURIComponent(clinicId)}/absences`, { method: 'POST', body })
+}
+
+/** Moves a booking whose doctor is away to another free slot of the department. */
+export function reassignAppointment(appointmentId: string, slotId: string): Promise<Appointment> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/reassign`, { method: 'POST', body: { slotId } })
+}
+
+// ---- repeating visits (KAN-60)
+
+/** The series booked from this visit, newest first. */
+export function listVisitSeries(appointmentId: string): Promise<AppointmentSeries[]> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/series`)
+}
+
+/** Books a visit every N weeks, K times, with the same doctor; days with nothing free come back in `skipped`. */
+export function bookSeries(appointmentId: string, body: SeriesRequest): Promise<SeriesBooking> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/series`, { method: 'POST', body })
+}
+
+export function cancelSeries(seriesId: string, reason: string): Promise<AppointmentSeries> {
+  return request(`/series/${encodeURIComponent(seriesId)}/cancel`, { method: 'POST', body: { reason } })
+}
+
+// ---- service approvals (KAN-59)
+
+/** A visit's approval requests, for its own doctor. */
+export function getVisitApprovals(appointmentId: string): Promise<ServiceApproval[]> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/approvals`)
+}
+
+export function requestApproval(appointmentId: string, body: ApprovalRequest): Promise<ServiceApproval> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/approvals`, { method: 'POST', body })
+}
+
+/** For admins: requests with this status (pending by default). Never names the patient. */
+export function listApprovals(status: ApprovalStatus = 'PENDING'): Promise<ServiceApproval[]> {
+  return request('/admin/approvals', { query: { status } })
+}
+
+export function decideApproval(approvalId: string, body: ApprovalDecision): Promise<ServiceApproval> {
+  return request(`/admin/approvals/${encodeURIComponent(approvalId)}/decision`, { method: 'POST', body })
+}
+
+// ---- referrals (KAN-58)
+
+/** For the visit's own doctor: referrals made in it, and the one it was booked for. */
+export function getVisitReferrals(appointmentId: string): Promise<VisitReferrals> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/referrals`)
+}
+
+export function createReferral(appointmentId: string, body: ReferralRequest): Promise<Referral> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/referrals`, { method: 'POST', body })
+}
+
+export function cancelReferral(referralId: string): Promise<Referral> {
+  return request(`/referrals/${encodeURIComponent(referralId)}/cancel`, { method: 'POST' })
+}
+
+/** Pending referrals to the receptionist's departments, without the reason. */
+export function listPendingReferrals(): Promise<Referral[]> {
+  return request('/referrals')
+}
+
+export function bookReferral(referralId: string, slotId: string): Promise<Appointment> {
+  return request(`/referrals/${encodeURIComponent(referralId)}/book`, { method: 'POST', body: { slotId } })
+}
+
+// ---- documents (KAN-57)
+
+/** The calling doctor's own templates. */
+export function listDocumentTemplates(): Promise<DocumentTemplate[]> {
+  return request('/doctors/me/document-templates')
+}
+
+export function createDocumentTemplate(body: DocumentTemplateRequest): Promise<DocumentTemplate> {
+  return request('/doctors/me/document-templates', { method: 'POST', body })
+}
+
+export function updateDocumentTemplate(templateId: string, body: DocumentTemplateRequest): Promise<DocumentTemplate> {
+  return request(`/doctors/me/document-templates/${encodeURIComponent(templateId)}`, { method: 'PUT', body })
+}
+
+export function deleteDocumentTemplate(templateId: string): Promise<void> {
+  return request(`/doctors/me/document-templates/${encodeURIComponent(templateId)}`, { method: 'DELETE' })
+}
+
+/** The documents issued in a visit, newest first. */
+export function listVisitDocuments(appointmentId: string): Promise<IssuedDocument[]> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/documents`)
+}
+
+export function issueVisitDocument(appointmentId: string, body: IssueDocumentRequest): Promise<IssuedDocument> {
+  return request(`/appointments/${encodeURIComponent(appointmentId)}/documents`, { method: 'POST', body })
 }
 
 /** The latest notes, or null when none have been written yet (the API answers 404). */

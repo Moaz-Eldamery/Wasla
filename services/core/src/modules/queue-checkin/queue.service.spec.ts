@@ -44,7 +44,9 @@ function setup() {
     },
     staffClinic: { findUnique: vi.fn().mockResolvedValue({ clinicId: CLINIC }) },
     followUpRequest: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    referral: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     $executeRaw: vi.fn().mockResolvedValue(1),
+    outboxEvent: { create: vi.fn().mockResolvedValue({}) },
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
@@ -85,6 +87,10 @@ describe('QueueService.checkIn', () => {
       expect.objectContaining({ action: 'appointment.check_in', outcome: 'SUCCESS' }),
       prisma,
     );
+    // Open screens hear about it (KAN-27), from the same transaction.
+    expect(prisma.outboxEvent.create).toHaveBeenCalledWith({
+      data: { type: 'appointment.changed', payload: { appointmentId: APPT } },
+    });
   });
 
   it('still checks in a patient who arrives after their slot ended that day', async () => {

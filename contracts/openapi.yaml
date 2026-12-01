@@ -51,6 +51,11 @@ tags:
   - name: Schedules
   - name: Walk-ins
   - name: Follow-ups
+  - name: Documents
+  - name: Referrals
+  - name: Approvals
+  - name: Series
+  - name: Absences
   - name: Queue
   - name: Journey
   - name: Visit notes
@@ -1437,6 +1442,604 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FollowUp'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /doctors/me/document-templates:
+    get:
+      tags: [Documents]
+      summary: The calling doctor's document templates
+      description: Only the doctor's own templates (KAN-57), by kind, then title.
+      operationId: listDocumentTemplates
+      x-service: core
+      x-roles: [DOCTOR]
+      responses:
+        '200':
+          description: The templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Documents]
+      summary: Add a template
+      description: A reusable prescription, medical report or sick note for the calling doctor only. Audited.
+      operationId: createDocumentTemplate
+      x-service: core
+      x-roles: [DOCTOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentTemplateRequest'
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /doctors/me/document-templates/{templateId}:
+    parameters:
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      tags: [Documents]
+      summary: Change a template
+      description: Only the doctor's own; another doctor's template is `404`. Documents already issued from it don't change.
+      operationId: updateDocumentTemplate
+      x-service: core
+      x-roles: [DOCTOR]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentTemplateRequest'
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentTemplate'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [Documents]
+      summary: Delete a template
+      description: Only the doctor's own. Documents already issued from it keep their text.
+      operationId: deleteDocumentTemplate
+      x-service: core
+      x-roles: [DOCTOR]
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /appointments/{appointmentId}/documents:
+    get:
+      tags: [Documents]
+      summary: The documents issued in a visit
+      description: Only the visit's own doctor, newest first.
+      operationId: listVisitDocuments
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: The documents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/IssuedDocument'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Documents]
+      summary: Issue a document
+      description: |
+        Saves the finished text on the visit (KAN-57), usually started from one of the doctor's templates.
+        Only the visit's own doctor, once the visit is `IN_CONSULTATION` or `COMPLETED`. An issued document
+        is never changed or deleted. Audited (without the text).
+      operationId: issueVisitDocument
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssueDocumentRequest'
+      responses:
+        '201':
+          description: Issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedDocument'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /appointments/{appointmentId}/referrals:
+    get:
+      tags: [Referrals]
+      summary: A visit's referrals
+      description: |
+        For the visit's own doctor (KAN-58): the referrals made in this visit, and the referral this
+        visit was booked for (with the referring doctor's reason), if any.
+      operationId: getVisitReferrals
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: The visit's referrals
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitReferrals'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Referrals]
+      summary: Refer the patient to another department
+      description: |
+        Only the visit's own doctor, once the visit is `IN_CONSULTATION` or `COMPLETED`. The department must be
+        another active clinical one. Pending until a receptionist of that department books a visit for it.
+      operationId: createReferral
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReferralRequest'
+      responses:
+        '201':
+          description: Referred
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Referral'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /referrals:
+    get:
+      tags: [Referrals]
+      summary: Referrals to book
+      description: |
+        Pending referrals to the departments of the calling receptionist's clinics, oldest first.
+        `reason` is always null here: receptionists see no medical details.
+      operationId: listPendingReferrals
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      responses:
+        '200':
+          description: Pending referrals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Referral'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /referrals/{referralId}/book:
+    parameters:
+      - name: referralId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Referrals]
+      summary: Book the referred patient a visit
+      description: |
+        A receptionist of the slot's clinic books one of the referred department's free future slots for the
+        patient. The referral becomes `BOOKED`. If staff later cancel that slot, or the patient is a no-show,
+        the referral is pending again. `409 SLOT_TAKEN` when someone else booked the slot first.
+      operationId: bookReferral
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slotId]
+              properties:
+                slotId:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Booked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /referrals/{referralId}/cancel:
+    parameters:
+      - name: referralId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      tags: [Referrals]
+      summary: Cancel a referral
+      description: Only the referring doctor, while nothing is booked for it.
+      operationId: cancelReferral
+      x-service: core
+      x-roles: [DOCTOR]
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Referral'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /appointments/{appointmentId}/approvals:
+    get:
+      tags: [Approvals]
+      summary: A visit's service approval requests
+      description: The visit's own doctor (KAN-59), newest first, with each decision.
+      operationId: getVisitApprovals
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: The requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceApproval'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Approvals]
+      summary: Ask for approval of a service
+      description: |
+        The visit's own doctor, once the visit is `IN_CONSULTATION` or `COMPLETED`. Admins review it, so the
+        service and reason must not hold clinical notes. Admins never see who the patient is.
+      operationId: requestApproval
+      x-service: core
+      x-roles: [DOCTOR]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalRequest'
+      responses:
+        '201':
+          description: Asked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceApproval'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /appointments/{appointmentId}/series:
+    get:
+      tags: [Series]
+      summary: Repeating visits booked from a visit
+      description: For a receptionist of the visit's clinic (KAN-60), newest first.
+      operationId: listVisitSeries
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      responses:
+        '200':
+          description: The series
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AppointmentSeries'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Series]
+      summary: Book repeating follow-up visits
+      description: |
+        A receptionist of the visit's clinic books a visit every `everyWeeks` weeks after this one, `visits` times,
+        with the same doctor in the same clinic. Each is the free slot that day closest to this visit's time of day.
+        Days with no free slot are skipped and listed in `skipped`; when no day has one, nothing is booked
+        (`409 SLOT_UNAVAILABLE`). Not from a cancelled or no-show visit. Each visit is a normal appointment.
+      operationId: bookSeries
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SeriesRequest'
+      responses:
+        '201':
+          description: Booked
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SeriesBooking'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /series/{seriesId}/cancel:
+    post:
+      tags: [Series]
+      summary: Cancel a whole series
+      description: |
+        Cancels each of the series' visits that is still `BOOKED` and hasn't started, with the reason (the patient
+        sees it). Visits that took place or are under way stay as they are.
+      operationId: cancelSeries
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - name: seriesId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonRequest'
+      responses:
+        '200':
+          description: Cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppointmentSeries'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
+  /clinics/{clinicId}/absences:
+    get:
+      tags: [Absences]
+      summary: Doctors away, and the bookings to move
+      description: |
+        For a receptionist of the clinic (KAN-54): absences of the clinic's doctors that aren't over, and the clinic's
+        future `BOOKED` visits in them, each with suggested free slots in the receptionist's clinics of the same
+        department: up to 3 of other doctors within a week, closest to the visit's time, then up to 2 of the same
+        doctor after the absence.
+      operationId: getClinicAbsences
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+      responses:
+        '200':
+          description: Absences and bookings to move
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClinicAbsences'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      tags: [Absences]
+      summary: Mark a doctor away
+      description: |
+        One of the clinic's active doctors, from `from` to `to` (Cairo days, both included, starting today or later,
+        at most 60 days), with a reason. The doctor's free future slots in those days are blocked in every clinic,
+        with the reason. Bookings already in those days stay until a receptionist moves them.
+      operationId: markDoctorAway
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/ClinicId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AbsenceRequest'
+      responses:
+        '201':
+          description: Recorded
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [absence, blocked]
+                properties:
+                  absence:
+                    $ref: '#/components/schemas/DoctorAbsence'
+                  blocked:
+                    type: integer
+                    description: How many free slots were blocked
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /appointments/{appointmentId}/reassign:
+    post:
+      tags: [Absences]
+      summary: Move a booking whose doctor is away
+      description: |
+        A receptionist of the booking's clinic moves a future `BOOKED` visit, whose doctor is away that day, to a free
+        future slot of the same department in one of their clinics. The visit keeps its ID; `rescheduledAt` and
+        `rescheduleReason` (the absence's reason) are set, and the patient sees them. A follow-up linked to it is
+        unlinked if the doctor changes.
+      operationId: reassignAppointment
+      x-service: core
+      x-roles: [RECEPTIONIST]
+      parameters:
+        - $ref: '#/components/parameters/AppointmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slotId]
+              properties:
+                slotId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Moved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Appointment'
         '400':
           $ref: '#/components/responses/ValidationError'
         '401':
@@ -2851,6 +3454,76 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /admin/approvals:
+    get:
+      tags: [Approvals]
+      summary: Service approval requests
+      description: |
+        For admins (KAN-59). `PENDING` (the default) oldest first; `APPROVED` or `REJECTED` newest decision first;
+        at most 200. No patient is named.
+      operationId: listApprovals
+      x-service: core
+      x-roles: [ADMIN]
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: '#/components/schemas/ApprovalStatus'
+      responses:
+        '200':
+          description: The requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ServiceApproval'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/approvals/{approvalId}/decision:
+    post:
+      tags: [Approvals]
+      summary: Approve or reject a request
+      description: Only while it is pending; a rejection needs a comment. Audited.
+      operationId: decideApproval
+      x-service: core
+      x-roles: [ADMIN]
+      parameters:
+        - name: approvalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecision'
+      responses:
+        '200':
+          description: Decided
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceApproval'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/InvalidTransition'
+
   /admin/audit-log:
     get:
       tags:
@@ -3433,6 +4106,13 @@ components:
         noShowReason:
           type: [string, 'null']
           description: Why the receptionist marked it as a no-show. Null otherwise.
+        rescheduledAt:
+          type: [string, 'null']
+          format: date-time
+          description: When staff moved it to another slot because its doctor is away (KAN-54). Null otherwise.
+        rescheduleReason:
+          type: [string, 'null']
+          description: Why it was moved (the absence's reason); the patient sees it with the new time.
 
     # ---- schedules
     SlotStatus:
@@ -3607,6 +4287,425 @@ components:
           description: Place in the doctor's line in this clinic; 1 is next
         peopleAhead:
           type: integer
+
+    # ---- doctor absences (KAN-54)
+    AbsenceRequest:
+      type: object
+      required: [doctorId, from, to, reason]
+      properties:
+        doctorId:
+          type: string
+          format: uuid
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 300
+          description: Shown to each patient whose visit is moved
+    DoctorAbsence:
+      type: object
+      required: [id, doctor, from, to, reason, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        doctor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    SlotSuggestion:
+      type: object
+      required: [slotId, startsAt, doctor, clinic, kind]
+      properties:
+        slotId:
+          type: string
+          format: uuid
+        startsAt:
+          type: string
+          format: date-time
+        doctor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        clinic:
+          $ref: '#/components/schemas/Clinic'
+        kind:
+          type: string
+          enum: [OTHER_DOCTOR, SAME_DOCTOR_LATER]
+    ClinicAbsences:
+      type: object
+      required: [absences, toMove]
+      properties:
+        absences:
+          type: array
+          items:
+            $ref: '#/components/schemas/DoctorAbsence'
+        toMove:
+          type: array
+          items:
+            type: object
+            required: [appointment, absenceId, reason, suggestions]
+            properties:
+              appointment:
+                $ref: '#/components/schemas/Appointment'
+              absenceId:
+                type: string
+                format: uuid
+              reason:
+                type: string
+              suggestions:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SlotSuggestion'
+
+    # ---- repeating visits (KAN-60)
+    SeriesRequest:
+      type: object
+      required: [everyWeeks, visits]
+      properties:
+        everyWeeks:
+          type: integer
+          minimum: 1
+          maximum: 52
+        visits:
+          type: integer
+          minimum: 2
+          maximum: 12
+    AppointmentSeries:
+      type: object
+      required: [id, sourceAppointmentId, everyWeeks, visits, doctor, clinicId, createdAt, cancelledAt, cancelReason, appointments]
+      properties:
+        id:
+          type: string
+          format: uuid
+        sourceAppointmentId:
+          type: string
+          format: uuid
+        everyWeeks:
+          type: integer
+        visits:
+          type: integer
+          description: How many visits were asked for
+        doctor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        clinicId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        cancelledAt:
+          type: [string, 'null']
+          format: date-time
+        cancelReason:
+          type: [string, 'null']
+        appointments:
+          type: array
+          description: The visits booked in it, earliest first
+          items:
+            type: object
+            required: [id, startsAt, status]
+            properties:
+              id:
+                type: string
+                format: uuid
+              startsAt:
+                type: string
+                format: date-time
+              status:
+                $ref: '#/components/schemas/AppointmentStatus'
+    SeriesBooking:
+      type: object
+      required: [series, skipped]
+      properties:
+        series:
+          $ref: '#/components/schemas/AppointmentSeries'
+        skipped:
+          type: array
+          description: Cairo days with no free slot, so no visit
+          items:
+            type: string
+            format: date
+
+    # ---- service approvals (KAN-59)
+    ApprovalStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED]
+    ApprovalRequest:
+      type: object
+      required: [service, reason]
+      properties:
+        service:
+          type: string
+          minLength: 1
+          maxLength: 200
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: Read by admins; no clinical notes
+    ApprovalDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [APPROVED, REJECTED]
+        comment:
+          type: string
+          maxLength: 500
+          description: Required when rejecting
+    ServiceApproval:
+      type: object
+      required: [id, appointmentId, service, reason, status, doctor, department, createdAt, decidedBy, decidedAt, decisionComment]
+      description: Never names the patient, since admins see it.
+      properties:
+        id:
+          type: string
+          format: uuid
+        appointmentId:
+          type: string
+          format: uuid
+        service:
+          type: string
+        reason:
+          type: string
+        status:
+          $ref: '#/components/schemas/ApprovalStatus'
+        doctor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        department:
+          $ref: '#/components/schemas/LocalizedText'
+        createdAt:
+          type: string
+          format: date-time
+        decidedBy:
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+        decidedAt:
+          type: [string, 'null']
+          format: date-time
+        decisionComment:
+          type: [string, 'null']
+
+    # ---- referrals (KAN-58)
+    ReferralRequest:
+      type: object
+      required: [departmentId, reason]
+      properties:
+        departmentId:
+          type: string
+          format: uuid
+          description: Another active clinical department
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: For the receiving doctor; receptionists never see it
+    ReferralStatus:
+      type: string
+      enum: [PENDING, BOOKED, COMPLETED, CANCELLED]
+      description: Worked out from the referral and the visit booked for it
+    Referral:
+      type: object
+      required: [id, appointmentId, patient, fromDoctor, fromDepartment, toDepartment, reason, status, createdAt, bookedAppointment]
+      properties:
+        id:
+          type: string
+          format: uuid
+        appointmentId:
+          type: string
+          format: uuid
+          description: The visit the referral was made in
+        patient:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        fromDoctor:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        fromDepartment:
+          $ref: '#/components/schemas/LocalizedText'
+        toDepartment:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              $ref: '#/components/schemas/LocalizedText'
+        reason:
+          type: [string, 'null']
+          description: Null for receptionists
+        status:
+          $ref: '#/components/schemas/ReferralStatus'
+        createdAt:
+          type: string
+          format: date-time
+        bookedAppointment:
+          description: The visit booked for it; null while pending or cancelled
+          oneOf:
+            - type: 'null'
+            - type: object
+              required: [id, startsAt, doctorName]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                startsAt:
+                  type: string
+                  format: date-time
+                doctorName:
+                  type: string
+    VisitReferrals:
+      type: object
+      required: [made, bookedFor]
+      properties:
+        made:
+          type: array
+          items:
+            $ref: '#/components/schemas/Referral'
+        bookedFor:
+          description: The referral this visit was booked for, with its reason
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/Referral'
+
+    # ---- documents (KAN-57)
+    DocumentKind:
+      type: string
+      enum: [PRESCRIPTION, MEDICAL_REPORT, SICK_NOTE]
+    DocumentTemplateRequest:
+      type: object
+      required: [kind, title, body]
+      properties:
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          minLength: 1
+          maxLength: 10000
+    DocumentTemplate:
+      type: object
+      required: [id, kind, title, body, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        title:
+          type: string
+        body:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    IssueDocumentRequest:
+      allOf:
+        - $ref: '#/components/schemas/DocumentTemplateRequest'
+        - type: object
+          properties:
+            templateId:
+              type: string
+              format: uuid
+              description: The template it started from; must be one of the doctor's own
+    IssuedDocument:
+      type: object
+      required: [id, appointmentId, kind, title, body, templateId, issuedBy, issuedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        appointmentId:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/DocumentKind'
+        title:
+          type: string
+        body:
+          type: string
+        templateId:
+          type: [string, 'null']
+          format: uuid
+          description: Null if typed from scratch, or if its template was deleted since
+        issuedBy:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        issuedAt:
+          type: string
+          format: date-time
 
     # ---- follow-ups and the doctor's to-do list
     FollowUpRequest:
@@ -4454,6 +5553,14 @@ components:
         - CLINIC_STAFF_CHANGED
         - SCHEDULE_CHANGED
         - FOLLOW_UP_REQUESTED
+        - DOCUMENT_ISSUED
+        - TEMPLATE_CHANGED
+        - REFERRAL_CHANGED
+        - APPROVAL_REQUESTED
+        - APPROVAL_DECIDED
+        - SERIES_CHANGED
+        - DOCTOR_AWAY
+        - APPOINTMENT_MOVED
         - OTHER
       description: What happened, grouped from the dotted names the services store (`auth.login`,
         `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record

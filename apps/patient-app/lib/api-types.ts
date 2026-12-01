@@ -780,6 +780,300 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/doctors/me/document-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The calling doctor's document templates
+         * @description Only the doctor's own templates (KAN-57), by kind, then title.
+         */
+        get: operations["listDocumentTemplates"];
+        put?: never;
+        /**
+         * Add a template
+         * @description A reusable prescription, medical report or sick note for the calling doctor only. Audited.
+         */
+        post: operations["createDocumentTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/doctors/me/document-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a template
+         * @description Only the doctor's own; another doctor's template is `404`. Documents already issued from it don't change.
+         */
+        put: operations["updateDocumentTemplate"];
+        post?: never;
+        /**
+         * Delete a template
+         * @description Only the doctor's own. Documents already issued from it keep their text.
+         */
+        delete: operations["deleteDocumentTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{appointmentId}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The documents issued in a visit
+         * @description Only the visit's own doctor, newest first.
+         */
+        get: operations["listVisitDocuments"];
+        put?: never;
+        /**
+         * Issue a document
+         * @description Saves the finished text on the visit (KAN-57), usually started from one of the doctor's templates.
+         *     Only the visit's own doctor, once the visit is `IN_CONSULTATION` or `COMPLETED`. An issued document
+         *     is never changed or deleted. Audited (without the text).
+         */
+        post: operations["issueVisitDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{appointmentId}/referrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A visit's referrals
+         * @description For the visit's own doctor (KAN-58): the referrals made in this visit, and the referral this
+         *     visit was booked for (with the referring doctor's reason), if any.
+         */
+        get: operations["getVisitReferrals"];
+        put?: never;
+        /**
+         * Refer the patient to another department
+         * @description Only the visit's own doctor, once the visit is `IN_CONSULTATION` or `COMPLETED`. The department must be
+         *     another active clinical one. Pending until a receptionist of that department books a visit for it.
+         */
+        post: operations["createReferral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/referrals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Referrals to book
+         * @description Pending referrals to the departments of the calling receptionist's clinics, oldest first.
+         *     `reason` is always null here: receptionists see no medical details.
+         */
+        get: operations["listPendingReferrals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/referrals/{referralId}/book": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referralId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Book the referred patient a visit
+         * @description A receptionist of the slot's clinic books one of the referred department's free future slots for the
+         *     patient. The referral becomes `BOOKED`. If staff later cancel that slot, or the patient is a no-show,
+         *     the referral is pending again. `409 SLOT_TAKEN` when someone else booked the slot first.
+         */
+        post: operations["bookReferral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/referrals/{referralId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referralId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a referral
+         * @description Only the referring doctor, while nothing is booked for it.
+         */
+        post: operations["cancelReferral"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{appointmentId}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A visit's service approval requests
+         * @description The visit's own doctor (KAN-59), newest first, with each decision.
+         */
+        get: operations["getVisitApprovals"];
+        put?: never;
+        /**
+         * Ask for approval of a service
+         * @description The visit's own doctor, once the visit is `IN_CONSULTATION` or `COMPLETED`. Admins review it, so the
+         *     service and reason must not hold clinical notes. Admins never see who the patient is.
+         */
+        post: operations["requestApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{appointmentId}/series": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Repeating visits booked from a visit
+         * @description For a receptionist of the visit's clinic (KAN-60), newest first.
+         */
+        get: operations["listVisitSeries"];
+        put?: never;
+        /**
+         * Book repeating follow-up visits
+         * @description A receptionist of the visit's clinic books a visit every `everyWeeks` weeks after this one, `visits` times,
+         *     with the same doctor in the same clinic. Each is the free slot that day closest to this visit's time of day.
+         *     Days with no free slot are skipped and listed in `skipped`; when no day has one, nothing is booked
+         *     (`409 SLOT_UNAVAILABLE`). Not from a cancelled or no-show visit. Each visit is a normal appointment.
+         */
+        post: operations["bookSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/series/{seriesId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a whole series
+         * @description Cancels each of the series' visits that is still `BOOKED` and hasn't started, with the reason (the patient
+         *     sees it). Visits that took place or are under way stay as they are.
+         */
+        post: operations["cancelSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clinics/{clinicId}/absences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Doctors away, and the bookings to move
+         * @description For a receptionist of the clinic (KAN-54): absences of the clinic's doctors that aren't over, and the clinic's
+         *     future `BOOKED` visits in them, each with suggested free slots in the receptionist's clinics of the same
+         *     department: up to 3 of other doctors within a week, closest to the visit's time, then up to 2 of the same
+         *     doctor after the absence.
+         */
+        get: operations["getClinicAbsences"];
+        put?: never;
+        /**
+         * Mark a doctor away
+         * @description One of the clinic's active doctors, from `from` to `to` (Cairo days, both included, starting today or later,
+         *     at most 60 days), with a reason. The doctor's free future slots in those days are blocked in every clinic,
+         *     with the reason. Bookings already in those days stay until a receptionist moves them.
+         */
+        post: operations["markDoctorAway"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{appointmentId}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a booking whose doctor is away
+         * @description A receptionist of the booking's clinic moves a future `BOOKED` visit, whose doctor is away that day, to a free
+         *     future slot of the same department in one of their clinics. The visit keeps its ID; `rescheduledAt` and
+         *     `rescheduleReason` (the absence's reason) are set, and the patient sees them. A follow-up linked to it is
+         *     unlinked if the doctor changes.
+         */
+        post: operations["reassignAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/doctors/me/to-do": {
         parameters: {
             query?: never;
@@ -1339,6 +1633,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Service approval requests
+         * @description For admins (KAN-59). `PENDING` (the default) oldest first; `APPROVED` or `REJECTED` newest decision first;
+         *     at most 200. No patient is named.
+         */
+        get: operations["listApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/approvals/{approvalId}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject a request
+         * @description Only while it is pending; a rejection needs a comment. Audited.
+         */
+        post: operations["decideApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/audit-log": {
         parameters: {
             query?: never;
@@ -1519,6 +1854,13 @@ export interface components {
             cancelReason?: string | null;
             /** @description Why the receptionist marked it as a no-show. Null otherwise. */
             noShowReason?: string | null;
+            /**
+             * Format: date-time
+             * @description When staff moved it to another slot because its doctor is away (KAN-54). Null otherwise.
+             */
+            rescheduledAt?: string | null;
+            /** @description Why it was moved (the absence's reason); the patient sees it with the new time. */
+            rescheduleReason?: string | null;
         };
         /** @enum {string} */
         SlotStatus: "OPEN" | "BLOCKED" | "CANCELLED";
@@ -1606,6 +1948,234 @@ export interface components {
             /** @description Place in the doctor's line in this clinic; 1 is next */
             queueNumber: number;
             peopleAhead: number;
+        };
+        AbsenceRequest: {
+            /** Format: uuid */
+            doctorId: string;
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Shown to each patient whose visit is moved */
+            reason: string;
+        };
+        DoctorAbsence: {
+            /** Format: uuid */
+            id: string;
+            doctor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            reason: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        SlotSuggestion: {
+            /** Format: uuid */
+            slotId: string;
+            /** Format: date-time */
+            startsAt: string;
+            doctor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            clinic: components["schemas"]["Clinic"];
+            /** @enum {string} */
+            kind: "OTHER_DOCTOR" | "SAME_DOCTOR_LATER";
+        };
+        ClinicAbsences: {
+            absences: components["schemas"]["DoctorAbsence"][];
+            toMove: {
+                appointment: components["schemas"]["Appointment"];
+                /** Format: uuid */
+                absenceId: string;
+                reason: string;
+                suggestions: components["schemas"]["SlotSuggestion"][];
+            }[];
+        };
+        SeriesRequest: {
+            everyWeeks: number;
+            visits: number;
+        };
+        AppointmentSeries: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sourceAppointmentId: string;
+            everyWeeks: number;
+            /** @description How many visits were asked for */
+            visits: number;
+            doctor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /** Format: uuid */
+            clinicId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            cancelledAt: string | null;
+            cancelReason: string | null;
+            /** @description The visits booked in it, earliest first */
+            appointments: {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                startsAt: string;
+                status: components["schemas"]["AppointmentStatus"];
+            }[];
+        };
+        SeriesBooking: {
+            series: components["schemas"]["AppointmentSeries"];
+            /** @description Cairo days with no free slot, so no visit */
+            skipped: string[];
+        };
+        /** @enum {string} */
+        ApprovalStatus: "PENDING" | "APPROVED" | "REJECTED";
+        ApprovalRequest: {
+            service: string;
+            /** @description Read by admins; no clinical notes */
+            reason: string;
+        };
+        ApprovalDecision: {
+            /** @enum {string} */
+            decision: "APPROVED" | "REJECTED";
+            /** @description Required when rejecting */
+            comment?: string;
+        };
+        /** @description Never names the patient, since admins see it. */
+        ServiceApproval: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            appointmentId: string;
+            service: string;
+            reason: string;
+            status: components["schemas"]["ApprovalStatus"];
+            doctor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            department: components["schemas"]["LocalizedText"];
+            /** Format: date-time */
+            createdAt: string;
+            decidedBy: null | {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionComment: string | null;
+        };
+        ReferralRequest: {
+            /**
+             * Format: uuid
+             * @description Another active clinical department
+             */
+            departmentId: string;
+            /** @description For the receiving doctor; receptionists never see it */
+            reason: string;
+        };
+        /**
+         * @description Worked out from the referral and the visit booked for it
+         * @enum {string}
+         */
+        ReferralStatus: "PENDING" | "BOOKED" | "COMPLETED" | "CANCELLED";
+        Referral: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The visit the referral was made in
+             */
+            appointmentId: string;
+            patient: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            fromDoctor: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            fromDepartment: components["schemas"]["LocalizedText"];
+            toDepartment: {
+                /** Format: uuid */
+                id: string;
+                name: components["schemas"]["LocalizedText"];
+            };
+            /** @description Null for receptionists */
+            reason: string | null;
+            status: components["schemas"]["ReferralStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The visit booked for it; null while pending or cancelled */
+            bookedAppointment: null | {
+                /** Format: uuid */
+                id: string;
+                /** Format: date-time */
+                startsAt: string;
+                doctorName: string;
+            };
+        };
+        VisitReferrals: {
+            made: components["schemas"]["Referral"][];
+            /** @description The referral this visit was booked for, with its reason */
+            bookedFor: null | components["schemas"]["Referral"];
+        };
+        /** @enum {string} */
+        DocumentKind: "PRESCRIPTION" | "MEDICAL_REPORT" | "SICK_NOTE";
+        DocumentTemplateRequest: {
+            kind: components["schemas"]["DocumentKind"];
+            title: string;
+            body: string;
+        };
+        DocumentTemplate: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["DocumentKind"];
+            title: string;
+            body: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        IssueDocumentRequest: components["schemas"]["DocumentTemplateRequest"] & {
+            /**
+             * Format: uuid
+             * @description The template it started from; must be one of the doctor's own
+             */
+            templateId?: string;
+        };
+        IssuedDocument: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            appointmentId: string;
+            kind: components["schemas"]["DocumentKind"];
+            title: string;
+            body: string;
+            /**
+             * Format: uuid
+             * @description Null if typed from scratch, or if its template was deleted since
+             */
+            templateId: string | null;
+            issuedBy: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /** Format: date-time */
+            issuedAt: string;
         };
         FollowUpRequest: {
             /** @description Come back in about this many weeks */
@@ -2003,7 +2573,7 @@ export interface components {
          * @description What happened, grouped from the dotted names the services store (`auth.login`, `appointment.check_in`, ...). `RECORD_VIEWED` is any other read of a patient record (appointment, queue, journey, test). `OTHER` is a stored name the core does not group yet. The mapping is in `services/core/src/modules/admin-reporting/audit-actions.ts`.
          * @enum {string}
          */
-        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "QUEUE_MOVED" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "OTHER";
+        AuditAction: "LOGIN" | "LOGIN_FAILED" | "LOGOUT" | "PATIENT_REGISTERED" | "PHONE_VERIFIED" | "ACCESS_DENIED" | "APPOINTMENT_BOOKED" | "APPOINTMENT_CANCELLED" | "CHECK_IN" | "NO_SHOW" | "QUEUE_MOVED" | "VISIT_STARTED" | "VISIT_COMPLETED" | "RECORD_VIEWED" | "NOTES_VIEWED" | "NOTES_SAVED" | "TEST_ORDERED" | "TEST_STARTED" | "RESULT_UPLOADED" | "RESULT_RELEASED" | "RESULT_VIEWED" | "STAFF_CREATED" | "STAFF_ROLES_CHANGED" | "STAFF_DEACTIVATED" | "STAFF_REACTIVATED" | "DEPARTMENT_CHANGED" | "CLINIC_CHANGED" | "CLINIC_STAFF_CHANGED" | "SCHEDULE_CHANGED" | "FOLLOW_UP_REQUESTED" | "DOCUMENT_ISSUED" | "TEMPLATE_CHANGED" | "REFERRAL_CHANGED" | "APPROVAL_REQUESTED" | "APPROVAL_DECIDED" | "SERIES_CHANGED" | "DOCTOR_AWAY" | "APPOINTMENT_MOVED" | "OTHER";
         /** @enum {string} */
         AuditEntityType: "ACCOUNT" | "APPOINTMENT" | "SLOT" | "TEST_ORDER" | "DEPARTMENT" | "CLINIC";
         AuditEntry: {
@@ -3449,6 +4019,538 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FollowUp"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    listDocumentTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createDocumentTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    updateDocumentTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentTemplate"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteDocumentTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listVisitDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The documents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedDocument"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    issueVisitDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssueDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description Issued */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IssuedDocument"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    getVisitReferrals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The visit's referrals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisitReferrals"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createReferral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReferralRequest"];
+            };
+        };
+        responses: {
+            /** @description Referred */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Referral"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    listPendingReferrals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending referrals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Referral"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    bookReferral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referralId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    slotId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Booked */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    cancelReferral: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referralId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Referral"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    getVisitApprovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceApproval"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    requestApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Asked */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceApproval"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    listVisitSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The series */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentSeries"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    bookSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeriesRequest"];
+            };
+        };
+        responses: {
+            /** @description Booked */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeriesBooking"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    cancelSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                seriesId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppointmentSeries"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
+        };
+    };
+    getClinicAbsences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinicId: components["parameters"]["ClinicId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Absences and bookings to move */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClinicAbsences"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    markDoctorAway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clinicId: components["parameters"]["ClinicId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AbsenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        absence: components["schemas"]["DoctorAbsence"];
+                        /** @description How many free slots were blocked */
+                        blocked: number;
+                    };
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reassignAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    slotId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Moved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
                 };
             };
             400: components["responses"]["ValidationError"];
@@ -5023,6 +6125,62 @@ export interface operations {
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listApprovals: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ApprovalStatus"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceApproval"][];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    decideApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approvalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecision"];
+            };
+        };
+        responses: {
+            /** @description Decided */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceApproval"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["InvalidTransition"];
         };
     };
     searchAuditLog: {

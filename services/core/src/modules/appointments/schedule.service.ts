@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { publishEvent } from '../../events/outbox.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { ApiError, notFound } from '../../shared/api-error.js';
 import { AuditService } from '../../shared/audit.service.js';
@@ -152,6 +153,7 @@ export class ScheduleService {
         data: fresh.map((w) => ({ ...w, doctorId: input.doctorId, clinicId })),
         select: { id: true },
       });
+      if (created.length > 0) await publishEvent(tx, { type: 'slots.changed', clinicId });
       await this.audit.record(
         {
           caller,
@@ -179,14 +181,14 @@ export class ScheduleService {
     if (slot.appointments.length > 0) {
       throw transition('This slot is booked. Cancel it instead, so the patient is told why.');
     }
-    return this.change(caller, slotId, 'slot.block', { status: 'OPEN', appointments: { none: HOLDS } }, { status: 'BLOCKED', statusReason: reason });
+    return this.change(caller, slotId, slot.clinicId, 'slot.block', { status: 'OPEN', appointments: { none: HOLDS } }, { status: 'BLOCKED', statusReason: reason });
   }
 
   /** BLOCKED → OPEN: bookable again. */
   async unblock(caller: Caller, slotId: string, now: Date = new Date()): Promise<ScheduleSlotView> {
     const slot = await this.loadForChange(caller, slotId, 'slot.unblock', now);
     if (slot.status !== 'BLOCKED') throw transition(`Only a blocked slot can be opened again, not a ${slot.status} one.`);
-    return this.change(caller, slotId, 'slot.unblock', { status: 'BLOCKED' }, { status: 'OPEN', statusReason: null });
+    return this.change(caller, slotId, slot.clinicId, 'slot.unblock', { status: 'BLOCKED' }, { status: 'OPEN', statusReason: null });
   }
 
   /**
@@ -214,6 +216,12 @@ export class ScheduleService {
           where: { bookedAppointmentId: holder.id },
           data: { bookedAppointmentId: null },
         });
+        // So is a referral booked into it (KAN-58).
+        await tx.referral.updateMany({
+          where: { bookedAppointmentId: holder.id },
+          data: { bookedAppointmentId: null },
+        });
+        await publishEvent(tx, { type: 'appointment.changed', appointmentId: holder.id });
         await this.audit.record(
           {
             caller,
@@ -231,6 +239,7 @@ export class ScheduleService {
         data: { status: 'CANCELLED', statusReason: reason },
       });
       if (count === 0) throw transition('This slot was changed by someone else. Reload and try again.');
+      await publishEvent(tx, { type: 'slots.changed', clinicId: slot.clinicId });
       await this.audit.record(
         { caller, action: 'slot.cancel', entityType: 'slot', entityId: slotId, outcome: 'SUCCESS', details: { booked: Boolean(holder) } },
         tx,
@@ -265,6 +274,7 @@ export class ScheduleService {
   private async change(
     caller: Caller,
     slotId: string,
+    clinicId: string,
     action: string,
     where: Prisma.SlotWhereInput,
     data: Prisma.SlotUpdateManyMutationInput,
@@ -272,6 +282,7 @@ export class ScheduleService {
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.slot.updateMany({ where: { id: slotId, ...where }, data });
       if (count === 0) throw transition('This slot was changed by someone else. Reload and try again.');
+      await publishEvent(tx, { type: 'slots.changed', clinicId });
       await this.audit.record({ caller, action, entityType: 'slot', entityId: slotId, outcome: 'SUCCESS' }, tx);
     });
     return this.view(slotId);

@@ -25,7 +25,7 @@ patient-app / hospital-dashboard
 
 - **Gateway:** Traefik. Routing, TLS, per-IP rate limits, body size limit, forward-auth. Configured with labels in `docker-compose.yml`; no folder, no code.
 - **Auth service (the Auth Layer):** NestJS + TypeScript. Login, OTP (simulated SMS), sessions in Postgres (`auth` schema), the forward-auth check, per-user rate limits counted in Postgres.
-- **Core service:** NestJS + TypeScript, modular monolith (six modules), Socket.IO for live updates, transactional outbox in Postgres with a poller inside the core for async work. No Redis.
+- **Core service:** NestJS + TypeScript, modular monolith (six modules), Socket.IO for live updates (at `/socket.io` through the gateway, long-polling only so the session header is checked like any request; both apps use `socket.io-client`, KAN-27), transactional outbox in Postgres with a poller inside the core for async work. No Redis.
 - **AI service:** Python FastAPI, Claude API for every answer. Google Gemini makes the admin chatbot's knowledge-base embeddings (stored with pgvector) and nothing else. Reachable only from the core, never from the internet.
 - **Database:** PostgreSQL 16 + pgvector, Prisma. One clinical database with `auth` and `core` schemas, plus a separate `wasla_ai` database. Each service has its own DB user (see `schema.md`).
 - **Mobile app:** React Native + Expo (expo-router), i18next. `expo-file-system` and `expo-sharing` open and share released result files. `react-native-web` lets it run in a browser (`expo start --web`).
@@ -75,7 +75,7 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │   ├── mock.mjs                 `pnpm mock`: joins openapi.yaml and the drafts, then runs Prism on :4010
 │   ├── drafts/                  endpoints a frontend is built against before they are agreed (none open now;
 │   │                            the admin draft moved into openapi.yaml with KAN-36/39/62)
-│   └── events.md                live-update messages and internal events   planned (KAN-27)
+│   └── events.md                live-update messages and internal events (KAN-27)
 │
 ├── database/                    everything about the database
 │   ├── init.sh                  runs once on first Postgres start: databases,
@@ -98,7 +98,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │       └── src/                 App.tsx (routes), LoginPage, session, theme, time helpers
 │           ├── pages/           one folder per role: receptionist/ physician/ lab/ admin/
 │           │                    (receptionist: today, walk-ins and doctor schedules;
-│           │                    physician: the day, the visit, follow-ups and the to-do list)
+│           │                    physician: the day, the visit, follow-ups, referrals, documents and the to-do list;
+│           │                    receptionist also: referrals to book, repeat visits and doctor away)
 │           ├── components/      UI pieces several roles share: AppShell, DayBook, QueuePanel, StatusChip, NotAllowed
 │           ├── lib/             api.ts, socket.ts, api-types.ts: the ONLY backend calls
 │           └── translations/    ar.json, en.json, i18n.ts
@@ -118,7 +119,11 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       │                    appointments: also schedule.controller.ts, schedule.service.ts,
     │       │                    schedule.views.ts (KAN-28) and follow-ups.controller.ts,
     │       │                    follow-ups.service.ts (KAN-43), with their dto/ files and tests;
-    │       │                    bookWalkIn() for walk-ins (KAN-42)
+    │       │                    bookWalkIn() for walk-ins (KAN-42); referrals.controller.ts,
+    │       │                    referrals.service.ts and dto/referral.dto.ts with their test (KAN-58);
+    │       │                    series.controller.ts, series.service.ts and dto/series.dto.ts with
+    │       │                    their test (KAN-60); absences.controller.ts, absences.service.ts
+    │       │                    and dto/absence.dto.ts with their test (KAN-54)
     │       │                    queue-checkin: the walk-in endpoint and its ticket (KAN-42)
     │       │                    clinical-care: clinical.module.ts, clinical.controller.ts,
     │       │                    clinical.service.ts, clinical.dto.ts, clinical.views.ts,
@@ -131,13 +136,18 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       │                    result-explanations.controller.ts, result-explanations.service.ts,
     │       │                    result-explanations.dto.ts, result-explanations.views.ts and
     │       │                    result-explanations.service.spec.ts (KAN-51)
+    │       │                    documents.controller.ts, documents.service.ts, documents.dto.ts,
+    │       │                    documents.views.ts and documents.service.spec.ts (KAN-57)
+    │       │                    approvals.controller.ts, approvals.service.ts, approvals.dto.ts and
+    │       │                    approvals.service.spec.ts (KAN-59); exported for the admin module
     │       │                    admin-reporting: admin.controller.ts (all /admin/*, ADMIN only),
     │       │                    hospital-setup, statistics and audit-log services,
     │       │                    audit-actions.ts (stored action names → screen actions)
     │       │                    (KAN-36, KAN-39, KAN-62), chatbot.service.ts (the admin
     │       │                    chatbot, through the shared AI client) (KAN-22)
-    │       ├── realtime/        Socket.IO; only listens to events
-    │       ├── events/          outbox + publishing events
+    │       ├── realtime/        Socket.IO; only listens to events: realtime.service.ts (the server,
+    │       │                    rooms), audience.ts (who hears what) (KAN-27)
+    │       ├── events/          outbox.ts (publishEvent), outbox.poller.ts, events.module.ts (KAN-27)
     │       ├── shared/          code several modules use (database client, roles and
     │       │                    caller, audit, error format, clinic view, file storage,
     │       │                    validators (the Cairo-day check),
@@ -230,7 +240,7 @@ The Milestone 1 design is a logical view. Risk TR-1 says to keep the logical arc
 | Design component | In the prototype | Differs from the design? |
 |---|---|---|
 | Patients App | `apps/patient-app` | No |
-| Hospital Dashboard | `apps/hospital-dashboard` | No (approval-reviewer view not built: out of scope) |
+| Hospital Dashboard | `apps/hospital-dashboard` | No. The approval reviewer is an admin, on the admin screens' Approvals section (KAN-59), not a separate role |
 | API Gateway + Rate Limiter + Request Validator | Traefik, configured in `docker-compose.yml`. Per-user/OTP limits in `services/auth/src/authentication`; schema validation in each service | Single copy instead of two |
 | Auth Layer | `services/auth`, forward-auth from Traefik on every request, fails closed | Single copy instead of two |
 | Core Backend (6 modules) | `services/core/src/modules` | Single copy instead of two |

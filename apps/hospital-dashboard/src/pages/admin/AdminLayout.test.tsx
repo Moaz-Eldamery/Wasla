@@ -44,13 +44,13 @@ afterEach(async () => {
 })
 
 describe('Admin access and navigation', () => {
-  it('opens on Statistics with the five sections in the menu', async () => {
+  it('opens on Statistics with the six sections in the menu', async () => {
     signedInAs(adminUser)
     renderAt('/admin')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Statistics' })).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Admin sections' })
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Statistics', 'Assistant', 'Staff', 'Departments & clinics', 'Audit log'])
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Statistics', 'Assistant', 'Staff', 'Departments & clinics', 'Audit log', 'Approvals'])
     expect(within(nav).getByRole('link', { name: 'Statistics' })).toHaveClass('active')
   })
 

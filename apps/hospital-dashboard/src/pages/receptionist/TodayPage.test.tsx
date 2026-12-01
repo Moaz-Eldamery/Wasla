@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../App.tsx'
 import { session } from '../../lib/api.ts'
 import { Providers } from '../../Providers.tsx'
-import { appointment, clinic, fakeGateway, NOW, receptionist } from '../../test-fixtures.ts'
+import { appointment, clinic, fakeGateway, live, NOW, receptionist } from '../../test-fixtures.ts'
 import { setLanguage } from '../../translations/i18n.ts'
 
 function renderAt(path: string) {
@@ -180,6 +180,79 @@ describe('Receptionist: today page', () => {
     // The board shows she was moved up, and why.
     expect(await within(queue).findByText('Feeling faint')).toBeInTheDocument()
     expect(within(queue).getByText(/Moved to the front at 10:24/)).toBeInTheDocument()
+  })
+
+  it('updates the queue board live when something changes, and reloads after the connection comes back (KAN-27)', async () => {
+    const karim = appointment('10:00', 'Karim Fathy', 'CHECKED_IN')
+    const mona = appointment('10:30', 'Mona Adel')
+    const waiter = (a: typeof karim) => ({
+      appointmentId: a.id, patientName: a.patient.name, doctorId: 'doctor-1', doctorName: 'Dr. Rania Mostafa',
+      checkedInAt: '2026-11-06T07:55:00Z', startedAt: null, movedUpAt: null, moveUpReason: null,
+    })
+    let waiting = [waiter(karim)]
+    let day = [karim, mona]
+    fakeGateway({
+      'GET /auth/me': () => ({ body: receptionist }),
+      'GET /me/clinics': () => ({ body: [clinic] }),
+      'GET /clinics/clinic-3/appointments': () => ({ body: day }),
+      'GET /clinics/clinic-3/queue': () => ({ body: { clinicId: clinic.id, inConsultation: [], waiting } }),
+    })
+
+    renderAt('/reception')
+    const queue = await screen.findByRole('complementary')
+    expect(await within(queue).findByText('Karim Fathy')).toBeInTheDocument()
+    await waitFor(() => expect(live.open.size).toBe(1))
+
+    // Another desk checks Mona in: the board shows her without anyone reloading.
+    waiting = [waiter(karim), waiter(mona)]
+    day = [karim, { ...mona, status: 'CHECKED_IN' }]
+    live.send({ type: 'appointment.changed', appointmentId: mona.id })
+    expect(await within(queue).findByText('Mona Adel')).toBeInTheDocument()
+
+    // The connection drops; meanwhile the doctor calls Karim in. Coming back reloads everything.
+    waiting = [waiter(mona)]
+    live.reconnect()
+    await waitFor(() => expect(within(queue).queryByText('Karim Fathy')).not.toBeInTheDocument())
+  })
+
+  it('books repeat visits from a finished visit, and shows the days with nothing free (KAN-60)', async () => {
+    const omar = appointment('09:00', 'Omar Nabil', 'COMPLETED')
+    const series: unknown[] = []
+    const calls = fakeGateway({
+      'GET /auth/me': () => ({ body: receptionist }),
+      'GET /me/clinics': () => ({ body: [clinic] }),
+      'GET /clinics/clinic-3/appointments': () => ({ body: [omar] }),
+      'GET /clinics/clinic-3/queue': () => ({ body: { clinicId: clinic.id, waiting: [], inConsultation: [] } }),
+      [`GET /appointments/${omar.id}/series`]: () => ({ body: series }),
+      [`POST /appointments/${omar.id}/series`]: (_url, init) => {
+        const body = JSON.parse(String(init.body)) as { everyWeeks: number; visits: number }
+        const made = {
+          id: 'series-1', sourceAppointmentId: omar.id, ...body, doctor: { id: 'doctor-1', name: 'Dr. Rania Mostafa' },
+          clinicId: clinic.id, createdAt: NOW.toISOString(), cancelledAt: null, cancelReason: null,
+          appointments: [
+            { id: 'r1', startsAt: '2026-12-04T07:00:00Z', status: 'BOOKED' },
+            { id: 'r3', startsAt: '2027-01-01T07:15:00Z', status: 'BOOKED' },
+          ],
+        }
+        series.push(made)
+        return { status: 201, body: { series: made, skipped: ['2026-12-18'] } }
+      },
+    })
+    const user = userEvent.setup()
+    renderAt('/reception')
+
+    await user.click(await screen.findByRole('button', { name: 'Book repeat visits for Omar Nabil' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Repeat visits for Omar Nabil' })
+    expect(within(dialog).getByText('None yet.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('combobox', { name: 'Every' }))
+    await user.click(await screen.findByRole('option', { name: '2 weeks' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Book 3 visits' }))
+
+    expect(await screen.findByText('2 visits booked for Omar Nabil.')).toBeInTheDocument()
+    const post = calls.find((c) => c.method === 'POST' && c.path === `/appointments/${omar.id}/series`)
+    expect(JSON.parse(String(post!.init.body))).toEqual({ everyWeeks: 2, visits: 3 })
+    expect(within(dialog).getByText(/No free slot on Fri 18 Dec/)).toBeInTheDocument()
+    expect(await within(dialog).findByText('Every 2 weeks · 2 visits')).toBeInTheDocument()
   })
 
   it('tells a receptionist with no clinic what to do', async () => {

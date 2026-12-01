@@ -57,7 +57,9 @@
     "tabs": {
       "label": "Reception screens",
       "today": "Today",
-      "schedule": "Doctor schedules"
+      "schedule": "Doctor schedules",
+      "referrals": "Referrals",
+      "absences": "Doctor away"
     }
   },
   "daybook": {
@@ -175,7 +177,10 @@
     "finishAnyway": "Finish anyway",
     "cancel": "Cancel",
     "close": "Close visit",
-    "tabFollowUp": "Follow-up"
+    "tabFollowUp": "Follow-up",
+    "tabDocuments": "Documents",
+    "tabReferrals": "Referrals",
+    "tabApprovals": "Approvals"
   },
   "notes": {
     "clinical": "Clinical notes",
@@ -351,7 +356,8 @@
       "assistant": "Assistant",
       "staff": "Staff",
       "hospital": "Departments & clinics",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "approvals": "Approvals"
     }
   },
   "staffRoles": {
@@ -640,7 +646,15 @@
       "DEPARTMENT_CHANGED": "Department changed",
       "CLINIC_CHANGED": "Clinic changed",
       "CLINIC_STAFF_CHANGED": "Clinic staff changed",
-      "OTHER": "Other"
+      "OTHER": "Other",
+      "DOCUMENT_ISSUED": "Document issued",
+      "TEMPLATE_CHANGED": "Document template changed",
+      "REFERRAL_CHANGED": "Referral made, booked or cancelled",
+      "APPROVAL_REQUESTED": "Approval asked for",
+      "APPROVAL_DECIDED": "Approval decided",
+      "SERIES_CHANGED": "Repeat visits booked or cancelled",
+      "DOCTOR_AWAY": "Doctor marked away",
+      "APPOINTMENT_MOVED": "Appointment moved (doctor away)"
     }
   },
   "walkIn": {
@@ -751,5 +765,180 @@
     "request": "Request follow-up",
     "updated": "Follow-up for {{name}} updated.",
     "requested": "Follow-up requested for {{name}}."
+  },
+  "documents": {
+    "kind": {
+      "PRESCRIPTION": "Prescription",
+      "MEDICAL_REPORT": "Medical report",
+      "SICK_NOTE": "Sick note"
+    },
+    "notYet": "You can issue documents once the patient is with you.",
+    "issueTitle": "Issue a document",
+    "kindLabel": "Kind",
+    "template": "Start from",
+    "blank": "A blank page",
+    "noTemplates": "No templates of this kind yet.",
+    "title": "Title",
+    "body": "Text",
+    "bodyHint": "Edit it for this patient before issuing. Once issued it can’t be changed.",
+    "required": "Fill this in.",
+    "issueAndPrint": "Issue and print",
+    "issuing": "Issuing…",
+    "issued": "“{{title}}” issued for {{name}}.",
+    "saveAsTemplate": "Save as a new template",
+    "manage": "Manage my templates",
+    "manageTitle": "My templates",
+    "manageIntro": "Only you see and use your templates. Changing or deleting one never changes documents already issued.",
+    "noTemplatesYet": "You have no templates yet.",
+    "addTemplate": "Add a template",
+    "saveTemplate": "Save template",
+    "templateSaved": "Template “{{title}}” saved.",
+    "templateDeleted": "Template “{{title}}” deleted.",
+    "edit": "Edit",
+    "editNamed": "Edit {{title}}",
+    "delete": "Delete",
+    "deleteNamed": "Delete {{title}}",
+    "close": "Close",
+    "issuedTitle": "Issued in this visit",
+    "none": "Nothing issued yet.",
+    "print": "Print",
+    "printNamed": "Print {{title}}",
+    "printPatient": "Patient",
+    "printDate": "Issued",
+    "printDoctor": "Doctor",
+    "printSignature": "Signature and stamp"
+  },
+  "referrals": {
+    "status": {
+      "PENDING": "Waiting to be booked",
+      "BOOKED": "Booked",
+      "COMPLETED": "Seen",
+      "CANCELLED": "Cancelled"
+    },
+    "notYet": "You can refer the patient once they are with you.",
+    "referTitle": "Refer to another department",
+    "intro": "The department’s receptionists book the patient a visit there. The receiving doctor sees your reason, not your notes.",
+    "department": "Department",
+    "chooseDepartment": "Choose a department.",
+    "reason": "Reason for the referral",
+    "reasonHint": "For the receiving doctor. Receptionists don’t see it.",
+    "refer": "Refer",
+    "referred": "{{name}} referred to {{department}}.",
+    "madeTitle": "Referrals from this visit",
+    "none": "No referrals from this visit.",
+    "bookedFor": "Visit: {{when}}",
+    "cancel": "Cancel referral",
+    "cancelNamed": "Cancel the referral to {{department}}",
+    "cancelled": "Referral cancelled.",
+    "referredBy": "Referred by {{doctor}} ({{department}}):",
+    "toBookTitle": "Referrals to book",
+    "toBookIntro": "Patients other departments referred to yours. Book each one a visit; the oldest are first.",
+    "noneToBook": "No referrals are waiting.",
+    "from": "From {{doctor}}, {{department}}",
+    "book": "Book",
+    "bookNamed": "Book a visit for {{name}}",
+    "bookTitle": "Book a visit for {{name}}",
+    "noClinicHere": "You aren’t assigned to a clinic in this department.",
+    "noFreeSlots": "No free slots in the next {{count}} days. Add slots on Doctor schedules first.",
+    "chooseSlot": "Free slots",
+    "confirmBook": "Book this time",
+    "booked": "{{name}} is booked for {{when}}."
+  },
+  "approvals": {
+    "title": "Approvals",
+    "intro": "Doctors ask here for a service to be approved. Approve it, or reject it with a reason the doctor will see. Patients are never named here.",
+    "filter": "Show requests",
+    "status": {
+      "PENDING": "Waiting",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected"
+    },
+    "empty": {
+      "PENDING": "Nothing is waiting for a decision.",
+      "APPROVED": "Nothing approved yet.",
+      "REJECTED": "Nothing rejected yet."
+    },
+    "askedBy": "Asked by {{doctor}} · {{department}} · {{when}}",
+    "approve": "Approve",
+    "reject": "Reject",
+    "approveNamed": "Approve {{service}}",
+    "rejectNamed": "Reject {{service}}",
+    "decided": {
+      "APPROVED": "Approved by {{name}} · {{when}}",
+      "REJECTED": "Rejected by {{name}} · {{when}}"
+    },
+    "confirm": {
+      "APPROVED": "Approve “{{service}}”?",
+      "REJECTED": "Reject “{{service}}”?"
+    },
+    "done": {
+      "APPROVED": "“{{service}}” approved.",
+      "REJECTED": "“{{service}}” rejected."
+    },
+    "commentRequired": "Why it’s rejected",
+    "commentOptional": "Comment (optional)",
+    "commentHint": "The doctor sees this.",
+    "sayWhy": "Say why, so the doctor knows what to do next.",
+    "askTitle": "Ask for approval",
+    "askIntro": "The hospital’s admins decide. They don’t see who the patient is, so don’t include clinical notes or the patient’s name.",
+    "service": "Service",
+    "serviceRequired": "Name the service.",
+    "reason": "Why it’s needed",
+    "reasonHint": "Admins read this. No clinical notes.",
+    "ask": "Ask for approval",
+    "asked": "Approval asked for “{{service}}”.",
+    "askedTitle": "Requests for this visit",
+    "noneAsked": "No requests for this visit.",
+    "comment": "Admin: {{comment}}",
+    "notYet": "You can ask for approvals once the patient is with you."
+  },
+  "series": {
+    "button": "Repeat visits",
+    "buttonFor": "Book repeat visits for {{name}}",
+    "title": "Repeat visits for {{name}}",
+    "intro": "Books {{doctor}} again every few weeks, each time at the free slot closest to {{time}}. Each visit can be cancelled or moved on its own later.",
+    "every": "Every",
+    "weeks_one": "{{count}} week",
+    "weeks_other": "{{count}} weeks",
+    "visits": "Number of visits",
+    "book_one": "Book {{count}} visit",
+    "book_other": "Book {{count}} visits",
+    "booking": "Booking…",
+    "booked_one": "{{count}} visit booked for {{name}}.",
+    "booked_other": "{{count}} visits booked for {{name}}.",
+    "bookedTitle": "Booked",
+    "skipped": "No free slot on {{days}}, so no visit those days. Add slots on Doctor schedules, then book the rest.",
+    "existingTitle": "Series booked from this visit",
+    "none": "None yet.",
+    "summary_one": "Every {{weeks}} weeks · {{count}} visit",
+    "summary_other": "Every {{weeks}} weeks · {{count}} visits",
+    "wasCancelled": "Cancelled: {{reason}}",
+    "cancelSeries": "Cancel the series",
+    "cancelReason": "Reason",
+    "cancelHint": "The patient sees it on each cancelled visit.",
+    "cancelConfirm_one": "Cancel {{count}} upcoming visit",
+    "cancelConfirm_other": "Cancel {{count}} upcoming visits",
+    "cancelled": "Series cancelled.",
+    "close": "Close"
+  },
+  "absence": {
+    "title": "Doctor away",
+    "intro": "Mark a doctor away for some days. Their free slots those days are blocked in every clinic, and patients already booked are listed here to move.",
+    "doctor": "Doctor",
+    "chooseDoctor": "Choose a doctor.",
+    "from": "From",
+    "to": "To (included)",
+    "backwards": "The last day can’t be before the first.",
+    "reasonHint": "Patients you move see this with their new time.",
+    "mark": "Mark away",
+    "marked_one": "{{name}} is marked away; {{count}} free slot blocked.",
+    "marked_other": "{{name}} is marked away; {{count}} free slots blocked.",
+    "toMoveTitle": "Patients to move",
+    "listLabel": "Doctors away",
+    "away": "{{name}} away {{from}} – {{to}}: {{reason}}",
+    "nothingToMove": "No booked patients to move.",
+    "noSuggestions": "No free slot in this department soon. Add slots on Doctor schedules, or leave the booking as it is.",
+    "moveTo": "Move {{name}} to {{doctor}}, {{when}}",
+    "moved": "{{name}} moved to {{doctor}}, {{when}}."
   }
 }
