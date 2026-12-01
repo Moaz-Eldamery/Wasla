@@ -1,3 +1,8 @@
+## 2026-12-01 08:20 +0200 · Moaz Mohamed
+Changes: none
+
+> are there any other KAN for the yet to be done excluding AI or we are good?
+
 ## 2026-11-30 23:27 +0200 · Moaz Mohamed
 Changes: none
 
