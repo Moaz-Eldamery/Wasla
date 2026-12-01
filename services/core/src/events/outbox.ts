@@ -6,6 +6,7 @@ import type { Prisma } from '../generated/prisma/client.js';
  * what, so nothing private ever travels on the live connection.
  */
 export type LiveEvent =
+  | { type: 'notifications.changed'; patientId: string }
   /** An appointment was booked, checked in, called, completed, cancelled, moved up or marked a no-show. */
   | { type: 'appointment.changed'; appointmentId: string }
   /** A test was ordered, started, given a result or released. */

@@ -83,6 +83,7 @@ model Account {
   testsReleased      TestOrder[]        @relation("TestReleasedBy")
   resultFilesUploads TestResultFile[]
   auditEntries       AuditLog[]
+  notifications      Notification[]
 
   @@map("accounts")
   @@schema("auth")
@@ -295,6 +296,7 @@ model Appointment {
   testOrders        TestOrder[]
   followUpRequested FollowUpRequest?   @relation("FollowUpFrom")
   followUpBooking   FollowUpRequest?   @relation("FollowUpBooked")
+  notifications     Notification[]
 
   @@index([patientId])
   @@index([slotId])
@@ -366,6 +368,7 @@ model TestOrder {
   orderedBy   Account         @relation("TestOrderedBy", fields: [orderedById], references: [id])
   releasedBy  Account?        @relation("TestReleasedBy", fields: [releasedById], references: [id])
   resultFile  TestResultFile?
+  notifications Notification[]
 
   @@index([appointmentId])
   @@index([clinicId, status])
@@ -400,6 +403,38 @@ model JourneyStage {
   location   JourneyLocation
 
   @@map("journey_stages")
+  @@schema("core")
+}
+
+enum NotificationKind {
+  BOOKING_CONFIRMED
+  APPOINTMENT_CANCELLED
+  RESULT_READY
+  TURN_CLOSE
+
+  @@schema("core")
+}
+
+model Notification {
+  id            String           @id @default(uuid()) @db.Uuid
+  patientId     String           @map("patient_id") @db.Uuid
+  appointmentId String           @map("appointment_id") @db.Uuid
+  testId        String?          @map("test_id") @db.Uuid
+  kind          NotificationKind
+  titleAr       String           @map("title_ar")
+  titleEn       String           @map("title_en")
+  bodyAr        String           @map("body_ar")
+  bodyEn        String           @map("body_en")
+  dedupeKey     String?          @unique @map("dedupe_key")
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt        DateTime?        @map("read_at") @db.Timestamptz(3)
+
+  patient     Account     @relation(fields: [patientId], references: [id])
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+  test        TestOrder?  @relation(fields: [testId], references: [id], onDelete: Restrict)
+
+  @@index([patientId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("notifications")
   @@schema("core")
 }
 

@@ -305,14 +305,32 @@ Indexes: `occurred_at`; (`actor_id`, `occurred_at`); (`entity_type`, `entity_id`
 
 Constraints: a trigger refuses every `UPDATE`, `DELETE` and `TRUNCATE` (raw SQL), on top of the grants.
 
+### core.notifications
+The patient-owned bilingual inbox (KAN-38). Notification creation shares the originating visit/result transaction. History has no automatic deletion. Patients may mark only their own items read.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| patient_id | uuid | no | → auth.accounts.id; inbox owner |
+| appointment_id | uuid | no | → core.appointments.id |
+| test_id | uuid | yes | → core.test_orders.id; present exactly for RESULT_READY |
+| kind | NotificationKind | no | booking confirmed, cancellation, released result, or turn close |
+| title_ar, title_en | text | no | saved bilingual title |
+| body_ar, body_en | text | no | saved generic bilingual message; no clinical content |
+| dedupe_key | text | yes | unique when present; one turn-close per appointment and one released-result alert per test |
+| created_at | timestamptz | no | default now |
+| read_at | timestamptz | yes | first read time, preserved by retries |
+
+Indexes: unique dedupe_key (multiple nulls allowed); (patient_id, created_at DESC, id DESC) for inbox pagination. Foreign keys restrict deletion and cascade key updates. Raw check notifications_result_test requires a test ID exactly for RESULT_READY. Existing default core grants apply; auth/AI receive no access.
+
 ### core.outbox_events
 Live-update events (KAN-27). Each is written in the same transaction as the change it describes, with `publishEvent()` (`services/core/src/events/outbox.ts`); the poller in that folder delivers it to `realtime/`. Payloads hold only IDs, never names, phone numbers or medical content. Messages and who hears them: `contracts/events.md`.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | id | bigint | no | primary key, auto-increment; delivery order |
-| type | text | no | `appointment.changed`, `test.changed` or `slots.changed` |
-| payload | jsonb | no | the IDs: `appointmentId`, `testId` or `clinicId` |
+| type | text | no | `appointment.changed`, `test.changed`, `slots.changed` or `notifications.changed` |
+| payload | jsonb | no | the IDs: `appointmentId`, `testId`, `clinicId` or (inbox audience only) `patientId` |
 | created_at | timestamptz | no | default now |
 | published_at | timestamptz | yes | set when the poller delivers it; null while new. Delivered rows are deleted after a day |
 
@@ -365,6 +383,7 @@ The `wasla_ai` runtime role has `SELECT`, `INSERT`, and `UPDATE` on these two ta
 | JourneyStageCode | core | `BOOKED`, `CHECKED_IN`, `WITH_DOCTOR`, `TEST_ORDERED`, `RESULT_READY`, `DONE` |
 | JourneyLocation | core | `APPOINTMENT_CLINIC`, `TEST_CLINIC`, `NONE` |
 | AuditOutcome | core | `SUCCESS`, `DENIED`, `FAILED` |
+| NotificationKind | core | `BOOKING_CONFIRMED`, `APPOINTMENT_CANCELLED`, `RESULT_READY`, `TURN_CLOSE` |
 
 ## Raw SQL in the first migration
 
@@ -383,6 +402,4 @@ Prisma can't express these, so they are written by hand at the end of `database/
 - `20261124133000_schedules_walk_ins_follow_ups`: check `slots_status_reason` on `core.slots` (see that table).
 - `20261201030000_account_recovery`: paired optional emergency-contact check on `auth.accounts`; nonnegative attempts and 64-character SHA-256 counter-key checks on `auth.rate_limits`.
 
-## Not drafted yet
-
-These are in the access table but belong to later cards: notifications (KAN-38).
+- `20261201093800_notifications`: check `notifications_result_test` on `core.notifications`; test IDs are present exactly for released-result notifications.

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { publishEvent } from '../../events/outbox.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { ApiError, notFound } from '../../shared/api-error.js';
@@ -53,6 +54,7 @@ export class ScheduleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Every slot of the clinic between two Cairo days (both included), with its booking. */
@@ -239,6 +241,7 @@ export class ScheduleService {
           type: 'appointment.changed',
           appointmentId: holder.id,
         });
+        await this.notifications.cancelled(tx, holder.id);
         await this.audit.record(
           {
             caller,

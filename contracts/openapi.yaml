@@ -54,6 +54,7 @@ tags:
   - name: Booking
   - name: Schedules
   - name: Walk-ins
+  - name: Notifications
   - name: Follow-ups
   - name: Queue
   - name: Journey
@@ -1141,6 +1142,53 @@ paths:
                 slotId:
                   type: string
                   format: uuid
+
+  /me/notifications:
+    get:
+      tags: [Notifications]
+      summary: Read the signed-in patient's saved inbox
+      description: Newest first, 50 per page, with opaque UUID cursor pagination. Only the signed-in patient's items are returned. The unread count covers the whole inbox. Responses are private and no-store.
+      operationId: listMyNotifications
+      x-service: core
+      x-roles: [PATIENT]
+      parameters:
+        - name: cursor
+          in: query
+          description: nextCursor from the preceding page; must belong to this patient.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: A page of private notifications
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /notifications/{notificationId}/read:
+    post:
+      tags: [Notifications]
+      summary: Mark one of the signed-in patient's notifications read
+      description: Idempotent; preserves the first read timestamp. Another patient's item and an unknown ID both return 404. No patient selector is accepted. Responses are private and no-store.
+      operationId: markMyNotificationRead
+      x-service: core
+      x-roles: [PATIENT]
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The patient's notification with its first read timestamp
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Notification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /me/clinics:
     get:
@@ -3708,6 +3756,32 @@ components:
           type: string
           minLength: 1
           maxLength: 300
+
+    Notification:
+      type: object
+      required: [id, kind, title, body, appointmentId, testId, createdAt, readAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [BOOKING_CONFIRMED, APPOINTMENT_CANCELLED, RESULT_READY, TURN_CLOSE]
+        title: { $ref: '#/components/schemas/LocalizedText' }
+        body: { $ref: '#/components/schemas/LocalizedText' }
+        appointmentId: { type: string, format: uuid }
+        testId: { type: string, format: uuid, nullable: true }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: string, format: date-time, nullable: true }
+
+    NotificationPage:
+      type: object
+      required: [items, nextCursor, unreadCount]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Notification' }
+        nextCursor: { type: string, format: uuid, nullable: true }
+        unreadCount: { type: integer, minimum: 0 }
 
     # ---- walk-ins
     WalkInPatientRequest:

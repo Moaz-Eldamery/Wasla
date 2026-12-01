@@ -15,6 +15,7 @@ The patient mobile app (React Native + Expo, expo-router), in Arabic and English
 - `app/_layout.tsx`: the root layout (a stack navigator) around every screen, re-rendering when the language changes.
 - `app/index.tsx`: redirects to `/(tabs)/book` when logged in or `/(auth)/login` when logged out.
 - `eas.json`: internal Android preview APK profile.
+- KAN-38 adds the Inbox tab. `app.test.tsx` covers authenticated loading, unread/read state, failed-read retries, older pages, live refresh and stale-page rejection, Arabic text, navigation and expired sessions. No phone push service is used.
 
 ## Android preview APK
 

@@ -9,6 +9,7 @@ import AssistantScreen from './app/(tabs)/assistant';
 import BookScreen from './app/(tabs)/book';
 import ResultsScreen from './app/(tabs)/results';
 import VisitScreen from './app/(tabs)/visit';
+import NotificationsScreen from './app/(tabs)/notifications';
 import Index from './app/index';
 import { VISIT_REFRESH_MS, getVisitSteps } from './components/VisitSteps';
 import {
@@ -181,6 +182,98 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
 
   afterAll(() => {
     globalThis.fetch = originalFetch;
+  });
+
+  describe('KAN-38 notifications inbox', () => {
+    const item = {
+      id: '10000000-0000-4000-8000-000000000001', kind: 'BOOKING_CONFIRMED',
+      title: { en: 'Appointment confirmed', ar: 'تم تأكيد الموعد' },
+      body: { en: 'Your appointment is saved.', ar: 'تم حفظ موعدك.' },
+      appointmentId: '20000000-0000-4000-8000-000000000001', testId: null,
+      createdAt: '2026-12-01T07:00:00Z', readAt: null,
+    };
+    beforeEach(() => setSession('inbox-test-token', patientUser));
+
+    it('loads the authenticated saved inbox, marks an item read, and opens My Visit', async () => {
+      routeFetch({
+        'GET /me/notifications': { items: [item], nextCursor: null, unreadCount: 1 },
+        [`POST /notifications/${item.id}/read`]: { ...item, readAt: '2026-12-01T07:01:00Z' },
+      });
+      await render(<NotificationsScreen />);
+      expect(await screen.findByText('Your appointment is saved.')).toBeTruthy();
+      expect(screen.getByText('1 unread notification')).toBeTruthy();
+      expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining('/me/notifications'), expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer inbox-test-token' }) }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Mark as read: Appointment confirmed' }));
+      expect(await screen.findByText('Read')).toBeTruthy();
+      expect(screen.getByText('No unread notifications')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Open My Visit'));
+      expect(mockPush).toHaveBeenCalledWith('/(tabs)/visit');
+    });
+    it('shows empty history and updates it live without opening other patients data', async () => {
+      const routes = { 'GET /me/notifications': { items: [] as typeof item[], nextCursor: null, unreadCount: 0 } };
+      routeFetch(routes);
+      const rendered = await render(<NotificationsScreen />);
+      expect(await screen.findByText('You have no notifications yet.')).toBeTruthy();
+      routes['GET /me/notifications'] = { items: [item], nextCursor: null, unreadCount: 1 };
+      await act(async () => liveSend({ type: 'notifications.changed' }));
+      expect(await screen.findByText('Your appointment is saved.')).toBeTruthy();
+      await rendered.unmount();
+      expect(mockLiveHandlers.size).toBe(0);
+    });
+    it('loads older pages without duplicating existing items', async () => {
+      const older = { ...item, id: '10000000-0000-4000-8000-000000000002', body: { en: 'Older message', ar: 'رسالة أقدم' } };
+      routeFetch({
+        'GET /me/notifications': { items: [item], nextCursor: item.id, unreadCount: 2 },
+        [`GET /me/notifications?cursor=${item.id}`]: { items: [older], nextCursor: null, unreadCount: 2 },
+      });
+      await render(<NotificationsScreen />);
+      await fireEvent.press(await screen.findByText('Load older notifications'));
+      expect(await screen.findByText('Older message')).toBeTruthy();
+      expect(screen.getAllByText('Your appointment is saved.')).toHaveLength(1);
+      expect(screen.queryByText('Load older notifications')).toBeNull();
+    });
+    it('retains the unread item on a failed mark-read and allows retry', async () => {
+      const routes: Record<string, unknown> = {
+        'GET /me/notifications': { items: [item], nextCursor: null, unreadCount: 1 },
+        [`POST /notifications/${item.id}/read`]: () => jsonResponse({ error: { code: 'INTERNAL', message: 'Synthetic failure' } }, 500),
+      };
+      routeFetch(routes); await render(<NotificationsScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Mark as read: Appointment confirmed' }));
+      expect(await screen.findByText(en.errors.INTERNAL)).toBeTruthy();
+      expect(screen.getByText('Unread')).toBeTruthy();
+      routes[`POST /notifications/${item.id}/read`] = { ...item, readAt: '2026-12-01T07:01:00Z' };
+      await fireEvent.press(screen.getByRole('button', { name: 'Mark as read: Appointment confirmed' }));
+      expect(await screen.findByText('Read')).toBeTruthy();
+    });
+    it('discards an old pagination response after a live refresh', async () => {
+      let resolveOlder!: (value: unknown) => void;
+      const slow = new Promise((resolve) => { resolveOlder = resolve; });
+      const routes: Record<string, unknown> = {
+        'GET /me/notifications': { items: [item], nextCursor: item.id, unreadCount: 1 },
+        [`GET /me/notifications?cursor=${item.id}`]: () => slow,
+      };
+      routeFetch(routes); await render(<NotificationsScreen />);
+      await fireEvent.press(await screen.findByText('Load older notifications'));
+      routes['GET /me/notifications'] = { items: [], nextCursor: null, unreadCount: 0 };
+      await act(async () => liveSend({ type: 'notifications.changed' }));
+      expect(await screen.findByText('You have no notifications yet.')).toBeTruthy();
+      await act(async () => resolveOlder(jsonResponse({ items: [item], nextCursor: null, unreadCount: 1 })));
+      expect(screen.queryByText('Your appointment is saved.')).toBeNull();
+    });
+    it('renders Arabic saved messages and sends result notifications to Results', async () => {
+      await setAppLanguage('ar');
+      routeFetch({ 'GET /me/notifications': { items: [{ ...item, kind: 'RESULT_READY' }], nextCursor: null, unreadCount: 1 } });
+      await render(<NotificationsScreen />);
+      expect(await screen.findByText('تم حفظ موعدك.')).toBeTruthy();
+      await fireEvent.press(screen.getByText('فتح النتائج'));
+      expect(mockPush).toHaveBeenCalledWith('/(tabs)/results');
+    });
+    it('expires the local session when the inbox request is unauthorized', async () => {
+      routeFetch({ 'GET /me/notifications': () => jsonResponse({ error: { code: 'UNAUTHENTICATED', message: 'Expired' } }, 401) });
+      await render(<NotificationsScreen />);
+      await screen.findByText(en.errors.UNAUTHENTICATED);
+      expect(getSessionToken()).toBeNull();
+    });
   });
 
   it('keeps identical translation keys in English and Arabic', () => {

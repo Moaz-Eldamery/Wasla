@@ -4,6 +4,7 @@ import type { AuditService } from '../../shared/audit.service.js';
 import type { Caller } from '../../shared/caller.js';
 import type { PrismaService } from '../../shared/prisma.service.js';
 import { AppointmentsService } from './appointments.service.js';
+import type { NotificationsService } from '../notifications/notifications.service.js';
 
 const NOW = new Date('2026-11-05T10:00:00Z');
 const LATER = new Date('2026-11-06T10:00:00Z');
@@ -82,6 +83,7 @@ function setup() {
   const service = new AppointmentsService(
     prisma as unknown as PrismaService,
     audit as unknown as AuditService,
+    { confirmed: vi.fn(), queueChanged: vi.fn() } as unknown as NotificationsService,
   );
   return { prisma, audit, service };
 }

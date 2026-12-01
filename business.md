@@ -132,6 +132,12 @@ Only these moves are allowed. For example, a visit can't be completed before it 
   - My Visit reloads its list each time the patient opens the tab, so a visit just booked shows up at once.
   - While a visit is active (checked in, with the doctor or at the lab) and My Visit is open, it updates live (see below), and also refreshes every minute as a safety net.
 
+## In-app notifications (KAN-38)
+- Patients have a private bilingual inbox. Booking (including walk-ins), rescheduling, patient/staff cancellation and a doctor's released result save a notification in the same transaction as the change. Unreleased uploads never notify a patient that a result is ready.
+- "Your turn is close" means a CHECKED_IN patient has at most two people ahead in their doctor's clinic queue, using the board's priority and tie-break ordering. Check-in, calling the next patient, no-shows and priority changes refresh these alerts. Each appointment receives this alert once.
+- The inbox keeps history without automatic deletion and lists 50 items per page, newest first. Patients can mark only their own notifications read; repeating this preserves the first read time. Other patients' items look not found.
+- Notification titles and messages are stored in Arabic and English. They contain generic visit updates, without names, phone numbers, diagnoses or result contents. The patient can open visit/results or booking screens in the authenticated app. No SMS or phone push is sent.
+
 ## Live updates (KAN-27)
 - Queue and visit changes show on open screens within a few seconds, without reloading: the patient's place in line and journey in My Visit, and on the website the queue board, the day lists, the doctor's day and to-do list, the lab worklist and the doctor schedules.
 - A live message only says what changed (by ID); the screen asks the server again, so it never shows anything the user couldn't already see. No names or medical content go over the live connection.

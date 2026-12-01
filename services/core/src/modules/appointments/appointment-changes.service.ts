@@ -12,6 +12,7 @@ import {
 } from './appointment.views.js';
 import { linkFollowUp } from './follow-ups.service.js';
 import { lockSlots } from './slot-locks.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 const changed = () =>
   new ApiError(
@@ -28,6 +29,7 @@ export class AppointmentChangesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   cancel(
@@ -159,6 +161,7 @@ export class AppointmentChangesService {
           if (!linked)
             await linkFollowUp(db, caller.id, target.doctorId, appointmentId);
           newClinicId = target.clinicId;
+          await this.notifications.confirmed(db, result);
         } else {
           result = await db.appointment.update({
             where: { id: appointmentId },
@@ -169,6 +172,7 @@ export class AppointmentChangesService {
             where: { bookedAppointmentId: appointmentId },
             data: { bookedAppointmentId: null },
           });
+          await this.notifications.cancelled(db, appointmentId);
         }
         await publishEvent(db, { type: 'appointment.changed', appointmentId });
         for (const clinicId of new Set([visit.slot.clinicId, newClinicId])) {

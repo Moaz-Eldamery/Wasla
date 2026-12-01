@@ -9,6 +9,7 @@ Visit notes, test orders, lab results and releasing them to the patient.
 - `clinical.module.ts`: registers and exports `ClinicalService` and `VisitNotesService`, the public services of IClinical. Imports the appointments module for the follow-ups on the to-do list.
 - `clinical.controller.ts`: the eight test/result endpoints in `contracts/openapi.yaml`, with role guards, bounded multipart uploads and private streamed downloads.
 - `clinical.service.ts`: orders and lists tests, starts processing, stores/replaces results and releases them to the patient. Row locks serialize test mutations and result reads; state changes and their audit entries commit together. Replaced or uncommitted objects are removed from private storage.
+- KAN-38 calls the public NotificationsService only when a result is released. The saved generic inbox item commits with the release; uploads and awaiting-review results never create result-ready alerts.
 - `clinical.dto.ts`: validates test orders and the lab status filter.
 - `clinical.views.ts`: explicit database selections and contract response mapping; object keys never leave the service, and patient views hide unreleased file metadata.
 - `result-upload.ts`: the inclusive 10 MB limit, PDF/JPEG/PNG signature and MIME checks, safe file names, and the lab's urgent flag and reason sent beside the file (KAN-56). Test: `result-upload.spec.ts`.

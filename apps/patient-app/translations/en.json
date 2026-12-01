@@ -1,4 +1,10 @@
 {
+  "inbox": {
+    "tabTitle": "Inbox", "title": "Notifications", "unread_zero": "No unread notifications", "unread_one": "{{count}} unread notification", "unread_two": "{{count}} unread notifications", "unread_few": "{{count}} unread notifications", "unread_many": "{{count}} unread notifications", "unread_other": "{{count}} unread notifications",
+    "loading": "Loading notifications…", "empty": "You have no notifications yet.", "retry": "Try again", "more": "Load older notifications",
+    "read": "Read", "new": "Unread", "markRead": "Mark as read", "markReadItem": "Mark as read: {{title}}", "saving": "Saving…",
+    "results": "Open results", "visit": "Open My Visit", "bookAgain": "Book another appointment"
+  },
   "appName": "Wasla",
   "common": {
     "languageToggle": "العربية",

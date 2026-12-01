@@ -4,6 +4,7 @@ import type { Caller } from '../../shared/caller.js';
 import type { PrismaService } from '../../shared/prisma.service.js';
 import type { AppointmentsService } from '../appointments/appointments.service.js';
 import { QueueService } from './queue.service.js';
+import type { NotificationsService } from '../notifications/notifications.service.js';
 
 // 12:00 in Cairo on 5 November 2026.
 const NOW = new Date('2026-11-05T10:00:00Z');
@@ -37,6 +38,7 @@ function setup() {
   const prisma = {
     appointment: {
       findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn().mockResolvedValue({ slot: { clinicId: CLINIC, doctorId: doctor.id } }),
       findFirst: vi.fn(),
       findMany: vi.fn(),
       count: vi.fn(),
@@ -54,6 +56,7 @@ function setup() {
     prisma as unknown as PrismaService,
     audit as unknown as AuditService,
     appointments as unknown as AppointmentsService,
+    { queueChanged: vi.fn() } as unknown as NotificationsService,
   );
   return { prisma, audit, appointments, service };
 }

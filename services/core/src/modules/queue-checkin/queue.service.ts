@@ -7,6 +7,7 @@ import { AuditService } from '../../shared/audit.service.js';
 import { cairoToday } from '../../shared/cairo-time.js';
 import type { Caller } from '../../shared/caller.js';
 import { PrismaService } from '../../shared/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import {
   AppointmentsService,
   type AppointmentView,
@@ -77,6 +78,7 @@ export class QueueService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly appointments: AppointmentsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ---------------------------------------------------------------- moving through the visit
@@ -320,6 +322,8 @@ export class QueueService {
         },
         tx,
       );
+      const current = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId }, select: { slot: { select: { clinicId: true, doctorId: true } } } });
+      await this.notifications.queueChanged(tx, current.slot.clinicId, current.slot.doctorId);
     });
     return this.appointments.view(appointmentId);
   }
@@ -348,6 +352,8 @@ export class QueueService {
       );
     }
     await publishEvent(tx, { type: 'appointment.changed', appointmentId });
+    const current = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId }, select: { slot: { select: { clinicId: true, doctorId: true } } } });
+    await this.notifications.queueChanged(tx, current.slot.clinicId, current.slot.doctorId);
     await this.audit.record(
       {
         caller,

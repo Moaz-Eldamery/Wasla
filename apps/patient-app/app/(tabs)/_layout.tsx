@@ -62,6 +62,13 @@ export default function TabsLayout() {
           tabBarIcon: ({ color }) => <TabIcon symbol="💬" color={color} />,
         }}
       />
+      <Tabs.Screen
+        name="notifications"
+        options={{
+          title: t('inbox.tabTitle'),
+          tabBarIcon: ({ color }) => <TabIcon symbol="🔔" color={color} />,
+        }}
+      />
     </Tabs>
   );
 }

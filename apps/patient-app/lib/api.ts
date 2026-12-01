@@ -24,6 +24,15 @@ export type JourneyStageCode = components['schemas']['JourneyStageCode'];
 export type PatientResult = components['schemas']['PatientResult'];
 export type ResultFile = components['schemas']['ResultFile'];
 export type VisitSummary = components['schemas']['VisitSummary'];
+export type Notification = components['schemas']['Notification'];
+export type NotificationPage = components['schemas']['NotificationPage'];
+
+export function listMyNotifications(cursor?: string): Promise<NotificationPage> {
+  return request(`/me/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
+}
+export function markMyNotificationRead(id: string): Promise<Notification> {
+  return request(`/notifications/${encodeURIComponent(id)}/read`, { method: 'POST' });
+}
 
 /** A released result file saved in the app's private cache, ready to open or share. */
 export interface DownloadedResultFile {

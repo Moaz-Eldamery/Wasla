@@ -3,6 +3,7 @@ import type { AuditService } from '../../shared/audit.service.js';
 import type { Caller } from '../../shared/caller.js';
 import type { PrismaService } from '../../shared/prisma.service.js';
 import { ScheduleService } from './schedule.service.js';
+import type { NotificationsService } from '../notifications/notifications.service.js';
 
 // 06:00 UTC on 24 Nov 2026 is 08:00 in Cairo (UTC+2 in winter).
 const NOW = new Date('2026-11-24T06:00:00Z');
@@ -46,7 +47,8 @@ function setup() {
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
-  const service = new ScheduleService(prisma as unknown as PrismaService, audit as unknown as AuditService);
+  const service = new ScheduleService(prisma as unknown as PrismaService, audit as unknown as AuditService,
+    { cancelled: vi.fn() } as unknown as NotificationsService);
   return { prisma, audit, service };
 }
 

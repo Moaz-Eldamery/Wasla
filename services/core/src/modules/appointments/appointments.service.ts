@@ -31,6 +31,7 @@ import {
 } from './appointment.views.js';
 import { linkFollowUp } from './follow-ups.service.js';
 import { lockSlots } from './slot-locks.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 
 export type { AppointmentView } from './appointment.views.js';
 
@@ -67,6 +68,7 @@ export class AppointmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ---------------------------------------------------------------- browsing
@@ -241,6 +243,7 @@ export class AppointmentsService {
           select: appointmentSelect,
         });
         await linkFollowUp(tx, caller.id, slot.doctorId, created.id);
+        await this.notifications.confirmed(tx, created);
         await publishEvent(tx, {
           type: 'appointment.changed',
           appointmentId: created.id,
@@ -376,6 +379,8 @@ export class AppointmentsService {
           select: appointmentSelect,
         });
         await linkFollowUp(tx, patient.id, slot.doctorId, created.id);
+        await this.notifications.confirmed(tx, created);
+        await this.notifications.queueChanged(tx, clinicId, slot.doctorId);
         await publishEvent(tx, {
           type: 'appointment.changed',
           appointmentId: created.id,

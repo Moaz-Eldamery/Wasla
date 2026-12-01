@@ -7,6 +7,7 @@ How modules publish events: the transactional outbox (`core.outbox_events`) and 
 ## Files
 
 - `outbox.ts`: the `LiveEvent` types (`appointment.changed`, `test.changed`, `slots.changed`) and `publishEvent()`, which saves one in the caller's transaction.
+- KAN-38 adds `notifications.changed` with only the owning patient ID. The saved inbox is written directly in the feature transaction; this outbox event only asks the patient's open inbox to reload.
 - `outbox.poller.ts`: `OutboxPoller`. About every 500 ms it reads up to 100 new rows (`FOR UPDATE SKIP LOCKED`, so two core processes never take the same row), marks them published and hands each to the subscribed handlers. A failing handler is logged and skipped. Delivered rows are deleted after a day.
 - `events.module.ts`: a global module that provides the poller.
 - `outbox.poller.spec.ts`: publishing only IDs, delivering in order to every handler, carrying on past a failing handler, the clean-up, and a database outage.

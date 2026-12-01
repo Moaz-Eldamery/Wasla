@@ -25,4 +25,6 @@ Slots, booking, cancel and reschedule, walk-ins, follow-ups.
 
 Still to come: patients seeing their follow-ups in the app (KAN-40).
 
+KAN-38 injects the public NotificationsService into booking, patient changes and staff schedule changes. New bookings/reschedules and cancellations save generic bilingual inbox items inside the same transaction. Walk-in check-in also refreshes near-turn alerts.
+
 Walk-in booking (KAN-37) checks that the doctor remains active, has the DOCTOR role and is assigned to the active clinical clinic. Rejected taken/unavailable slots are audited after rollback; unexpected booking/audit errors are redacted. The real-database walk-in suite verifies booking, immediate check-in, follow-up linking, audit entries and live events commit or roll back together.
