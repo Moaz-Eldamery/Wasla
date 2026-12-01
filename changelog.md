@@ -1,3 +1,8 @@
+## 2026-12-01 16:16 +0200 · NourElghaly
+Prompt: 2026-12-01 16:08 · NourElghaly
+What: CI's failover job (KAN-63) failed on main right after the merge, before testing anything: `ha.sh up` started the stack with `--pull never`, and core depends on MinIO, whose image a fresh runner hasn't downloaded ("No such image: pgsty/minio"). It passed only where the image was already cached; Reem's branch never ran CI. Now `--pull missing`: backend images are still built once and not rebuilt, and missing dependency images are downloaded. `bash ha-smoke.sh` passes locally on its own isolated project and port.
+Files: ha.sh
+
 ## 2026-12-01 16:01 +0200 · NourElghaly
 Prompt: 2026-12-01 15:45 · NourElghaly
 What: Reem's KAN-38 rule says every booking, reschedule and cancellation saves a patient inbox item, but the AI branch's newer staff flows sent none; NourElghaly asked to wire them up during the merge. Each visit booked in a repeat series and each visit cancelled with it (KAN-60), a visit moved because its doctor is away (KAN-54) and a visit booked for a referral (KAN-58) now save the item in the same transaction, through the public NotificationsService. Unit tests check each call; the referral e2e test checks the saved items in a real database.

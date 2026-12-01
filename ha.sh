@@ -27,8 +27,10 @@ case "${1:-}" in
     dc up --detach --wait postgres gateway
     dc exec -T postgres bash /docker-entrypoint-initdb.d/ha-replication.sh
     # Build each backend image once; the standby services reuse the same images.
+    # `--pull missing` (not `never`): dependencies such as MinIO are not built here,
+    # so a fresh machine (CI runner) has to download their images.
     dc build auth core migrate
-    dc up --no-build --pull never --detach --wait auth core auth-standby core-standby postgres-standby
+    dc up --no-build --pull missing --detach --wait auth core auth-standby core-standby postgres-standby
     ;;
   failover-server)
     [ "$(control server-target)" = primary ] || { echo 'Standby server already active' >&2; exit 1; }
