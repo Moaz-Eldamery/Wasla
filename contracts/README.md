@@ -10,3 +10,5 @@ The agreed API that every app and service follows. The fake server reads it, and
 - `mock.mjs`: what `pnpm mock` runs. Prism reads one document, so it joins `openapi.yaml` and every file in `drafts/` into a temporary file (stopping if a draft repeats a contract path or schema) and serves that on port 4010. Only on the mock, login and `GET /auth/me` answer as a staff member with every role, so each staff screen can be opened.
 - `drafts/`: endpoints a frontend is built against before they are agreed (see `drafts/README.md`).
 - `events.md`: the live-update connection and its `changed` messages (who hears what), and the outbox events behind them (KAN-27).
+
+KAN-24 adds patient password recovery, private profile replacement and verified phone changes under `/auth`. The phone request and confirmation payloads, profile/contact shapes, role boundaries and code limits are in `openapi.yaml`; KAN-29 builds their mobile screens. Patient and staff login also enforce the documented failure cooldown.

@@ -1,3 +1,10 @@
+## 2026-12-01 03:00 +0200 · reemeldeib
+Changes: 2026-12-01 03:28
+
+> Use these defaults (Recommended)
+>
+> Approve the migration folder (Recommended)
+
 ## 2026-12-01 02:56 +0200 · reemeldeib
 Changes: 2026-12-01 02:57
 

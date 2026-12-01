@@ -49,22 +49,26 @@ enum StaffRole {
 
 enum OtpPurpose {
   PHONE_VERIFICATION
+  PASSWORD_RESET
+  PHONE_CHANGE
 
   @@schema("auth")
 }
 
 model Account {
-  id              String      @id @default(uuid()) @db.Uuid
-  type            AccountType
-  name            String
-  phone           String?     @unique
-  email           String?     @unique
-  passwordHash    String      @map("password_hash")
-  roles           StaffRole[]
-  active          Boolean     @default(true)
-  phoneVerifiedAt DateTime?   @map("phone_verified_at") @db.Timestamptz(3)
-  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                    String      @id @default(uuid()) @db.Uuid
+  type                  AccountType
+  name                  String
+  phone                 String?     @unique
+  email                 String?     @unique
+  passwordHash          String      @map("password_hash")
+  roles                 StaffRole[]
+  active                Boolean     @default(true)
+  phoneVerifiedAt       DateTime?   @map("phone_verified_at") @db.Timestamptz(3)
+  emergencyContactName  String?     @map("emergency_contact_name")
+  emergencyContactPhone String?     @map("emergency_contact_phone")
+  createdAt             DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   sessions Session[]
   otpCodes OtpCode[]
@@ -101,19 +105,31 @@ model Session {
 }
 
 model OtpCode {
-  id         String     @id @default(uuid()) @db.Uuid
-  accountId  String     @map("account_id") @db.Uuid
-  purpose    OtpPurpose
-  codeHash   String     @map("code_hash")
-  attempts   Int        @default(0)
-  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
-  expiresAt  DateTime   @map("expires_at") @db.Timestamptz(3)
-  consumedAt DateTime?  @map("consumed_at") @db.Timestamptz(3)
+  id          String     @id @default(uuid()) @db.Uuid
+  accountId   String     @map("account_id") @db.Uuid
+  purpose     OtpPurpose
+  targetPhone String?    @map("target_phone")
+  codeHash    String     @map("code_hash")
+  attempts    Int        @default(0)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  expiresAt   DateTime   @map("expires_at") @db.Timestamptz(3)
+  consumedAt  DateTime?  @map("consumed_at") @db.Timestamptz(3)
 
   account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([accountId, purpose, createdAt])
   @@map("otp_codes")
+  @@schema("auth")
+}
+
+model RateLimit {
+  keyHash         String     @id @map("key_hash")
+  windowStartedAt DateTime   @map("window_started_at") @db.Timestamptz(3)
+  attempts        Int        @default(0)
+  attemptedAt     DateTime[] @default([]) @map("attempted_at") @db.Timestamptz(3)
+  blockedUntil    DateTime?  @map("blocked_until") @db.Timestamptz(3)
+
+  @@map("rate_limits")
   @@schema("auth")
 }
 

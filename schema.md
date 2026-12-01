@@ -15,7 +15,7 @@ One Postgres server, two databases. Each service connects with its own DB user, 
 
 | Database | Schema | Holds | DB users with access |
 |---|---|---|---|
-| `wasla_clinical` | `auth` | Accounts (patients and staff), password hashes, sessions, OTP codes | `wasla_auth`: read/write. `wasla_core`: read-only on `auth.accounts` (id, type, name, phone, roles, active) plus `REFERENCES` for foreign keys; **no access** to password hashes, sessions or OTP codes |
+| `wasla_clinical` | `auth` | Accounts (patients and staff), private emergency contacts, password hashes, sessions, OTP codes and request counters | `wasla_auth`: read/write. `wasla_core`: read-only on `auth.accounts` (id, type, name, phone, roles, active) plus `REFERENCES` for foreign keys; **no access** to password hashes, contacts, sessions, OTP codes or request counters |
 | `wasla_clinical` | `core` | Appointments, slots, queue, visits, notes, tests, results, notifications, journey, audit log, outbox | `wasla_core`: read/write (audit log: insert and read only). `wasla_auth`: insert-only on the audit log, so login events go into the same log |
 | `wasla_ai` | `public` | Knowledge-base entries and embeddings, queue history for the wait model, model versions, AI output log. **De-identified data only** | `wasla_ai`: schema usage and per-object runtime privileges; `wasla_migrator`: migration access only. The AI service has **no** user on `wasla_clinical` |
 
@@ -60,6 +60,8 @@ Every patient and staff account.
 | roles | StaffRole[] | no | empty for patients |
 | active | boolean | no | default `true`. `false` = can't log in; sessions are revoked |
 | phone_verified_at | timestamptz | yes | patients can't log in until set. Not used for staff. Walk-in patients registered at the desk stay null until they sign up in the app |
+| emergency_contact_name | text | yes | patient-editable emergency contact; paired with emergency_contact_phone |
+| emergency_contact_phone | text | yes | Egyptian mobile number, paired with emergency_contact_name; neither column is granted to wasla_core |
 | created_at | timestamptz | no | default now |
 | updated_at | timestamptz | no | |
 
@@ -94,6 +96,7 @@ Phone verification codes. Rate limits for sending and checking codes are counted
 | id | uuid | no | primary key |
 | account_id | uuid | no | → `auth.accounts.id`, cascade delete |
 | purpose | OtpPurpose | no | |
+| target_phone | text | yes | recovery/phone-change destination; null for existing registration codes; codes are bound to this number |
 | code_hash | text | no | the 6-digit code is never stored in plain text |
 | attempts | int | no | default 0; wrong guesses on this code |
 | created_at | timestamptz | no | default now |
@@ -101,6 +104,19 @@ Phone verification codes. Rate limits for sending and checking codes are counted
 | consumed_at | timestamptz | yes | set when the code is used |
 
 Indexes: (`account_id`, `purpose`, `created_at`).
+
+### auth.rate_limits
+Persistent login failure and recovery-send counters (KAN-24). The key is SHA-256 of scope and normalized identifier; raw phone numbers and emails are not stored here. Only `wasla_auth` has runtime access. Updates are serialized by a transaction-level advisory lock on the key.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| key_hash | text | no | primary key; 64 lowercase hex characters |
+| window_started_at | timestamptz(3) | no | start of the current counter window |
+| attempts | int | no | default 0, nonnegative |
+| attempted_at | timestamptz(3)[] | no | default empty array; recent attempt timestamps (at most five); rolling windows discard timestamps outside the period |
+| blocked_until | timestamptz(3) | yes | end of a cooldown; null below the limit |
+
+Migration `20261201030000_account_recovery` adds this table, the emergency-contact pair constraint, the OTP target phone and the two purpose values. Emergency contacts must have both fields set with a nonblank name and an Egyptian mobile number, or both null. Existing rows remain valid. No additional account-column grants are made to core.
 
 ### core.departments
 Hospital departments. Clinical ones are booked; lab and radiology ones receive tests.
@@ -341,7 +357,7 @@ The `wasla_ai` runtime role has `SELECT`, `INSERT`, and `UPDATE` on these two ta
 |---|---|---|
 | AccountType | auth | `PATIENT`, `STAFF` |
 | StaffRole | auth | `RECEPTIONIST`, `DOCTOR`, `LAB`, `ADMIN` |
-| OtpPurpose | auth | `PHONE_VERIFICATION` |
+| OtpPurpose | auth | `PHONE_VERIFICATION`, `PASSWORD_RESET`, `PHONE_CHANGE` |
 | DepartmentKind | core | `CLINICAL`, `LAB`, `RADIOLOGY` |
 | SlotStatus | core | `OPEN`, `BLOCKED`, `CANCELLED` |
 | AppointmentStatus | core | `BOOKED`, `CHECKED_IN`, `IN_CONSULTATION`, `COMPLETED`, `CANCELLED`, `NO_SHOW` |
@@ -365,6 +381,7 @@ Prisma can't express these, so they are written by hand at the end of `database/
 
 - `20261106152244_staff_email_login`: checks `accounts_login_identifier` and `accounts_email_lowercase` on `auth.accounts` (see that table). It also gives staff accounts that existed before it a placeholder email, `staff-<id>@wasla.invalid`, to be replaced with the person's real work email.
 - `20261124133000_schedules_walk_ins_follow_ups`: check `slots_status_reason` on `core.slots` (see that table).
+- `20261201030000_account_recovery`: paired optional emergency-contact check on `auth.accounts`; nonnegative attempts and 64-character SHA-256 counter-key checks on `auth.rate_limits`.
 
 ## Not drafted yet
 

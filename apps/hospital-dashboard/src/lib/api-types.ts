@@ -193,6 +193,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/password-reset/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a patient password reset code (same response for every phone)
+         * @description Patient phone recovery only. Codes expire after 10 minutes, allow 5 guesses and at most 3 sends per phone per hour. Reset requests return a simulated code even for ineligible phones; invalid and expired confirmations use CODE_INVALID. No password, code or phone is included in the audit log.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset a password and revoke every session atomically
+         * @description Patient phone recovery only. Codes expire after 10 minutes, allow 5 guesses and at most 3 sends per phone per hour. Reset requests return a simulated code even for ineligible phones; invalid and expired confirmations use CODE_INVALID. No password, code or phone is included in the audit log.
+         */
+        post: operations["confirmPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the signed-in patient profile
+         * @description The auth service validates the bearer session and requires a patient account before validating input. Only the current patient can be changed; identity headers and account IDs in the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3 sends per phone and requesting patient per hour.
+         */
+        get: operations["getPatientProfile"];
+        /**
+         * Replace the name and optional emergency contact of the signed-in patient
+         * @description The auth service validates the bearer session and requires a patient account before validating input. Only the current patient can be changed; identity headers and account IDs in the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3 sends per phone and requesting patient per hour.
+         */
+        put: operations["updatePatientProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/phone-change/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a code to a new phone; keep the current phone until confirmation
+         * @description The auth service validates the bearer session and requires a patient account before validating input. Only the current patient can be changed; identity headers and account IDs in the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3 sends per phone and requesting patient per hour.
+         */
+        post: operations["requestPhoneChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/phone-change/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify and set the new phone on the signed-in patient
+         * @description The auth service validates the bearer session and requires a patient account before validating input. Only the current patient can be changed; identity headers and account IDs in the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3 sends per phone and requesting patient per hour.
+         */
+        post: operations["confirmPhoneChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/staff": {
         parameters: {
             query?: never;
@@ -1341,6 +1445,29 @@ export interface components {
             /** @description Empty for patients */
             roles: components["schemas"]["StaffRole"][];
         };
+        ResetCodeRequest: {
+            phone: components["schemas"]["Phone"];
+        };
+        ResetPasswordRequest: {
+            phone: components["schemas"]["Phone"];
+            code: string;
+            password: string;
+        };
+        EmergencyContact: {
+            name: string;
+            phone: components["schemas"]["Phone"];
+        };
+        PatientProfile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            phone: components["schemas"]["Phone"];
+            emergencyContact: components["schemas"]["EmergencyContact"] | null;
+        };
+        UpdatePatientProfileRequest: {
+            name: string;
+            emergencyContact: components["schemas"]["EmergencyContact"] | null;
+        };
         /** @enum {string} */
         DepartmentKind: "CLINICAL" | "LAB" | "RADIOLOGY";
         Department: {
@@ -2217,6 +2344,198 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSent"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    confirmPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Completed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED for malformed input; CODE_INVALID for any invalid, expired or exhausted code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getPatientProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientProfile"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    updatePatientProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePatientProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientProfile"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    requestPhoneChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSent"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description PHONE_TAKEN: this number already belongs to an account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    confirmPhoneChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyPhoneRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientProfile"];
+                };
+            };
+            /** @description VALIDATION_FAILED for malformed input; CODE_INVALID for any invalid, expired or exhausted code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description PHONE_TAKEN: this number already belongs to an account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
         };
     };
     listStaff: {

@@ -18,4 +18,7 @@ Accounts: patient registration, profile and emergency contact, phone change, sta
 - `dto/walk-in.dto.ts`: the walk-in body (name, phone).
 - `dto/staff.dto.ts`: the staff list query, the new-staff body and the roles body.
 
-Still to come: profile editing (KAN-24).
+- `patient.guard.ts`: validates the bearer session and patient account type before input validation, ignores identity headers and audits wrong-role access. `@CurrentPatient()` supplies the session to the profile controller.
+- `profile.controller.ts`: patient-only `GET/PUT /auth/me/profile` and `POST /auth/me/phone-change/request` and `/confirm` (KAN-24). Profile and code responses use private/no-store caching.
+- `profile.service.ts`: reads/replaces only the signed-in patient's name and emergency contact. Rechecks the session after acquiring the account lock; phone changes apply only after a code bound to that patient and new number is verified. Profile/phone mutations and audit entries commit together. Uses recovery's public challenge service, never sends codes or contacts to the audit log.
+- `dto/profile.dto.ts`: full profile replacement: a 2–100 character name plus an explicit emergency contact (name and Egyptian mobile number) or null; extra fields are refused.

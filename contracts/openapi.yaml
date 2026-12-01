@@ -34,6 +34,10 @@ info:
     - A record that exists but isn't the caller's returns `404 NOT_FOUND`, the same as one
       that doesn't exist.
     - The wrong role returns `403 FORBIDDEN`.
+    - Patient and staff login allow five failed attempts per normalized identifier
+      within 15 minutes, then return `429 RATE_LIMITED` for 15 minutes from the
+      fifth failure. Successful login clears the counter; unknown identifiers
+      follow the same limit. The `Retry-After` header gives the remaining seconds.
 
 servers:
   - url: http://localhost:8080
@@ -315,6 +319,215 @@ paths:
                 examples: ['DOCTOR']
         '401':
           $ref: '#/components/responses/Unauthorized'
+
+  # ---------------------------------------------------------------- patient recovery and profile (auth)
+  /auth/password-reset/request:
+    post:
+      tags:
+        - Auth
+      summary: Request a patient password reset code (same response for every phone)
+      operationId: requestPasswordReset
+      x-service: auth
+      x-roles:
+        - public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetCodeRequest"
+      responses:
+        "202":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSent"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      description: Patient phone recovery only. Codes expire after 10 minutes, allow 5 guesses and at most
+        3 sends per phone per hour. Reset requests return a simulated code even for ineligible phones;
+        invalid and expired confirmations use CODE_INVALID. No password, code or phone is included in
+        the audit log.
+  /auth/password-reset/confirm:
+    post:
+      tags:
+        - Auth
+      summary: Reset a password and revoke every session atomically
+      operationId: confirmPasswordReset
+      x-service: auth
+      x-roles:
+        - public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "204":
+          description: Completed
+        "400":
+          description: 'VALIDATION_FAILED for malformed input; CODE_INVALID for any invalid, expired or exhausted code.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      description: Patient phone recovery only. Codes expire after 10 minutes, allow 5 guesses and at most
+        3 sends per phone per hour. Reset requests return a simulated code even for ineligible phones;
+        invalid and expired confirmations use CODE_INVALID. No password, code or phone is included in
+        the audit log.
+  /auth/me/profile:
+    get:
+      tags:
+        - Auth
+      summary: Read the signed-in patient profile
+      operationId: getPatientProfile
+      x-service: auth
+      x-roles:
+        - PATIENT
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatientProfile"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      description: The auth service validates the bearer session and requires a patient account before
+        validating input. Only the current patient can be changed; identity headers and account IDs in
+        the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3
+        sends per phone and requesting patient per hour.
+    put:
+      tags:
+        - Auth
+      summary: Replace the name and optional emergency contact of the signed-in patient
+      operationId: updatePatientProfile
+      x-service: auth
+      x-roles:
+        - PATIENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePatientProfileRequest"
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatientProfile"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      description: The auth service validates the bearer session and requires a patient account before
+        validating input. Only the current patient can be changed; identity headers and account IDs in
+        the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3
+        sends per phone and requesting patient per hour.
+  /auth/me/phone-change/request:
+    post:
+      tags:
+        - Auth
+      summary: Send a code to a new phone; keep the current phone until confirmation
+      operationId: requestPhoneChange
+      x-service: auth
+      x-roles:
+        - PATIENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetCodeRequest"
+      responses:
+        "202":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSent"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "PHONE_TAKEN: this number already belongs to an account"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      description: The auth service validates the bearer session and requires a patient account before
+        validating input. Only the current patient can be changed; identity headers and account IDs in
+        the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3
+        sends per phone and requesting patient per hour.
+  /auth/me/phone-change/confirm:
+    post:
+      tags:
+        - Auth
+      summary: Verify and set the new phone on the signed-in patient
+      operationId: confirmPhoneChange
+      x-service: auth
+      x-roles:
+        - PATIENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyPhoneRequest"
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatientProfile"
+        "400":
+          description: 'VALIDATION_FAILED for malformed input; CODE_INVALID for any invalid, expired or exhausted code.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "PHONE_TAKEN: this number already belongs to an account"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      description: The auth service validates the bearer session and requires a patient account before
+        validating input. Only the current patient can be changed; identity headers and account IDs in
+        the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3
+        sends per phone and requesting patient per hour.
 
   # ---------------------------------------------------------------- staff accounts (auth, admins)
   /auth/staff:
@@ -3075,6 +3288,82 @@ components:
           description: Empty for patients
           items:
             $ref: '#/components/schemas/StaffRole'
+
+    ResetCodeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - phone
+      properties:
+        phone:
+          $ref: "#/components/schemas/Phone"
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - phone
+        - code
+        - password
+      properties:
+        phone:
+          $ref: "#/components/schemas/Phone"
+        code:
+          type: string
+          pattern: ^[0-9]{6}$
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+    EmergencyContact:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - phone
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        phone:
+          $ref: "#/components/schemas/Phone"
+    PatientProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - phone
+        - emergencyContact
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        phone:
+          $ref: "#/components/schemas/Phone"
+        emergencyContact:
+          oneOf:
+            - $ref: "#/components/schemas/EmergencyContact"
+            - type: "null"
+    UpdatePatientProfileRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - emergencyContact
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        emergencyContact:
+          oneOf:
+            - $ref: "#/components/schemas/EmergencyContact"
+            - type: "null"
 
     # ---- hospital setup
     DepartmentKind:
