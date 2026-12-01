@@ -1,5 +1,6 @@
 import ApartmentRounded from '@mui/icons-material/ApartmentRounded'
 import BadgeRounded from '@mui/icons-material/BadgeRounded'
+import FactCheckRounded from '@mui/icons-material/FactCheckRounded'
 import ForumRounded from '@mui/icons-material/ForumRounded'
 import InsightsRounded from '@mui/icons-material/InsightsRounded'
 import ManageSearchRounded from '@mui/icons-material/ManageSearchRounded'
@@ -18,11 +19,12 @@ const ADMIN_SECTIONS = [
   { path: 'staff', icon: BadgeRounded },
   { path: 'hospital', icon: ApartmentRounded },
   { path: 'audit', icon: ManageSearchRounded },
+  { path: 'approvals', icon: FactCheckRounded },
 ] as const
 
 /**
  * The frame around every admin section: the shared top bar, then a rail of
- * the five sections on the start side (a strip of tabs on a phone).
+ * the six sections on the start side (a strip of tabs on a phone).
  */
 export function AdminLayout() {
   const { t } = useTranslation()

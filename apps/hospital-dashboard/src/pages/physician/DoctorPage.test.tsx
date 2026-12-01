@@ -258,4 +258,162 @@ describe('Doctor: to-do list and follow-ups', () => {
     expect(JSON.parse(put!.init.body as string)).toEqual({ weeks: 4, note: 'Bring the scan' })
     await waitFor(() => expect(screen.getByRole('button', { name: 'Update follow-up' })).toBeInTheDocument())
   })
+
+  it('issues a sick note from a template, edited for this patient, and prints it (KAN-57)', async () => {
+    const mona = appointment('10:00', 'Mona Adel', 'IN_CONSULTATION')
+    const template = { id: 'tpl-1', kind: 'SICK_NOTE', title: 'Rest at home', body: 'Rest for 2 days.', updatedAt: NOW.toISOString() }
+    const issued: unknown[] = []
+    const calls = doctorGateway([mona], {
+      'GET /doctors/me/document-templates': () => ({ body: [template] }),
+      [`GET /appointments/${mona.id}/documents`]: () => ({ body: issued }),
+      [`POST /appointments/${mona.id}/documents`]: (_url, init) => {
+        const body = JSON.parse(String(init.body)) as Record<string, string>
+        const doc = { id: 'doc-1', appointmentId: mona.id, templateId: body.templateId ?? null, issuedBy: { id: doctor.id, name: doctor.name }, issuedAt: NOW.toISOString(), kind: body.kind, title: body.title, body: body.body }
+        issued.unshift(doc)
+        return { status: 201, body: doc }
+      },
+    })
+    const printed = { write: vi.fn(), close: vi.fn() }
+    const win = { document: printed, focus: vi.fn(), print: vi.fn() }
+    vi.stubGlobal('open', vi.fn(() => win))
+    renderDoctor()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('tab', { name: 'Documents' }))
+    await user.click(await screen.findByRole('combobox', { name: 'Kind' }))
+    await user.click(await screen.findByRole('option', { name: 'Sick note' }))
+    await user.click(screen.getByRole('combobox', { name: 'Start from' }))
+    await user.click(await screen.findByRole('option', { name: 'Rest at home' }))
+    const text = screen.getByRole('textbox', { name: /^Text/ })
+    expect(text).toHaveValue('Rest for 2 days.')
+    await user.clear(text)
+    await user.type(text, 'Rest for 3 days. <no markup>')
+    await user.click(screen.getByRole('button', { name: 'Issue and print' }))
+
+    expect(await screen.findByText('“Rest at home” issued for Mona Adel.')).toBeInTheDocument()
+    const post = calls.find((c) => c.method === 'POST' && c.path === `/appointments/${mona.id}/documents`)
+    expect(JSON.parse(String(post!.init.body))).toEqual({ kind: 'SICK_NOTE', title: 'Rest at home', body: 'Rest for 3 days. <no markup>', templateId: 'tpl-1' })
+    // Printed on its own page, with the doctor's text escaped, never as markup.
+    expect(win.print).toHaveBeenCalled()
+    const html = String(printed.write.mock.calls[0][0])
+    expect(html).toContain('Mona Adel')
+    expect(html).toContain('Rest for 3 days. &lt;no markup&gt;')
+    // It's listed under the visit and can be printed again.
+    expect(await screen.findByRole('button', { name: 'Print Rest at home' })).toBeInTheDocument()
+  })
+
+  it('adds a template from the template manager (KAN-57)', async () => {
+    const mona = appointment('10:00', 'Mona Adel', 'IN_CONSULTATION')
+    const templates: unknown[] = []
+    const calls = doctorGateway([mona], {
+      'GET /doctors/me/document-templates': () => ({ body: templates }),
+      [`GET /appointments/${mona.id}/documents`]: () => ({ body: [] }),
+      'POST /doctors/me/document-templates': (_url, init) => {
+        const tpl = { id: 'tpl-new', updatedAt: NOW.toISOString(), ...(JSON.parse(String(init.body)) as object) }
+        templates.push(tpl)
+        return { status: 201, body: tpl }
+      },
+    })
+    renderDoctor()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('tab', { name: 'Documents' }))
+    await user.click(await screen.findByRole('button', { name: 'Manage my templates' }))
+    const dialog = await screen.findByRole('dialog', { name: 'My templates' })
+    expect(within(dialog).getByText('You have no templates yet.')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: 'Add a template' }))
+    await user.type(within(dialog).getByRole('textbox', { name: /^Title/ }), 'Paracetamol')
+    await user.type(within(dialog).getByRole('textbox', { name: /^Text/ }), 'Paracetamol 500 mg, every 8 hours.')
+    await user.click(within(dialog).getByRole('button', { name: 'Save template' }))
+
+    expect(await screen.findByText('Template “Paracetamol” saved.')).toBeInTheDocument()
+    const post = calls.find((c) => c.method === 'POST' && c.path === '/doctors/me/document-templates')
+    expect(JSON.parse(String(post!.init.body))).toEqual({ kind: 'PRESCRIPTION', title: 'Paracetamol', body: 'Paracetamol 500 mg, every 8 hours.' })
+    expect(await within(dialog).findByRole('button', { name: 'Edit Paracetamol' })).toBeInTheDocument()
+  })
+
+  it('refers the patient to another department, and the receiving doctor sees why (KAN-58)', async () => {
+    const mona = appointment('10:00', 'Mona Adel', 'IN_CONSULTATION')
+    const cardiology = { id: 'cardio', kind: 'CLINICAL', name: { en: 'Cardiology', ar: 'القلب' }, clinics: [] }
+    const own = { id: clinic.departmentId, kind: 'CLINICAL', name: { en: 'Internal Medicine', ar: 'الباطنة' }, clinics: [clinic] }
+    const made: unknown[] = []
+    const calls = doctorGateway([mona], {
+      'GET /departments': () => ({ body: [...departments, own, cardiology] }),
+      [`GET /appointments/${mona.id}/referrals`]: () => ({
+        body: {
+          made,
+          bookedFor: {
+            id: 'ref-in', appointmentId: 'earlier', patient: { id: 'p1', name: 'Mona Adel' },
+            fromDoctor: { id: 'd9', name: 'Dr. Omar Said' }, fromDepartment: { en: 'Neurology', ar: 'الأعصاب' },
+            toDepartment: { id: own.id, name: own.name }, reason: 'Recurring headaches', status: 'BOOKED',
+            createdAt: NOW.toISOString(), bookedAppointment: { id: mona.id, startsAt: mona.startsAt, doctorName: doctor.name },
+          },
+        },
+      }),
+      [`POST /appointments/${mona.id}/referrals`]: (_url, init) => {
+        const body = JSON.parse(String(init.body)) as { departmentId: string; reason: string }
+        const r = {
+          id: 'ref-out', appointmentId: mona.id, patient: { id: 'p1', name: 'Mona Adel' }, fromDoctor: { id: doctor.id, name: doctor.name },
+          fromDepartment: own.name, toDepartment: { id: body.departmentId, name: cardiology.name }, reason: body.reason,
+          status: 'PENDING', createdAt: NOW.toISOString(), bookedAppointment: null,
+        }
+        made.unshift(r)
+        return { status: 201, body: r }
+      },
+    })
+    renderDoctor()
+    const user = userEvent.setup()
+
+    // This visit was booked for a referral: the banner says who referred and why.
+    expect(await screen.findByText('Referred by Dr. Omar Said (Neurology):')).toBeInTheDocument()
+    expect(screen.getByText('Recurring headaches')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: 'Referrals' }))
+    await user.click(await screen.findByRole('combobox', { name: /Department/ }))
+    // Only other clinical departments are offered.
+    expect(screen.queryByRole('option', { name: 'Internal Medicine' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'Laboratory' })).not.toBeInTheDocument()
+    await user.click(await screen.findByRole('option', { name: 'Cardiology' }))
+    await user.type(screen.getByRole('textbox', { name: /Reason for the referral/ }), 'Irregular heartbeat')
+    await user.click(screen.getByRole('button', { name: 'Refer' }))
+
+    expect(await screen.findByText('Mona Adel referred to Cardiology.')).toBeInTheDocument()
+    const post = calls.find((c) => c.method === 'POST' && c.path === `/appointments/${mona.id}/referrals`)
+    expect(JSON.parse(String(post!.init.body))).toEqual({ departmentId: 'cardio', reason: 'Irregular heartbeat' })
+    expect(await screen.findByText('Waiting to be booked')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cancel the referral to Cardiology' })).toBeInTheDocument()
+  })
+
+  it('asks for approval of a service and sees the decision (KAN-59)', async () => {
+    const mona = appointment('10:00', 'Mona Adel', 'IN_CONSULTATION')
+    const asked: unknown[] = [
+      {
+        id: 'apr-0', appointmentId: mona.id, service: 'Physiotherapy', reason: 'After surgery', status: 'REJECTED',
+        doctor: { id: doctor.id, name: doctor.name }, department: { en: 'Orthopedics', ar: 'العظام' }, createdAt: NOW.toISOString(),
+        decidedBy: { id: 'a1', name: 'Demo Admin' }, decidedAt: NOW.toISOString(), decisionComment: 'Not covered',
+      },
+    ]
+    const calls = doctorGateway([mona], {
+      [`GET /appointments/${mona.id}/approvals`]: () => ({ body: asked }),
+      [`POST /appointments/${mona.id}/approvals`]: (_url, init) => {
+        const body = JSON.parse(String(init.body)) as { service: string; reason: string }
+        const a = { ...(asked[0] as object), id: 'apr-1', ...body, status: 'PENDING', decidedBy: null, decidedAt: null, decisionComment: null }
+        asked.unshift(a)
+        return { status: 201, body: a }
+      },
+    })
+    renderDoctor()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('tab', { name: 'Approvals' }))
+    expect(await screen.findByText('Admin: Not covered')).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: /^Service/ }), 'MRI of the knee')
+    await user.type(screen.getByRole('textbox', { name: /Why it’s needed/ }), 'Suspected ligament tear')
+    await user.click(screen.getByRole('button', { name: 'Ask for approval' }))
+
+    expect(await screen.findByText('Approval asked for “MRI of the knee”.')).toBeInTheDocument()
+    const post = calls.find((c) => c.method === 'POST' && c.path === `/appointments/${mona.id}/approvals`)
+    expect(JSON.parse(String(post!.init.body))).toEqual({ service: 'MRI of the knee', reason: 'Suspected ligament tear' })
+    expect(await screen.findByText('Waiting')).toBeInTheDocument()
+  })
 })

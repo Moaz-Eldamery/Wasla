@@ -183,11 +183,48 @@ A patient's booking of a slot, and the visit that follows. There is no queue tab
 | no_show_reason | text | yes | why the receptionist marked a no-show (KAN-26) |
 | moved_up_at | timestamptz | yes | when a receptionist last moved this waiting patient to the front of their doctor's line (KAN-55) |
 | move_up_reason | text | yes | the reason they gave; shown on the queue board |
+| series_id | uuid | yes | → `core.appointment_series.id` (`ON DELETE SET NULL`), the repeating series it was booked in (KAN-60); indexed |
+| rescheduled_at | timestamptz | yes | when a receptionist moved it to another slot because its doctor is away (KAN-54) |
+| reschedule_reason | text | yes | the absence's reason; the patient sees it with the new time |
 | updated_at | timestamptz | no | |
 
 Indexes / constraints:
 - `patient_id`; `slot_id`; (`status`, `checked_in_at`)
 - **unique `slot_id` where `status <> 'CANCELLED'`** (raw SQL): one active booking per slot, enforced by the database
+
+### core.doctor_absences
+A doctor away for some Cairo days (KAN-54). Marking it blocks the doctor's free slots in those days.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| doctor_id | uuid | no | → `auth.accounts.id` |
+| from_day | date | no | first Cairo day away |
+| to_day | date | no | last Cairo day away, included; not before `from_day` (raw SQL check) |
+| reason | text | no | 1 to 300 characters (checked by the API); put on the blocked slots and on each booking moved |
+| recorded_by_id | uuid | no | → `auth.accounts.id`, the receptionist |
+| created_at | timestamptz | no | default now |
+
+Index: (`doctor_id`, `to_day`).
+
+### core.appointment_series
+A repeating series of follow-up visits a receptionist booked from a visit (KAN-60). Each visit in it is a normal appointment with `series_id` set.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| source_appointment_id | uuid | no | → `core.appointments.id`, the visit it was booked from |
+| patient_id | uuid | no | → `auth.accounts.id` |
+| doctor_id | uuid | no | → `auth.accounts.id`, the same doctor for every visit |
+| clinic_id | uuid | no | → `core.clinics.id`, the same clinic for every visit |
+| every_weeks | int | no | 1 to 52 (raw SQL check) |
+| visits | int | no | how many were asked for, 2 to 12 (raw SQL check); days with no free slot were skipped |
+| created_by_id | uuid | no | → `auth.accounts.id`, the receptionist |
+| created_at | timestamptz | no | default now |
+| cancelled_at | timestamptz | yes | set when the whole series is cancelled |
+| cancel_reason | text | yes | the reason, also put on each visit it cancelled |
+
+Index: `source_appointment_id`.
 
 ### core.follow_up_requests
 A doctor asks the patient to come back in about N weeks (KAN-43). Pending until the patient books a visit with the same doctor; then `booked_appointment_id` points to it. Rules are in `business.md`.
@@ -269,6 +306,74 @@ What the patient sees at each stage of a visit. Data, not code: change the text 
 | next_step_en | text | no | |
 | location | JourneyLocation | no | where the "go here" location comes from |
 
+### core.service_approvals
+A doctor asks for a service to be approved for a visit; an admin decides (KAN-59). Admins never see the patient.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| appointment_id | uuid | no | → `core.appointments.id` |
+| doctor_id | uuid | no | → `auth.accounts.id`, the visit's doctor who asked |
+| service | text | no | 1 to 200 characters (checked by the API) |
+| reason | text | no | 1 to 1,000 characters (checked by the API) |
+| status | ApprovalStatus | no | default `PENDING` |
+| decided_by_id | uuid | yes | → `auth.accounts.id`, the admin who decided |
+| decided_at | timestamptz | yes | |
+| decision_comment | text | yes | required by the API when rejecting |
+| created_at | timestamptz | no | default now |
+| updated_at | timestamptz | no | |
+
+Indexes: (`status`, `created_at`); `appointment_id`. Check `service_approvals_decision` (raw SQL): `decided_by_id` and `decided_at` are set exactly when the status isn't `PENDING`.
+
+### core.referrals
+A doctor refers a patient from a visit to another clinical department (KAN-58). Its status isn't stored: pending while `booked_appointment_id` is null, booked once a visit is linked, completed when that visit is `COMPLETED`, cancelled once `cancelled_at` is set.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| appointment_id | uuid | no | → `core.appointments.id`, the visit it was made in |
+| patient_id | uuid | no | → `auth.accounts.id` |
+| doctor_id | uuid | no | → `auth.accounts.id`, the referring doctor |
+| department_id | uuid | no | → `core.departments.id`, the clinical department referred to |
+| reason | text | no | 1 to 500 characters (checked by the API). Shown to the receiving doctor, never to receptionists |
+| booked_appointment_id | uuid | yes | → `core.appointments.id` (`ON DELETE SET NULL`), **unique**: the visit booked for it; null while pending |
+| cancelled_at | timestamptz | yes | set when the referring doctor cancels it |
+| created_at | timestamptz | no | default now |
+| updated_at | timestamptz | no | |
+
+Indexes: (`department_id`, `cancelled_at`, `booked_appointment_id`); `appointment_id`.
+
+### core.document_templates
+A doctor's own reusable text (KAN-57). Only that doctor sees or uses it.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| doctor_id | uuid | no | → `auth.accounts.id`, the owner |
+| kind | DocumentKind | no | |
+| title | text | no | 1 to 120 characters (checked by the API) |
+| body | text | no | 1 to 10,000 characters (checked by the API) |
+| created_at | timestamptz | no | default now |
+| updated_at | timestamptz | no | |
+
+Index: (`doctor_id`, `kind`).
+
+### core.issued_documents
+A document a doctor issued in a visit (KAN-57): a copy of the finished text, never changed.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| appointment_id | uuid | no | → `core.appointments.id` |
+| kind | DocumentKind | no | |
+| title | text | no | |
+| body | text | no | |
+| template_id | uuid | yes | → `core.document_templates.id` (`ON DELETE SET NULL`); the template it started from |
+| issued_by_id | uuid | no | → `auth.accounts.id`, the visit's doctor |
+| issued_at | timestamptz | no | default now |
+
+Index: (`appointment_id`, `issued_at`). Raw SQL in `20261130223000_document_templates`: `wasla_core` has no `UPDATE` or `DELETE` on this table, so an issued document can only be added.
+
 ### core.audit_log
 Who did what, when. Append-only.
 
@@ -349,6 +454,8 @@ The `wasla_ai` runtime role has `SELECT`, `INSERT`, and `UPDATE` on these two ta
 | JourneyStageCode | core | `BOOKED`, `CHECKED_IN`, `WITH_DOCTOR`, `TEST_ORDERED`, `RESULT_READY`, `DONE` |
 | JourneyLocation | core | `APPOINTMENT_CLINIC`, `TEST_CLINIC`, `NONE` |
 | AuditOutcome | core | `SUCCESS`, `DENIED`, `FAILED` |
+| DocumentKind | core | `PRESCRIPTION`, `MEDICAL_REPORT`, `SICK_NOTE` |
+| ApprovalStatus | core | `PENDING`, `APPROVED`, `REJECTED` |
 
 ## Raw SQL in the first migration
 
@@ -365,6 +472,10 @@ Prisma can't express these, so they are written by hand at the end of `database/
 
 - `20261106152244_staff_email_login`: checks `accounts_login_identifier` and `accounts_email_lowercase` on `auth.accounts` (see that table). It also gives staff accounts that existed before it a placeholder email, `staff-<id>@wasla.invalid`, to be replaced with the person's real work email.
 - `20261124133000_schedules_walk_ins_follow_ups`: check `slots_status_reason` on `core.slots` (see that table).
+- `20261130233000_doctor_absences`: check `doctor_absences_days` on `core.doctor_absences` (see that table).
+- `20261130231500_appointment_series`: checks `appointment_series_every_weeks` and `appointment_series_visits` on `core.appointment_series` (see that table).
+- `20261130230000_service_approvals`: check `service_approvals_decision` on `core.service_approvals` (see that table).
+- `20261130223000_document_templates`: revokes `UPDATE` and `DELETE` on `core.issued_documents` from `wasla_core`.
 
 ## Not drafted yet
 

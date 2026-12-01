@@ -98,7 +98,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │       └── src/                 App.tsx (routes), LoginPage, session, theme, time helpers
 │           ├── pages/           one folder per role: receptionist/ physician/ lab/ admin/
 │           │                    (receptionist: today, walk-ins and doctor schedules;
-│           │                    physician: the day, the visit, follow-ups and the to-do list)
+│           │                    physician: the day, the visit, follow-ups, referrals, documents and the to-do list;
+│           │                    receptionist also: referrals to book, repeat visits and doctor away)
 │           ├── components/      UI pieces several roles share: AppShell, DayBook, QueuePanel, StatusChip, NotAllowed
 │           ├── lib/             api.ts, socket.ts, api-types.ts: the ONLY backend calls
 │           └── translations/    ar.json, en.json, i18n.ts
@@ -118,7 +119,11 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       │                    appointments: also schedule.controller.ts, schedule.service.ts,
     │       │                    schedule.views.ts (KAN-28) and follow-ups.controller.ts,
     │       │                    follow-ups.service.ts (KAN-43), with their dto/ files and tests;
-    │       │                    bookWalkIn() for walk-ins (KAN-42)
+    │       │                    bookWalkIn() for walk-ins (KAN-42); referrals.controller.ts,
+    │       │                    referrals.service.ts and dto/referral.dto.ts with their test (KAN-58);
+    │       │                    series.controller.ts, series.service.ts and dto/series.dto.ts with
+    │       │                    their test (KAN-60); absences.controller.ts, absences.service.ts
+    │       │                    and dto/absence.dto.ts with their test (KAN-54)
     │       │                    queue-checkin: the walk-in endpoint and its ticket (KAN-42)
     │       │                    clinical-care: clinical.module.ts, clinical.controller.ts,
     │       │                    clinical.service.ts, clinical.dto.ts, clinical.views.ts,
@@ -128,6 +133,10 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       │                    visit-notes.service.spec.ts (KAN-11)
     │       │                    doctor-todo.controller.ts, doctor-todo.service.ts and its
     │       │                    test (KAN-43); imports the appointments module for follow-ups
+    │       │                    documents.controller.ts, documents.service.ts, documents.dto.ts,
+    │       │                    documents.views.ts and documents.service.spec.ts (KAN-57)
+    │       │                    approvals.controller.ts, approvals.service.ts, approvals.dto.ts and
+    │       │                    approvals.service.spec.ts (KAN-59); exported for the admin module
     │       │                    admin-reporting: admin.controller.ts (all /admin/*, ADMIN only),
     │       │                    hospital-setup, statistics and audit-log services,
     │       │                    audit-actions.ts (stored action names → screen actions)
@@ -226,7 +235,7 @@ The Milestone 1 design is a logical view. Risk TR-1 says to keep the logical arc
 | Design component | In the prototype | Differs from the design? |
 |---|---|---|
 | Patients App | `apps/patient-app` | No |
-| Hospital Dashboard | `apps/hospital-dashboard` | No (approval-reviewer view not built: out of scope) |
+| Hospital Dashboard | `apps/hospital-dashboard` | No. The approval reviewer is an admin, on the admin screens' Approvals section (KAN-59), not a separate role |
 | API Gateway + Rate Limiter + Request Validator | Traefik, configured in `docker-compose.yml`. Per-user/OTP limits in `services/auth/src/authentication`; schema validation in each service | Single copy instead of two |
 | Auth Layer | `services/auth`, forward-auth from Traefik on every request, fails closed | Single copy instead of two |
 | Core Backend (6 modules) | `services/core/src/modules` | Single copy instead of two |

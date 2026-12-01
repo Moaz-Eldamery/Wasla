@@ -10,7 +10,7 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
 | Receptionist | Website | Appointments, check-in and queue for their assigned clinics. **No medical details** |
 | Doctor | Website | Their own patients' visits: notes, test orders, results, releasing results |
 | Lab / radiology | Website | Tests ordered for their department; uploads results |
-| Admin | Website | Staff, departments, clinics, statistics, the AI chatbot. **No medical records** |
+| Admin | Website | Staff, departments, clinics, statistics, the AI chatbot, service approvals. **No medical records** |
 
 - Every request checks both the role **and** whether the record belongs to that user. Someone else's record returns "not found", so its existence isn't leaked.
 - Important actions (logins, bookings, including failed ones, reading medical records, releasing results, role changes, refused access) are written to an audit log. The log can't be edited or deleted.
@@ -106,7 +106,7 @@ Only these moves are allowed. For example, a visit can't be completed before it 
   - Only the appointment's own doctor completes the visit.
   - The patient sees how many people are ahead of them in the same doctor's line, and an estimated wait. The estimate is always labelled as an estimate.
   - **Wait estimate (KAN-26):** people ahead × the doctor's average visit length. The average is from calling the patient in to completing the visit, over that doctor's visits completed in the last 30 days, rounded up to whole minutes. With fewer than 5 such visits a visit counts as 15 minutes. "You are next" shows no estimate.
-- **No-show (KAN-26):** a receptionist of the appointment's clinic marks a checked-in patient who isn't there when called as a no-show, with a reason (kept on the appointment and in the audit log). They leave their doctor's line. A follow-up booked into that visit is pending again, as when staff cancel its slot.
+- **No-show (KAN-26):** a receptionist of the appointment's clinic marks a checked-in patient who isn't there when called as a no-show, with a reason (kept on the appointment and in the audit log). They leave their doctor's line. A follow-up or referral booked into that visit is pending again, as when staff cancel its slot.
   - The clinic's queue board shows every doctor's waiting and in-consultation patients, each with their doctor. Receptionists and doctors assigned to the clinic can see it. No medical details.
 - **Journey:** at every step the patient sees their current stage, what to do next and where to go (building, floor, directions). Stages and messages are stored as data in `core.journey_stages`, in Arabic and English:
   - `BOOKED` → appointment clinic
@@ -136,6 +136,44 @@ Only these moves are allowed. For example, a visit can't be completed before it 
 - **Urgent results (KAN-56):** when uploading, the lab can tick "Urgent result" for a critical finding, with a required reason (1 to 300 characters). The doctor's to-do list puts urgent results first, with an "Urgent" label and the reason, and the visit's test shows it too. Uploading again replaces the flag. The patient never sees the flag or the reason.
 - **The patient only sees a result after the doctor releases it.** Before that they see "waiting for review", with no content.
 - On the phone, a released result is downloaded with the patient's session and saved only in the app's private cache. The patient can open it or share the file themselves. Saved results are deleted from the phone when the session ends (logout or expired session).
+
+### Doctor away (receptionist, KAN-54)
+- A receptionist marks one of their clinic's active doctors **away** from one Cairo day to another (both included, starting today or later, at most 60 days), with a reason.
+- The doctor's **free** future slots in those days are **blocked** with that reason, in every clinic: the doctor is away everywhere. Booked slots are not touched.
+- The **Doctor away** screen lists the clinic's doctors' absences that aren't over, and every patient of that clinic still booked (`BOOKED`, not started) with an away doctor, each with suggested free slots in the receptionist's clinics of the same department: up to 3 of **other doctors**, within a week of the visit and closest to its time, then up to 2 of the **same doctor** once they're back (within 30 days).
+- The receptionist **moves** a patient with one click. The visit keeps its identity and moves to the new slot; the patient sees the new time and the reason. A follow-up linked to it is pending again if the doctor changed (a follow-up is with one doctor); a referral stays linked (same department).
+- A booking nobody moves stays as it is. Marking away and moving are audited.
+- An absence can't be undone from this screen; blocked slots can be opened again one by one on **Doctor schedules**.
+
+### Repeat visits (receptionist, KAN-60)
+- From a visit that took place or is still to come (not cancelled or a no-show), a receptionist of its clinic books a **series**: a visit every N weeks (1 to 52) after it, K times (2 to 12), with the **same doctor in the same clinic**.
+- For each date, Wasla books the doctor's free future slot that day closest to the first visit's time of day (the earlier one on a tie). A day with no free slot is **skipped** and listed, so the receptionist can add slots and book the rest. If no day has a free slot, nothing is booked.
+- Each visit in a series is a normal appointment: it is checked in, cancelled or moved on its own, and booking it links a pending follow-up as any booking does.
+- **Cancelling the series** (with a reason the patient sees) cancels each of its visits that is still `BOOKED` and hasn't started; visits that took place or are under way stay as they are. Follow-ups and referrals booked into the cancelled visits are pending again.
+- Booking and cancelling a series are audited, and each visit is audited as a booking or cancellation.
+
+### Internal referrals (KAN-58)
+- During or after a visit (`IN_CONSULTATION` or `COMPLETED`), the visit's own doctor can refer the patient to **another active clinical department**, with a reason (1 to 500 characters). Several referrals per visit are allowed.
+- **Receptionists of that department** (assigned to any of its clinics) see it under **Referrals to book**, oldest first, with the patient, the referring doctor and their department, but **not the reason** (no medical details at the desk). They book one of the department's free future slots in a clinic they work in; that visit is linked to the referral.
+- **Status** is worked out, not stored: *waiting to be booked* (pending) → *booked* (a visit is linked) → *seen* (that visit is `COMPLETED`), or *cancelled*. The referring doctor sees it on the visit's Referrals tab, and can cancel a referral only while it is pending.
+- If staff cancel the booked slot, or the patient is marked a no-show for it, the referral is pending again, as with follow-ups.
+- The **receiving doctor** sees who referred the patient, from which department and why, on the booked visit. They never see the referring doctor's notes.
+- Creating, booking and cancelling a referral are audited (the reason is not copied into the log).
+- Patients don't see referrals in the app yet; that comes later.
+
+## Service approvals (KAN-59)
+- During or after a visit (`IN_CONSULTATION` or `COMPLETED`), the visit's own doctor can ask for a service to be approved: the service (1 to 200 characters) and why it's needed (1 to 1,000). Admins read both, so they must not hold clinical notes or the patient's name.
+- **Admins** review the requests under **Approvals**: pending ones oldest first. Each shows the service, the reason, the requesting doctor, the visit's department and when it was asked, and **never the patient**.
+- An admin **approves** it, or **rejects** it with a comment (required for a rejection, up to 500 characters; optional for an approval). A request is decided once and can't be changed afterwards.
+- The doctor sees each request on the visit's Approvals tab: waiting, approved or rejected, with the admin's comment.
+- Asking and deciding are audited.
+
+## Documents: prescriptions, medical reports and sick notes (KAN-57)
+- Each doctor keeps their **own templates** (kind, title and text, up to 10,000 characters). Only that doctor sees, changes or deletes them; another doctor's template is "not found".
+- In a visit, the visit's own doctor picks a kind, optionally starts from one of their templates, edits the text for this patient and issues it, while the visit is `IN_CONSULTATION` or `COMPLETED`. They can also save the text as a new template.
+- An issued document is a **copy** of the text at that moment, saved on the visit with who issued it and when. It is never changed or deleted, and changing or deleting the template later doesn't touch it.
+- The website prints it on its own page: the kind, title, patient's name, date, doctor and the text, with a line for the signature and stamp.
+- Issuing and template changes are audited, without the text. Patients don't see issued documents in the app yet; that comes later.
 
 ## Visit notes
 - Doctors write and edit notes for a visit. Every edit keeps the previous version.

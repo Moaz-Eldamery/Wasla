@@ -1,3 +1,32 @@
+## 2026-12-01 08:32 +0200 · Moaz Mohamed
+Changes: 2026-12-01 08:38
+
+> [Image #2] i dont think this is safe to merge
+
+## 2026-12-01 08:22 +0200 · Moaz Mohamed
+Changes: none
+
+> wait (KAN-54, 57, 58, 59, 60) are not yet merged?
+
+## 2026-12-01 08:21 +0200 · Moaz Mohamed
+Changes: none
+
+> I am talking for the staff dashboard
+
+## 2026-12-01 08:20 +0200 · Moaz Mohamed
+Changes: none
+
+> are there any other KAN for the yet to be done excluding AI or we are good?
+
+## 2026-11-30 23:27 +0200 · Moaz Mohamed
+Changes: none
+
+> what other tasks are left for the dashboards
+
+## 2026-11-30 22:24 +0200 · Moaz Mohamed
+Changes: 2026-11-30 22:40, 2026-11-30 22:53, 2026-11-30 23:01, 2026-11-30 23:10, 2026-11-30 23:22
+
+> nvm claude continue the tasks you were doing as we agreed on before. dont forget to update teh jira as well
 ## 2026-12-01 06:04 +0200 · Youssef Salem
 Changes: 2026-12-01 06:04, 2026-12-01 06:09
 
@@ -39,7 +68,7 @@ Changes: none
 > after you finish the current KAN you are working on, please unassign any KAN that is not yet done on the jira board
 
 ## 2026-11-30 22:06 +0200 · Moaz Mohamed
-Changes: none
+Changes: 2026-11-30 22:10
 
 > finish the current KAN you are working on and then stop ok there a slight change in plans
 

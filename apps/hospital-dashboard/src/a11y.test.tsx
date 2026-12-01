@@ -28,6 +28,8 @@ const labClinic = { ...clinic, id: 'lab-c1', name: { en: 'Main Lab', ar: 'الم
 const SCREENS: { path: string; heading: RegExp }[] = [
   { path: '/reception', heading: /Today's appointments|مواعيد اليوم/ },
   { path: '/reception/schedule', heading: /Doctor schedules|جداول الأطباء/ },
+  { path: '/reception/referrals', heading: /Referrals to book|تحويلات بانتظار الحجز/ },
+  { path: '/reception/absences', heading: /Doctor away|طبيب غائب/ },
   { path: '/doctor', heading: /./ },
   { path: '/lab', heading: /Lab worklist|./ },
   { path: '/admin/statistics', heading: /./ },
@@ -35,6 +37,7 @@ const SCREENS: { path: string; heading: RegExp }[] = [
   { path: '/admin/hospital', heading: /./ },
   { path: '/admin/audit', heading: /./ },
   { path: '/admin/assistant', heading: /./ },
+  { path: '/admin/approvals', heading: /Approvals|الموافقات/ },
 ]
 
 function gateway(user: User | null) {
@@ -59,6 +62,9 @@ function gateway(user: User | null) {
     'GET /doctors/me/appointments': () => ({ body: [karim] }),
     'GET /doctors/me/to-do': () => ({ body: { resultsToReview: [], notesToFinish: [], followUps: [] } }),
     'GET /lab/tests': () => ({ body: [] }),
+    'GET /referrals': () => ({ body: [] }),
+    'GET /admin/approvals': () => ({ body: [] }),
+    'GET /clinics/clinic-3/absences': () => ({ body: { absences: [], toMove: [] } }),
     'GET /admin/departments': () => ({ body: adminDepartments() }),
     'GET /admin/statistics': () => ({ body: statistics() }),
     'GET /auth/staff': () => ({ body: staffList }),

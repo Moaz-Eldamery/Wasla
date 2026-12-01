@@ -459,6 +459,27 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
       expect(states('DONE', true)).toEqual(['done', 'done', 'done', 'done', 'done']);
     });
 
+    it('says when staff moved the visit because the doctor is away, and why (KAN-54)', async () => {
+      const visit = {
+        ...appointmentWith(appointmentId, 'BOOKED', '2026-11-12T09:00:00Z', 'Dr. Karim Hassan'),
+        rescheduledAt: '2026-11-07T10:00:00Z',
+        rescheduleReason: 'Dr. Kareem is away at a conference',
+      };
+      routeFetch({
+        'GET /me/appointments?when=upcoming': [visit],
+        'GET /me/appointments?when=past': [],
+        [`GET /appointments/${appointmentId}/journey`]: journeyAt(appointmentId, 'BOOKED', 'Come at your time'),
+        'GET /me/results': [],
+      });
+
+      await render(<VisitScreen />);
+
+      expect((await screen.findByTestId('visit-moved')).props.children).toBe(
+        'Your visit was moved to this time: Dr. Kareem is away at a conference',
+      );
+      expect(screen.getByTestId('visit-doctor').props.children).toBe('Dr. Karim Hassan');
+    });
+
     it('shows the checked-in step with people ahead and where to go, and keeps it current live and every minute', async () => {
       jest.useFakeTimers();
       try {

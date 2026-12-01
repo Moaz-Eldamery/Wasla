@@ -43,6 +43,7 @@ function setup() {
     },
     staffClinic: { findUnique: vi.fn().mockResolvedValue({ clinicId: CLINIC }) },
     followUpRequest: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    referral: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     $executeRaw: vi.fn().mockResolvedValue(1),
     outboxEvent: { create: vi.fn().mockResolvedValue({}) },
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prisma)),

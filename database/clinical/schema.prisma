@@ -79,6 +79,17 @@ model Account {
   testsReleased      TestOrder[]        @relation("TestReleasedBy")
   resultFilesUploads TestResultFile[]
   auditEntries       AuditLog[]
+  documentTemplates  DocumentTemplate[]
+  documentsIssued    IssuedDocument[]
+  referralsAsPatient Referral[]         @relation("ReferralPatient")
+  referralsMade      Referral[]         @relation("ReferralDoctor")
+  approvalsAsked     ServiceApproval[]  @relation("ApprovalDoctor")
+  approvalsDecided   ServiceApproval[]  @relation("ApprovalReviewer")
+  seriesAsPatient    AppointmentSeries[] @relation("SeriesPatient")
+  seriesAsDoctor     AppointmentSeries[] @relation("SeriesDoctor")
+  seriesCreated      AppointmentSeries[] @relation("SeriesCreatedBy")
+  absences           DoctorAbsence[]     @relation("AbsenceDoctor")
+  absencesRecorded   DoctorAbsence[]     @relation("AbsenceRecordedBy")
 
   @@map("accounts")
   @@schema("auth")
@@ -192,7 +203,8 @@ model Department {
   active    Boolean        @default(true)
   createdAt DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
 
-  clinics Clinic[]
+  clinics   Clinic[]
+  referrals Referral[]
 
   @@map("departments")
   @@schema("core")
@@ -214,6 +226,7 @@ model Clinic {
   staff      StaffClinic[]
   slots      Slot[]
   testOrders TestOrder[]
+  series     AppointmentSeries[]
 
   @@index([departmentId])
   @@map("clinics")
@@ -271,6 +284,12 @@ model Appointment {
   // their doctor's line, and why. Null if never moved.
   movedUpAt    DateTime?         @map("moved_up_at") @db.Timestamptz(3)
   moveUpReason String?           @map("move_up_reason")
+  // KAN-60: the repeating series this visit was booked in, if any.
+  seriesId     String?           @map("series_id") @db.Uuid
+  // KAN-54: when staff moved this booking to another slot because its doctor
+  // is away, and why. The patient sees the reason with the new time.
+  rescheduledAt    DateTime?     @map("rescheduled_at") @db.Timestamptz(3)
+  rescheduleReason String?       @map("reschedule_reason")
   updatedAt    DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   patient           Account            @relation(fields: [patientId], references: [id])
@@ -279,10 +298,17 @@ model Appointment {
   testOrders        TestOrder[]
   followUpRequested FollowUpRequest?   @relation("FollowUpFrom")
   followUpBooking   FollowUpRequest?   @relation("FollowUpBooked")
+  documents         IssuedDocument[]
+  referralsMade     Referral[]         @relation("ReferralFrom")
+  referralBooking   Referral?          @relation("ReferralBooked")
+  approvals         ServiceApproval[]
+  series            AppointmentSeries? @relation("SeriesVisits", fields: [seriesId], references: [id], onDelete: SetNull)
+  seriesStarted     AppointmentSeries[] @relation("SeriesFrom")
 
   @@index([patientId])
   @@index([slotId])
   @@index([status, checkedInAt])
+  @@index([seriesId])
   @@map("appointments")
   @@schema("core")
 }
@@ -420,5 +446,165 @@ model OutboxEvent {
 
   @@index([publishedAt, id])
   @@map("outbox_events")
+  @@schema("core")
+}
+
+// KAN-57: what kind of document a template or an issued document is.
+enum DocumentKind {
+  PRESCRIPTION
+  MEDICAL_REPORT
+  SICK_NOTE
+
+  @@schema("core")
+}
+
+// KAN-57: a doctor's own reusable text for a prescription, medical report or
+// sick note. Only that doctor sees or uses it.
+model DocumentTemplate {
+  id        String       @id @default(uuid()) @db.Uuid
+  doctorId  String       @map("doctor_id") @db.Uuid
+  kind      DocumentKind
+  title     String
+  body      String
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  doctor Account          @relation(fields: [doctorId], references: [id])
+  issued IssuedDocument[]
+
+  @@index([doctorId, kind])
+  @@map("document_templates")
+  @@schema("core")
+}
+
+// KAN-57: a document the visit's doctor issued. A copy of the text at the
+// time, so changing or deleting the template never changes it. Never updated.
+model IssuedDocument {
+  id            String       @id @default(uuid()) @db.Uuid
+  appointmentId String       @map("appointment_id") @db.Uuid
+  kind          DocumentKind
+  title         String
+  body          String
+  templateId    String?      @map("template_id") @db.Uuid
+  issuedById    String       @map("issued_by_id") @db.Uuid
+  issuedAt      DateTime     @default(now()) @map("issued_at") @db.Timestamptz(3)
+
+  appointment Appointment       @relation(fields: [appointmentId], references: [id])
+  template    DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  issuedBy    Account           @relation(fields: [issuedById], references: [id])
+
+  @@index([appointmentId, issuedAt])
+  @@map("issued_documents")
+  @@schema("core")
+}
+
+// KAN-58: a doctor refers the patient from a visit to another clinical
+// department. Pending until a receptionist of that department books a visit
+// for it (booked_appointment_id); Booked, then Completed with that visit;
+// Cancelled by the referring doctor while pending. Status is worked out, not stored.
+model Referral {
+  id                  String    @id @default(uuid()) @db.Uuid
+  appointmentId       String    @map("appointment_id") @db.Uuid
+  patientId           String    @map("patient_id") @db.Uuid
+  doctorId            String    @map("doctor_id") @db.Uuid
+  departmentId        String    @map("department_id") @db.Uuid
+  reason              String
+  bookedAppointmentId String?   @unique @map("booked_appointment_id") @db.Uuid
+  cancelledAt         DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  appointment       Appointment  @relation("ReferralFrom", fields: [appointmentId], references: [id])
+  bookedAppointment Appointment? @relation("ReferralBooked", fields: [bookedAppointmentId], references: [id], onDelete: SetNull)
+  patient           Account      @relation("ReferralPatient", fields: [patientId], references: [id])
+  doctor            Account      @relation("ReferralDoctor", fields: [doctorId], references: [id])
+  department        Department   @relation(fields: [departmentId], references: [id])
+
+  @@index([departmentId, cancelledAt, bookedAppointmentId])
+  @@index([appointmentId])
+  @@map("referrals")
+  @@schema("core")
+}
+
+// KAN-59: where a service approval stands.
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+
+  @@schema("core")
+}
+
+// KAN-59: a doctor asks for approval of a service for a visit; an admin
+// approves or rejects it. Admins see the service, reason, doctor and
+// department, never the patient or the visit's medical records.
+model ServiceApproval {
+  id              String         @id @default(uuid()) @db.Uuid
+  appointmentId   String         @map("appointment_id") @db.Uuid
+  doctorId        String         @map("doctor_id") @db.Uuid
+  service         String
+  reason          String
+  status          ApprovalStatus @default(PENDING)
+  decidedById     String?        @map("decided_by_id") @db.Uuid
+  decidedAt       DateTime?      @map("decided_at") @db.Timestamptz(3)
+  decisionComment String?        @map("decision_comment")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+  doctor      Account     @relation("ApprovalDoctor", fields: [doctorId], references: [id])
+  decidedBy   Account?    @relation("ApprovalReviewer", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([appointmentId])
+  @@map("service_approvals")
+  @@schema("core")
+}
+
+// KAN-60: a repeating series of follow-up visits a receptionist booked from a
+// visit: every N weeks, K visits, with the same doctor in the same clinic. Each
+// visit is a normal appointment (appointments.series_id).
+model AppointmentSeries {
+  id                  String    @id @default(uuid()) @db.Uuid
+  sourceAppointmentId String    @map("source_appointment_id") @db.Uuid
+  patientId           String    @map("patient_id") @db.Uuid
+  doctorId            String    @map("doctor_id") @db.Uuid
+  clinicId            String    @map("clinic_id") @db.Uuid
+  everyWeeks          Int       @map("every_weeks")
+  visits              Int
+  createdById         String    @map("created_by_id") @db.Uuid
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  cancelledAt         DateTime? @map("cancelled_at") @db.Timestamptz(3)
+  cancelReason        String?   @map("cancel_reason")
+
+  source       Appointment   @relation("SeriesFrom", fields: [sourceAppointmentId], references: [id])
+  patient      Account       @relation("SeriesPatient", fields: [patientId], references: [id])
+  doctor       Account       @relation("SeriesDoctor", fields: [doctorId], references: [id])
+  createdBy    Account       @relation("SeriesCreatedBy", fields: [createdById], references: [id])
+  clinic       Clinic        @relation(fields: [clinicId], references: [id])
+  appointments Appointment[] @relation("SeriesVisits")
+
+  @@index([sourceAppointmentId])
+  @@map("appointment_series")
+  @@schema("core")
+}
+
+// KAN-54: a doctor is away for these Cairo days (both included). Marking it
+// blocks the doctor's free slots in those days; bookings in them are listed
+// for receptionists to move.
+model DoctorAbsence {
+  id           String   @id @default(uuid()) @db.Uuid
+  doctorId     String   @map("doctor_id") @db.Uuid
+  fromDay      DateTime @map("from_day") @db.Date
+  toDay        DateTime @map("to_day") @db.Date
+  reason       String
+  recordedById String   @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  doctor     Account @relation("AbsenceDoctor", fields: [doctorId], references: [id])
+  recordedBy Account @relation("AbsenceRecordedBy", fields: [recordedById], references: [id])
+
+  @@index([doctorId, toDay])
+  @@map("doctor_absences")
   @@schema("core")
 }

@@ -89,7 +89,8 @@
     "youAreNext": "You are next!",
     "waitEstimate": "About {{minutes}} min wait (an estimate, it may change)",
     "whatToDoLabel": "What to do",
-    "whereToGoLabel": "Where to go"
+    "whereToGoLabel": "Where to go",
+    "moved": "Your visit was moved to this time: {{reason}}"
   },
   "results": {
     "tabTitle": "Results",

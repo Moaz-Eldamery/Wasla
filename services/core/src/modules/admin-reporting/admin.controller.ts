@@ -2,7 +2,10 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from
 import { IdPipe } from '../../shared/api-error.js';
 import { CurrentCaller, type Caller } from '../../shared/caller.js';
 import { Roles } from '../../shared/roles.guard.js';
+import { ApprovalsService } from '../clinical-care/approvals.service.js';
 import {
+  ApprovalDecisionDto,
+  ApprovalListQuery,
   AuditLogQuery,
   ClinicDto,
   DepartmentNameDto,
@@ -13,7 +16,7 @@ import { AuditLogService } from './audit-log.service.js';
 import { HospitalSetupService } from './hospital-setup.service.js';
 import { StatisticsService } from './statistics.service.js';
 
-/** The admin dashboard: hospital setup, statistics and the audit log. Admins only. */
+/** The admin dashboard: hospital setup, statistics, the audit log and service approvals. Admins only. */
 @Controller('admin')
 @Roles('ADMIN')
 export class AdminController {
@@ -21,6 +24,7 @@ export class AdminController {
     private readonly setup: HospitalSetupService,
     private readonly statistics: StatisticsService,
     private readonly auditLog: AuditLogService,
+    private readonly approvals: ApprovalsService,
   ) {}
 
   // ---------------------------------------------------------------- departments
@@ -116,5 +120,22 @@ export class AdminController {
   @Get('audit-log')
   searchAuditLog(@Query() query: AuditLogQuery) {
     return this.auditLog.search(query);
+  }
+
+  // ---------------------------------------------------------------- service approvals (KAN-59)
+
+  @Get('approvals')
+  listApprovals(@Query() query: ApprovalListQuery) {
+    return this.approvals.list(query.status);
+  }
+
+  @Post('approvals/:approvalId/decision')
+  @HttpCode(200)
+  decideApproval(
+    @CurrentCaller() caller: Caller,
+    @Param('approvalId', IdPipe) approvalId: string,
+    @Body() body: ApprovalDecisionDto,
+  ) {
+    return this.approvals.decide(caller, approvalId, body);
   }
 }

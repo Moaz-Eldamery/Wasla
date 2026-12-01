@@ -1,4 +1,5 @@
 import CloseRounded from '@mui/icons-material/CloseRounded'
+import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Dialog from '@mui/material/Dialog'
@@ -10,14 +11,17 @@ import Tab from '@mui/material/Tab'
 import Tabs from '@mui/material/Tabs'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { StatusChip } from '../../components/StatusChip.tsx'
-import { completeVisit, getVisitNotes, type Appointment } from '../../lib/api.ts'
+import { completeVisit, getVisitNotes, getVisitReferrals, type Appointment } from '../../lib/api.ts'
 import { color } from '../../theme.ts'
 import { formatTime } from '../../time.ts'
-import { currentLanguage, errorMessage } from '../../translations/i18n.ts'
+import { currentLanguage, errorMessage, localized } from '../../translations/i18n.ts'
+import { ApprovalsSection } from './ApprovalsSection.tsx'
+import { DocumentsSection } from './DocumentsSection.tsx'
+import { ReferralsSection } from './ReferralsSection.tsx'
 import { FollowUpSection } from './FollowUpSection.tsx'
 import { NotesEditor } from './NotesEditor.tsx'
 import { TestsSection } from './TestsSection.tsx'
@@ -35,8 +39,11 @@ export function VisitPanel({ appointment, onClose, onToast, onFinished }: VisitP
   const { t } = useTranslation()
   const lang = currentLanguage()
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<'notes' | 'tests' | 'followUp'>('notes')
+  const [tab, setTab] = useState<'notes' | 'tests' | 'followUp' | 'referrals' | 'approvals' | 'documents'>('notes')
   const [confirmNoNotes, setConfirmNoNotes] = useState(false)
+  // A visit booked for a referral shows who referred the patient and why (KAN-58).
+  const referrals = useQuery({ queryKey: ['referrals', appointment.id], queryFn: () => getVisitReferrals(appointment.id) })
+  const referredBy = referrals.data?.bookedFor
 
   const finish = useMutation({
     mutationFn: () => completeVisit(appointment.id),
@@ -103,18 +110,33 @@ export function VisitPanel({ appointment, onClose, onToast, onFinished }: VisitP
         )}
       </Box>
 
-      <Tabs value={tab} onChange={(_e, v) => setTab(v)} sx={{ px: 1.5, borderBottom: `1px solid ${color.rule}` }}>
+      {referredBy && (
+        <Alert severity="info" sx={{ borderRadius: 0 }}>
+          <strong>{t('referrals.referredBy', { doctor: referredBy.fromDoctor.name, department: localized(referredBy.fromDepartment) })}</strong>{' '}
+          <span style={{ overflowWrap: 'anywhere' }}>{referredBy.reason}</span>
+        </Alert>
+      )}
+      <Tabs value={tab} onChange={(_e, v) => setTab(v)} variant="scrollable" scrollButtons="auto" sx={{ px: 1.5, borderBottom: `1px solid ${color.rule}` }}>
         <Tab value="notes" label={t('visit.tabNotes')} />
         <Tab value="tests" label={t('visit.tabTests')} />
         <Tab value="followUp" label={t('visit.tabFollowUp')} />
+        <Tab value="referrals" label={t('visit.tabReferrals')} />
+        <Tab value="approvals" label={t('visit.tabApprovals')} />
+        <Tab value="documents" label={t('visit.tabDocuments')} />
       </Tabs>
       <Box sx={{ flex: 1, overflowY: { lg: 'auto' }, p: 2.5 }} role="tabpanel">
         {tab === 'notes' ? (
           <NotesEditor key={appointment.id} appointmentId={appointment.id} onToast={onToast} />
         ) : tab === 'tests' ? (
           <TestsSection appointment={appointment} onToast={onToast} />
-        ) : (
+        ) : tab === 'followUp' ? (
           <FollowUpSection appointment={appointment} onToast={onToast} />
+        ) : tab === 'referrals' ? (
+          <ReferralsSection appointment={appointment} onToast={onToast} />
+        ) : tab === 'approvals' ? (
+          <ApprovalsSection appointment={appointment} onToast={onToast} />
+        ) : (
+          <DocumentsSection appointment={appointment} onToast={onToast} />
         )}
       </Box>
 
