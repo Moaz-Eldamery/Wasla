@@ -13,3 +13,5 @@ Check-in, call next, visit status, queue position, no-shows, the wait estimate.
 - `dto/queue.dto.ts`: the call-next, walk-in and reason (no-show, move up) request bodies, validated with class-validator.
 
 Check-in updates require both the expected BOOKED status and the original slot ID. A concurrent patient reschedule therefore cannot check a visit into another clinic/day using permissions and timing read from its old slot (KAN-25).
+
+Walk-in tickets use the queue position query's ordering, including patients moved to the front and the appointment-ID tie-breaker for equal check-in times (KAN-37). The ticket contains the position when issued; subsequent queue changes can alter it. Real-database regressions live in `test/walk-in.e2e-spec.ts`.

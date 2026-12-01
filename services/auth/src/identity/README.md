@@ -8,7 +8,7 @@ Accounts: patient registration, profile and emergency contact, phone change, sta
 
 - `identity.module.ts`: the module.
 - `identity.controller.ts`: `POST /auth/register`.
-- `identity.service.ts`: patient sign-up: creates an unverified patient (or starts an unverified one over) and sends a code. Walk-in registration: a receptionist creates an unverified patient with a password nobody knows (no code is sent), or gets the patient who already has that phone. Test: `identity.service.spec.ts`.
+- `identity.service.ts`: patient sign-up: creates an unverified patient (or starts an unverified one over) and sends a code. Walk-in registration: a receptionist creates an unverified patient with a password nobody knows (no code is sent), or gets the patient who already has that phone. New accounts and audit entries commit together; concurrent registrations reuse the winning patient unchanged through INSERT ON CONFLICT. Unexpected registration failures are redacted before logging. Tests: `identity.service.spec.ts` and `test/walk-in.e2e-spec.ts`.
 - `dto/register.dto.ts`: the sign-up body.
 - `staff.controller.ts`: `GET` and `POST /auth/staff`, `PUT /auth/staff/{id}/roles`, `POST /auth/staff/{id}/deactivate` and `/reactivate` (KAN-36).
 - `staff.service.ts`: staff accounts: list and search (name, email, phone), add with a one-time temporary password (only its hash is stored), change roles, deactivate (revokes every session in the same transaction) and reactivate. `requireRole()` is the session-and-role check both guards use. An admin can't deactivate themselves or drop their own admin role. Every change is audited (`staff.*`). Test: `staff.service.spec.ts`; against a real database: `test/staff.e2e-spec.ts`.

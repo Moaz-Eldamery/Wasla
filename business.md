@@ -78,9 +78,11 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
   - If the number already belongs to a patient, that patient is used as they are (their stored name wins).
   - Otherwise Wasla creates a patient account with that name and an **unverified** phone and a password nobody knows, so it can't log in. If the patient later signs up in the app with this number, sign-up starts that unverified account over (their own name and password), and they keep its visits.
   - A number that belongs to a staff member or a deactivated account is refused.
+- Concurrent desk registrations of the same new number create one account and reuse it without replacing its name or credentials. Creating the patient and writing its audit entry are one transaction; a failed audit leaves no account behind.
 - The receptionist then picks one of **today's** free slots in their clinic: open, nobody holds it, and not over yet. It may already have started, since the patient is at the desk.
 - Booking a walk-in checks the patient in at the same moment: the appointment starts as `CHECKED_IN`, and they join the end of that doctor's line.
 - The desk prints a ticket: the patient's queue number (their place in the doctor's line, 1 is next), how many people are ahead, the doctor, the time, and where to go.
+- Ticket positions use the same ordering as the queue board, including moved-up patients and the appointment ID that breaks equal check-in times. The printed position is the position when issued; the live queue can subsequently change.
 
 ### Follow-ups and the doctor's to-do list (doctor, KAN-43)
 - During or after a visit (`IN_CONSULTATION` or `COMPLETED`), the visit's own doctor can ask the patient to come back in about N weeks (1 to 52), with an optional note the patient sees. The due day is the visit's Cairo day plus N weeks. One request per visit; the doctor can change it until the patient books it.

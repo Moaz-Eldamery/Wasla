@@ -376,8 +376,11 @@ export class QueueService {
     const peopleAhead = await this.prisma.appointment.count({
       where: {
         ...line(clinicId, appointment.doctor.id),
-        id: { not: appointment.id },
-        checkedInAt: { lte: now },
+        OR: aheadOf({
+          id: appointment.id,
+          checkedInAt: appointment.checkedInAt!,
+          movedUpAt: null,
+        }),
       },
     });
     return { appointment, queueNumber: peopleAhead + 1, peopleAhead };

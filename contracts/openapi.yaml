@@ -828,6 +828,8 @@ paths:
         unverified phone and no password anyone knows, so it can't log in. If the patient signs up
         in the app later with this phone, sign-up starts that unverified account over and they keep
         its visits. A phone that already belongs to a patient returns that patient unchanged (`200`).
+        Concurrent desk registrations of the same new phone create one account; the other request
+        reuses that patient unchanged. A new account and its audit entry commit together.
         `/auth/*` skips the gateway's auth check, so the auth service checks the session and role itself.
       operationId: registerWalkInPatient
       x-service: auth
@@ -1536,6 +1538,10 @@ paths:
         (the appointment starts as `CHECKED_IN`). The slot must be open, free and not over yet;
         it may already have started. Returns the ticket to print: the patient's place in their
         doctor's line here. Only for receptionists assigned to this clinic.
+        Ticket positions use the queue board's order, including its appointment-ID tie-breaker
+        for simultaneous check-ins and patients moved to the front. Booking, check-in, follow-up
+        linking, audit and live events commit together; a failed transaction leaves no partial booking
+        or check-in.
       operationId: createWalkIn
       x-service: core
       x-roles: [RECEPTIONIST]

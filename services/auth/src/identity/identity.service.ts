@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { ApiError } from '../api-error.js';
 import { AuditService } from '../audit.service.js';
@@ -21,6 +21,7 @@ const phoneTaken = () =>
 /** Accounts. Patients register themselves; staff accounts come from an admin (KAN-36). */
 @Injectable()
 export class IdentityService {
+  private readonly logger = new Logger(IdentityService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly otp: OtpService,
@@ -61,7 +62,10 @@ export class IdentityService {
           });
     } catch (error) {
       // Two sign-ups for the same number at once: the second one loses.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
         throw phoneTaken();
       }
       throw error;
@@ -90,38 +94,57 @@ export class IdentityService {
     phone: string,
     ip?: string,
   ): Promise<WalkInPatientView> {
-    const existing = await this.prisma.account.findUnique({
-      where: { phone },
-      select: { id: true, type: true, name: true, active: true },
-    });
-    if (existing) {
-      if (existing.type !== 'PATIENT' || !existing.active) throw phoneTaken();
-      return { patient: { id: existing.id, name: existing.name, phone }, existing: true };
-    }
-
-    // Unusable until the patient signs up: nobody ever sees this secret.
-    const passwordHash = await hashPassword(randomBytes(32).toString('base64url'));
-    let account: { id: string; name: string };
     try {
-      account = await this.prisma.account.create({
-        data: { type: 'PATIENT', name, phone, passwordHash },
-        select: { id: true, name: true },
+      const existing = await this.prisma.account.findUnique({
+        where: { phone },
+        select: { id: true, type: true, name: true, active: true },
+      });
+      if (existing) {
+        if (existing.type !== 'PATIENT' || !existing.active) throw phoneTaken();
+        return {
+          patient: { id: existing.id, name: existing.name, phone },
+          existing: true,
+        };
+      }
+
+      // Unusable until the patient signs up: nobody ever sees this secret.
+      const passwordHash = await hashPassword(
+        randomBytes(32).toString('base64url'),
+      );
+      return await this.prisma.$transaction(async (db) => {
+        // ON CONFLICT waits for a concurrent registration, without overwriting
+        // the winning patient's name/password or aborting this transaction.
+        const created = await db.account.createMany({
+          data: [{ type: 'PATIENT', name, phone, passwordHash }],
+          skipDuplicates: true,
+        });
+        const account = await db.account.findUniqueOrThrow({
+          where: { phone },
+          select: { id: true, name: true, type: true, active: true },
+        });
+        if (account.type !== 'PATIENT' || !account.active) throw phoneTaken();
+        if (created.count > 0)
+          await this.audit.record(
+            {
+              actor: { id: receptionist.id, type: 'STAFF' },
+              action: 'auth.register_walk_in',
+              entityType: 'account',
+              entityId: account.id,
+              outcome: 'SUCCESS',
+              ip,
+            },
+            db,
+          );
+        return {
+          patient: { id: account.id, name: account.name, phone },
+          existing: created.count === 0,
+        };
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw phoneTaken();
-      }
-      throw error;
+      if (error instanceof ApiError) throw error;
+      // Prisma failures can include name/phone/hash query arguments.
+      this.logger.error('Walk-in registration failed.');
+      throw new ApiError(500, 'INTERNAL', 'Something went wrong.');
     }
-
-    await this.audit.record({
-      actor: { id: receptionist.id, type: 'STAFF' },
-      action: 'auth.register_walk_in',
-      entityType: 'account',
-      entityId: account.id,
-      outcome: 'SUCCESS',
-      ip,
-    });
-    return { patient: { ...account, phone }, existing: false };
   }
 }

@@ -303,8 +303,8 @@ describe('AppointmentsService.bookWalkIn', () => {
     startsAt: new Date('2026-11-05T09:45:00Z'),
     endsAt: new Date('2026-11-05T10:15:00Z'),
     doctorId: 'e0000000-0000-4000-8000-000000000001',
-    clinic: { active: true, department: { active: true } },
-    doctor: { active: true },
+    clinic: { active: true, department: { active: true, kind: 'CLINICAL' } },
+    doctor: { active: true, type: 'STAFF', roles: ['DOCTOR'] },
     appointments: [],
     ...overrides,
   });

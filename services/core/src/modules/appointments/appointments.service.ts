@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { publishEvent } from '../../events/outbox.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import type { DepartmentKind } from '../../generated/prisma/enums.js';
@@ -63,6 +63,7 @@ export interface BookingResult {
  */
 @Injectable()
 export class AppointmentsService {
+  private readonly logger = new Logger(AppointmentsService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -320,10 +321,10 @@ export class AppointmentsService {
             clinic: {
               select: {
                 active: true,
-                department: { select: { active: true } },
+                department: { select: { active: true, kind: true } },
               },
             },
-            doctor: { select: { active: true } },
+            doctor: { select: { active: true, type: true, roles: true } },
             appointments: { where: HOLDS_SLOT, select: { id: true } },
           },
         });
@@ -348,7 +349,14 @@ export class AppointmentsService {
           cairoToday(slot.startsAt) !== cairoToday(now) ||
           !slot.clinic.active ||
           !slot.clinic.department.active ||
-          !slot.doctor.active
+          slot.clinic.department.kind !== 'CLINICAL' ||
+          !slot.doctor.active ||
+          slot.doctor.type !== 'STAFF' ||
+          !slot.doctor.roles.includes('DOCTOR') ||
+          !(await tx.staffClinic.findUnique({
+            where: { staffId_clinicId: { staffId: slot.doctorId, clinicId } },
+            select: { staffId: true },
+          }))
         ) {
           throw new ApiError(
             409,
@@ -388,14 +396,22 @@ export class AppointmentsService {
         return toAppointmentView(created);
       });
     } catch (error) {
-      if (isUniqueViolation(error)) {
-        throw new ApiError(
-          409,
-          'SLOT_TAKEN',
-          'This slot was just booked by someone else.',
-        );
+      const response = isUniqueViolation(error)
+        ? new ApiError(409, 'SLOT_TAKEN', 'This slot was just booked by someone else.')
+        : error instanceof ApiError ? error : null;
+      if (response) {
+        if (response.code === 'SLOT_TAKEN' || response.code === 'SLOT_UNAVAILABLE') {
+          try {
+            await this.recordFailedBooking(caller, input.slotId, response.code);
+          } catch {
+            this.logger.error('Walk-in booking audit failed.');
+            throw new ApiError(500, 'INTERNAL', 'Something went wrong.');
+          }
+        }
+        throw response;
       }
-      throw error;
+      this.logger.error('Walk-in booking failed.');
+      throw new ApiError(500, 'INTERNAL', 'Something went wrong.');
     }
   }
 
