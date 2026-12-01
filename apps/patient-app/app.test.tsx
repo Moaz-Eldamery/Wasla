@@ -37,6 +37,9 @@ const mockEnablePush = jest.fn<Promise<string>, [string]>(async () => 'enabled')
 jest.mock('./lib/push', () => ({ isPushAvailable: () => mockPushAvailable(), enablePush: (lang: string) => mockEnablePush(lang), listenForPushOpen: async () => () => {} }));
 const mockReplace = jest.fn();
 let mockSearchParams: Record<string, string> = {};
+// Switching back to a tab that is already open: the router fires "focus" again,
+// after the screen's own effects. Tests bump this to simulate that.
+let mockRefocus = 0;
 
 // No test opens a real live connection (KAN-27). Tests push changes with liveSend().
 const mockLiveHandlers = new Set<{ onChange(change: unknown): void; onReconnect(): void }>();
@@ -63,7 +66,18 @@ jest.mock('expo-router', () => ({
   // Every rendered screen counts as focused in tests.
   useFocusEffect: (effect: () => void | (() => void)) => {
     const { useEffect } = jest.requireActual('react');
-    useEffect(effect, [effect]);
+    const refocus = mockRefocus;
+    useEffect(() => {
+      if (refocus === 0) return effect();
+      let cleanup: void | (() => void);
+      const t = setTimeout(() => {
+        cleanup = effect();
+      }, 0);
+      return () => {
+        clearTimeout(t);
+        if (cleanup) cleanup();
+      };
+    }, [effect, refocus]);
   },
   Stack: () => null,
   Tabs: Object.assign(() => null, { Screen: () => null }),
@@ -1129,8 +1143,34 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
             ),
           ).toBe(true),
         );
+        // Filled in, and the doctors loaded (not a spinner forever).
+        expect(await screen.findByText('Dermatology')).toBeTruthy();
+        expect(screen.queryByText(en.booking.departmentPlaceholder)).toBeNull();
+        await waitFor(() => expect(screen.queryByTestId('doctor-dropdown-loading')).toBeNull());
       } finally {
         mockSearchParams = {};
+      }
+    });
+
+    it('fills in the suggestion when the booking tab was already open', async () => {
+      routeFetch({
+        'GET /departments?kind=CLINICAL': [department('55555555-5555-5555-5555-555555555555', 'Cardiology', 'القلب'), dermatology],
+        [`GET /departments/${DERM}/doctors`]: [doctorNamed('d-1', 'Dr. Laila Samir')],
+        'GET /doctors/d-1/slots': [],
+      });
+      const rendered = await render(<BookScreen />);
+      await screen.findByText(en.booking.departmentPlaceholder);
+      try {
+        // The patient taps Book on the assistant's suggestion: new params, then focus.
+        mockSearchParams = { departmentId: DERM };
+        mockRefocus += 1;
+        await rendered.rerender(<BookScreen />);
+        expect(await screen.findByText('Dermatology')).toBeTruthy();
+        // The only doctor is picked for the patient once the department's doctors arrive.
+        expect(await screen.findByText('Dr. Laila Samir')).toBeTruthy();
+      } finally {
+        mockSearchParams = {};
+        mockRefocus = 0;
       }
     });
   });

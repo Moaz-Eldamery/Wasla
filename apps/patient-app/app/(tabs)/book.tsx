@@ -1,5 +1,5 @@
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Dropdown, type DropdownOption } from '../../components/Dropdown';
@@ -143,6 +143,8 @@ export default function BookScreen() {
     setSlots([]);
     setDayKey(null);
     setSlotId(null);
+    setLoadingDoctors(false);
+    setLoadingSlots(false);
     setBooked(false);
     setDependent(null);
     setErrorMessage(null);
@@ -164,6 +166,10 @@ export default function BookScreen() {
           const requested = data.find((d) => d.id === preferredDepartment);
           if (requested) void selectDepartment(requested.id, preferredDoctor);
           else setErrorMessage(translate('followUps.unavailable'));
+        } else if (suggestedDepartment && data.some((d) => d.id === suggestedDepartment)) {
+          // Opened from the assistant's suggestion. Picked here, after this focus's
+          // reset: picking it any earlier gets wiped when the focus arrives.
+          void selectDepartment(suggestedDepartment);
         } else if (data.length === 1) void selectDepartment(data[0].id, preferredDoctor);
       } catch (err) {
         if (!cancelled) showError(err);
@@ -176,16 +182,7 @@ export default function BookScreen() {
       latestDepartment.current = null;
       latestDoctor.current = null;
     };
-  }, [selectDepartment, showError, preferredDepartment, preferredDoctor, dependentId, changeAppointmentId]));
-
-  // Opened from the assistant's suggestion: pick that department once the list is in.
-  const appliedSuggestion = useRef<string | null>(null);
-  useEffect(() => {
-    if (!suggestedDepartment || appliedSuggestion.current === suggestedDepartment) return;
-    if (!departments.some((d) => d.id === suggestedDepartment)) return;
-    appliedSuggestion.current = suggestedDepartment;
-    void selectDepartment(suggestedDepartment);
-  }, [suggestedDepartment, departments, selectDepartment]);
+  }, [selectDepartment, showError, preferredDepartment, preferredDoctor, suggestedDepartment, dependentId, changeAppointmentId]));
 
   // The days that still have free slots, in slot order.
   const dayOptions = useMemo<DropdownOption[]>(() => {

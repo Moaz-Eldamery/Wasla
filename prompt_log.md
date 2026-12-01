@@ -1,3 +1,10 @@
+## 2026-12-01 17:36 +0200 · NourElghaly
+Changes: 2026-12-01 17:38
+
+> [screenshots: the assistant's Orthopedics suggestion with a "Book Orthopedics" button; then the Book a visit page with Department still "Choose a department" and the Doctor dropdown spinning]
+>
+> when i click in a book appointment from the chatbot it does not autofill in the booking page fix it
+
 ## 2026-12-01 17:12 +0200 · NourElghaly
 Changes: 2026-12-01 17:27
 
