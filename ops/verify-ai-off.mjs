@@ -124,7 +124,7 @@ async function main() {
   // Prefer a slot on today's Cairo day so check-in -> call-next -> complete runs end-to-end.
   const today = cairoDay(new Date());
   const todaySlot = slots.body.find(
-    (s) => s.clinicId === clinicId && cairoDay(new Date(s.startsAt)) === today,
+    (s) => (s.clinicId === clinicId || s.clinic?.id === clinicId) && cairoDay(new Date(s.startsAt)) === today,
   );
   const chosenSlot = todaySlot ?? slots.body[0];
 
@@ -140,8 +140,8 @@ async function main() {
   const myAppts = await api('/me/appointments', { token: patientToken });
   expectStatus(myAppts, 200, 'GET /me/appointments');
   assert.ok(
-    myAppts.body.upcoming.some((a) => a.id === appointmentId),
-    'booked appointment appears in upcoming',
+    Array.isArray(myAppts.body) && myAppts.body.some((a) => a.id === appointmentId),
+    'booked appointment appears in upcoming list',
   );
 
   const journeyBooked = await api(`/appointments/${appointmentId}/journey`, { token: patientToken });

@@ -1,3 +1,8 @@
+## 2026-12-01 06:09 +0200 · Youssef Salem
+Prompt: 2026-12-01 06:04 · Youssef Salem
+What: KAN-34. Fixed ops/verify-ai-off.mjs to read GET /me/appointments as a flat array of AppointmentView items and accept either clinicId or clinic.id on slot items.
+Files: ops/verify-ai-off.mjs
+
 ## 2026-12-01 06:04 +0200 · Youssef Salem
 Prompt: 2026-12-01 06:04 · Youssef Salem
 What: KAN-34. Fixed expected HTTP status code for POST /auth/verify-phone in ops/verify-ai-off.mjs from 200 to 204 (No Content) to match AuthenticationController and unblock the CI stack job.
