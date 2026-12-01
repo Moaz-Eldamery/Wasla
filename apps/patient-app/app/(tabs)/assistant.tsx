@@ -197,7 +197,7 @@ function Answer({
           </Text>
         </Pressable>
       ) : null}
-      {!urgent ? (
+      {result.outcome === 'SUGGESTED' || result.outcome === 'UNSURE' ? (
         <Text style={[styles.disclaimer, rtl && styles.textRtl]}>{t('assistant.notAdvice')}</Text>
       ) : null}
     </View>

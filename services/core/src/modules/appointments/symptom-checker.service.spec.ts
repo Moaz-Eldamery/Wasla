@@ -74,6 +74,15 @@ describe('SymptomCheckerService (KAN-49)', () => {
     expect(other.message.en).toContain('reception desk');
   });
 
+  it('answers a message that is not about symptoms without a department', async () => {
+    const result = await setup({ outcome: 'NOT_SYMPTOMS' }).service.check("what's today's date?");
+
+    expect(result.outcome).toBe('NOT_SYMPTOMS');
+    expect(result.department).toBeNull();
+    expect(result.message.en).toContain('only suggest which department');
+    expect(result.message.ar).toContain('أعراضك');
+  });
+
   it('passes on an emergency the AI spotted', async () => {
     expect((await setup({ outcome: 'URGENT' }).service.check('feel very strange')).outcome).toBe(
       'URGENT',

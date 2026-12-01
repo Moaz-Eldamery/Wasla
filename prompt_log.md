@@ -1,3 +1,14 @@
+## 2026-12-01 12:31 +0200 · NourElghaly
+Changes: 2026-12-01 12:35
+
+> ok this is just broken, there's no other response than this
+> [screenshot: patient app Assistant tab; the question "whats today's date?" got "Internal Medicine is usually the right department for what you describe" with a Book Internal Medicine button]
+
+## 2026-12-01 12:12 +0200 · NourElghaly
+Changes: none
+
+> can you do all of these for me? i want the ui to open and i just go through straigth to testing.
+
 ## 2026-12-01 11:52 +0200 · NourElghaly
 Changes: 2026-12-01 12:07
 

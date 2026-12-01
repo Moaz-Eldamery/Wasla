@@ -5188,8 +5188,11 @@ components:
       properties:
         outcome:
           type: string
-          enum: [URGENT, SUGGESTED, UNSURE]
-          description: '`URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask reception.'
+          enum: [URGENT, SUGGESTED, UNSURE, NOT_SYMPTOMS]
+          description: >-
+            `URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask
+            reception. `NOT_SYMPTOMS`: the message doesn't describe symptoms (a greeting, another
+            question); the patient is asked to describe what they feel.
         message:
           $ref: '#/components/schemas/LocalizedText'
         department:

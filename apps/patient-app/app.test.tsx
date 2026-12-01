@@ -707,6 +707,24 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
       });
     });
 
+    it('asks for symptoms when the message is about something else, with no Book button', async () => {
+      routeFetch({
+        'POST /assistant/symptom-check': answer(
+          'NOT_SYMPTOMS',
+          'I can only suggest which department to book from your symptoms.',
+        ),
+      });
+      await render(<AssistantScreen />);
+
+      await ask("what's today's date?");
+
+      expect(
+        await screen.findByText('I can only suggest which department to book from your symptoms.'),
+      ).toBeTruthy();
+      expect(screen.queryByTestId('assistant-book')).toBeNull();
+      expect(screen.queryByText('This is not medical advice or a diagnosis.')).toBeNull();
+    });
+
     it('tells an urgent case to call 123 now, one tap away', async () => {
       const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
       routeFetch({

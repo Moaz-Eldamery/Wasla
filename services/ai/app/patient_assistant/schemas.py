@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.admin_chatbot.schemas import Department
 
-SymptomOutcome = Literal["SUGGESTED", "UNSURE", "URGENT"]
+SymptomOutcome = Literal["SUGGESTED", "UNSURE", "URGENT", "NOT_SYMPTOMS"]
 
 
 class SymptomCheckRequest(BaseModel):
@@ -32,5 +32,6 @@ class SymptomCheckResult(BaseModel):
 class SymptomDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    describes_symptoms: bool | None = None
     outcome: SymptomOutcome
     department_id: str | None = None

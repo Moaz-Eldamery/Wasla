@@ -2440,10 +2440,10 @@ export interface components {
         };
         SymptomCheck: {
             /**
-             * @description `URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask reception.
+             * @description `URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask reception. `NOT_SYMPTOMS`: the message doesn't describe symptoms (a greeting, another question); the patient is asked to describe what they feel.
              * @enum {string}
              */
-            outcome: "URGENT" | "SUGGESTED" | "UNSURE";
+            outcome: "URGENT" | "SUGGESTED" | "UNSURE" | "NOT_SYMPTOMS";
             message: components["schemas"]["LocalizedText"];
             /** @description The department to book, only when `SUGGESTED`. */
             department: components["schemas"]["Department"] | null;

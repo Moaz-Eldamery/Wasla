@@ -8,7 +8,7 @@ import { isUrgent } from './urgent-symptoms.js';
 const AI_PATH = '/internal/patient/symptom-check';
 const EMERGENCY_NUMBER = '123';
 
-export type SymptomOutcome = 'URGENT' | 'SUGGESTED' | 'UNSURE';
+export type SymptomOutcome = 'URGENT' | 'SUGGESTED' | 'UNSURE' | 'NOT_SYMPTOMS';
 
 /** The contract's `SymptomCheck`. */
 export interface SymptomCheckView {
@@ -29,8 +29,11 @@ const isAiResult = (value: unknown): value is AiResult => {
   if (typeof value !== 'object' || value === null) return false;
   const result = value as Partial<AiResult>;
   return (
-    ['URGENT', 'SUGGESTED', 'UNSURE'].includes(result.outcome ?? '') &&
-    (result.departmentId === undefined || typeof result.departmentId === 'string')
+    ['URGENT', 'SUGGESTED', 'UNSURE', 'NOT_SYMPTOMS'].includes(
+      result.outcome ?? '',
+    ) &&
+    (result.departmentId === undefined ||
+      typeof result.departmentId === 'string')
   );
 };
 
@@ -41,6 +44,10 @@ const URGENT: LocalizedText = {
 const UNSURE: LocalizedText = {
   en: `I'm not sure which department fits what you describe. Please ask the reception desk. Adults usually start with Internal Medicine and children under 18 with Pediatrics. If it feels urgent, call ${EMERGENCY_NUMBER}.`,
   ar: `لست متأكدًا من القسم المناسب لما وصفته. من فضلك اسأل مكتب الاستقبال. يبدأ البالغون عادةً بقسم الباطنة والأطفال الأقل من 18 عامًا بقسم طب الأطفال. إذا شعرت أن الحالة طارئة اتصل بالرقم ${EMERGENCY_NUMBER}.`,
+};
+const NOT_SYMPTOMS: LocalizedText = {
+  en: `I can only suggest which department to book from your symptoms. Tell me what you feel, for example "a rash on my arm for a week" or "my child has a fever". For anything else, please ask the reception desk. In an emergency, call ${EMERGENCY_NUMBER}.`,
+  ar: `أستطيع فقط اقتراح القسم المناسب للحجز بناءً على أعراضك. صف ما تشعر به، مثلًا "طفح جلدي في ذراعي منذ أسبوع" أو "طفلي عنده سخونية". لأي شيء آخر من فضلك اسأل مكتب الاستقبال. في حالات الطوارئ اتصل بالرقم ${EMERGENCY_NUMBER}.`,
 };
 const suggested = (name: LocalizedText): LocalizedText => ({
   en: `${name.en} is usually the right department for what you describe. This is not a diagnosis: the doctor will assess you. If your symptoms get worse, call ${EMERGENCY_NUMBER}.`,
@@ -67,10 +74,20 @@ export class SymptomCheckerService {
     if (departments.length === 0) return this.unsure();
     const result = await this.ai.post(
       AI_PATH,
-      { symptoms, departments: departments.map((d) => ({ id: d.id, name: d.name })) },
+      {
+        symptoms,
+        departments: departments.map((d) => ({ id: d.id, name: d.name })),
+      },
       isAiResult,
     );
     if (result.outcome === 'URGENT') return this.urgent();
+    if (result.outcome === 'NOT_SYMPTOMS')
+      return {
+        outcome: 'NOT_SYMPTOMS',
+        message: NOT_SYMPTOMS,
+        department: null,
+        emergencyNumber: EMERGENCY_NUMBER,
+      };
     const department = departments.find((d) => d.id === result.departmentId);
     if (result.outcome === 'SUGGESTED' && department)
       return {
@@ -83,10 +100,20 @@ export class SymptomCheckerService {
   }
 
   private urgent(): SymptomCheckView {
-    return { outcome: 'URGENT', message: URGENT, department: null, emergencyNumber: EMERGENCY_NUMBER };
+    return {
+      outcome: 'URGENT',
+      message: URGENT,
+      department: null,
+      emergencyNumber: EMERGENCY_NUMBER,
+    };
   }
 
   private unsure(): SymptomCheckView {
-    return { outcome: 'UNSURE', message: UNSURE, department: null, emergencyNumber: EMERGENCY_NUMBER };
+    return {
+      outcome: 'UNSURE',
+      message: UNSURE,
+      department: null,
+      emergencyNumber: EMERGENCY_NUMBER,
+    };
   }
 }
