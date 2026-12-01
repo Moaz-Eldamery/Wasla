@@ -1,5 +1,13 @@
 # Notifications module (INotifications)
 
+KAN-61 adds opt-in generic Expo Push and one previous-day 09:00 Cairo reminder per appointment/start. `NotificationsService.remind(now)` scans at most 100 due BOOKED visits with row locks and dedupe keys. Run each minute; large batches drain on subsequent runs. New inbox rows and per-device jobs commit together, including rollback. Registration does not backfill historical messages.
+
+- `expo-push.service.ts`: fixed HTTPS Expo endpoint, ten-second timeout, optional enhanced-security token, fixed bilingual public prompt and inbox destination. No identifiers or saved inbox text go to Expo. Classifies HTTP/ticket/receipt failures without logging provider data. Unit tests cover payload privacy and errors.
+- `push-worker.ts`: enabled by `PUSH_ENABLED=true`, polls one job per second and runs the reminder scan each minute. Two-minute SKIP LOCKED leases recover after crashes; claim IDs reject stale writes. Rechecks destination owner/session/expiry/activity and pending reminder status/start/day before sending. Five send attempts with exponential delay; receipts start after 15 minutes and retry every 15 minutes, at most 96 attempts/24 hours. Invalid destinations are disabled. A crash after provider acceptance may duplicate a generic message; SENT means provider receipt acceptance, not proof of display. Failure logs contain no database/provider details.
+- `test/push-reminders.e2e-spec.ts` (service test folder): real grants, transactional rollback, Cairo winter/DST boundaries, catch-up, cancellation/rescheduling/check-in, lease concurrency/recovery, receipt processing, bounded retry, disabled/expired/rebound devices. All provider calls are mocked.
+
+Core joins the outbound egress network for provider access. The authoritative inbox works while push is disabled. Native opt-in requires configured Expo project/APNs/FCM credentials; no actual credentials or external sends are used in tests. See the root README for setup.
+
 The in-app inbox and alerts: booking confirmed, appointment cancelled, result ready, your turn is close.
 
 **Rule:** Other modules use this one only through its public service.

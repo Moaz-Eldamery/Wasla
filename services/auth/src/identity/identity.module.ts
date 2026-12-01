@@ -12,6 +12,8 @@ import { PatientProfileService } from './profile.service.js';
 import { PatientGuard } from './patient.guard.js';
 import { DependentsController } from './dependents.controller.js';
 import { DependentsService } from './dependents.service.js';
+import { PushDeviceController } from './push-device.controller.js';
+import { PushDeviceService } from './push-device.service.js';
 
 @Module({
   imports: [AuthenticationModule],
@@ -21,6 +23,7 @@ import { DependentsService } from './dependents.service.js';
     WalkInController,
     PatientProfileController,
     DependentsController,
+    PushDeviceController,
   ],
   providers: [
     IdentityService,
@@ -30,6 +33,7 @@ import { DependentsService } from './dependents.service.js';
     PatientProfileService,
     PatientGuard,
     DependentsService,
+    PushDeviceService,
   ],
 })
 export class IdentityModule {}

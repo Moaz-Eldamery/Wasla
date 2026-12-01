@@ -15,9 +15,12 @@ import {
   ApiClientError,
   listMyNotifications,
   markMyNotificationRead,
+  getPushDeviceStatus,
+  unregisterPushDevice,
   type Notification,
 } from '../../lib/api';
 import { connectLive } from '../../lib/socket';
+import { enablePush, isPushAvailable } from '../../lib/push';
 import {
   formatCairoDateTime,
   getAppLanguage,
@@ -41,6 +44,11 @@ export default function NotificationsScreen() {
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [pushEnabled, setPushEnabled] = useState<boolean | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushMessage, setPushMessage] = useState<string | null>(null);
+  const pushPending = useRef(false);
+  const pushVersion = useRef(0);
   const generation = useRef(0);
   const focused = useRef(false);
   const pendingReads = useRef(new Set<string>());
@@ -89,6 +97,10 @@ export default function NotificationsScreen() {
   useFocusEffect(
     useCallback(() => {
       focused.current = true;
+      const version = ++pushVersion.current;
+      if (isPushAvailable()) void getPushDeviceStatus().then(status => {
+        if (focused.current && pushVersion.current === version) setPushEnabled(status.enabled);
+      }).catch(() => { if (focused.current) setPushMessage(t('push.error')); });
       void load();
       const disconnect = connectLive({
         onChange: (event) => {
@@ -103,12 +115,33 @@ export default function NotificationsScreen() {
       }, 60_000);
       return () => {
         focused.current = false;
+        pushVersion.current++;
         generation.current++;
         clearInterval(timer);
         disconnect();
       };
-    }, [load]),
+    }, [load, lang]),
   );
+
+  const togglePush = async () => {
+    if (pushPending.current) return;
+    pushPending.current = true;
+    pushVersion.current++;
+    setPushBusy(true);
+    try {
+      if (pushEnabled) {
+        await unregisterPushDevice();
+        if (focused.current) { setPushEnabled(false); setPushMessage(null); }
+      } else {
+        const result = await enablePush(lang === 'ar' ? 'ar' : 'en');
+        if (focused.current) {
+          if (result === 'enabled') { setPushEnabled(true); setPushMessage(null); }
+          else setPushMessage(t(`push.${result}`));
+        }
+      }
+    } catch { if (focused.current) setPushMessage(t('push.error')); }
+    finally { pushPending.current = false; if (focused.current) setPushBusy(false); }
+  };
 
   const mark = async (item: Notification) => {
     if (pendingReads.current.has(item.id)) return;
@@ -147,6 +180,15 @@ export default function NotificationsScreen() {
           />
         }
       >
+        <View style={styles.card}>
+          <Text style={text}>{t('push.description')}</Text>
+          {isPushAvailable() ? (
+            <Pressable accessibilityRole="button" disabled={pushBusy} onPress={() => { void togglePush(); }} style={styles.action}>
+              <Text style={styles.link}>{t(pushBusy ? 'push.saving' : pushEnabled ? 'push.disable' : 'push.enable')}</Text>
+            </Pressable>
+          ) : <Text style={text}>{t('push.unavailable')}</Text>}
+          {pushMessage && <Text style={text} accessibilityLiveRegion="polite">{pushMessage}</Text>}
+        </View>
         <Text style={text} accessibilityLiveRegion="polite">
           {t('inbox.unread', { count: unread })}
         </Text>

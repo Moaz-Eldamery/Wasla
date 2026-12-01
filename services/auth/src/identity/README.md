@@ -1,5 +1,7 @@
 # Identity
 
+KAN-61: `push-device.controller.ts` and `push-device.service.ts` implement GET/PUT/DELETE `/auth/me/push-device` behind PatientGuard. Registrations use account/session locks, bind only to the validated bearer session, replace a shared token's owner, and audit without destinations. Status/opt-out select only the current session. Core cannot bind destinations. Database session-revocation triggers also disable push. Tests: `test/push-device.e2e-spec.ts` plus the contract-driven role matrix.
+
 Accounts: patient registration, profile and emergency contact, phone change, staff accounts.
 
 **Rule:** Staff routes are for admins only; walk-in registration is for receptionists only. `/auth/*` comes through the gateway without its auth check, so `AdminGuard` and `ReceptionistGuard` check the session and the role themselves (401, then an audited 403) before any validation runs.

@@ -85,6 +85,7 @@ model Account {
   resultFilesUploads TestResultFile[]
   auditEntries       AuditLog[]
   notifications      Notification[]
+  pushDevices        PushDevice[]
   dependentProfile   Dependent?  @relation("DependentProfile")
   managedDependents  Dependent[] @relation("Caregiver")
 
@@ -116,6 +117,7 @@ model Session {
   revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(3)
 
   account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  pushDevices PushDevice[]
 
   @@index([accountId])
   @@map("sessions")
@@ -428,6 +430,7 @@ enum NotificationKind {
   APPOINTMENT_CANCELLED
   RESULT_READY
   TURN_CLOSE
+  APPOINTMENT_REMINDER
 
   @@schema("core")
 }
@@ -445,13 +448,58 @@ model Notification {
   dedupeKey     String?          @unique @map("dedupe_key")
   createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
   readAt        DateTime?        @map("read_at") @db.Timestamptz(3)
+  reminderStartsAt DateTime?     @map("reminder_starts_at") @db.Timestamptz(3)
 
   patient     Account     @relation(fields: [patientId], references: [id])
   appointment Appointment @relation(fields: [appointmentId], references: [id])
   test        TestOrder?  @relation(fields: [testId], references: [id], onDelete: Restrict)
+  deliveries  PushDelivery[]
 
   @@index([patientId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([appointmentId, reminderStartsAt])
   @@map("notifications")
+  @@schema("core")
+}
+
+model PushDevice {
+  id        String   @id @default(uuid()) @db.Uuid
+  patientId String   @map("patient_id") @db.Uuid
+  sessionId String   @map("session_id") @db.Uuid
+  token     String   @unique
+  language  String
+  enabled   Boolean  @default(true)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  patient Account @relation(fields: [patientId], references: [id])
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  deliveries PushDelivery[]
+
+  @@index([patientId, enabled])
+  @@index([sessionId])
+  @@map("push_devices")
+  @@schema("core")
+}
+
+model PushDelivery {
+  id             String    @id @default(uuid()) @db.Uuid
+  notificationId String    @map("notification_id") @db.Uuid
+  deviceId       String    @map("device_id") @db.Uuid
+  sessionId      String    @map("session_id") @db.Uuid
+  status         String    @default("PENDING")
+  attempts       Int       @default(0)
+  retryAt        DateTime  @default(now()) @map("retry_at") @db.Timestamptz(3)
+  lockedUntil    DateTime? @map("locked_until") @db.Timestamptz(3)
+  claimId        String?   @map("claim_id") @db.Uuid
+  ticketId       String?   @map("ticket_id")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  notification Notification @relation(fields: [notificationId], references: [id])
+  device PushDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, deviceId])
+  @@index([status, retryAt])
+  @@map("push_deliveries")
   @@schema("core")
 }
 

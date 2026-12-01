@@ -12,6 +12,8 @@ The architecture, the stack, and where everything lives. This layout is fixed: c
 
 ## Architecture
 
+KAN-61 adds the approved `database/clinical/migrations/20261201132500_push_reminders/` (SQL + README), auth `test/push-device.e2e-spec.ts`, core `test/push-reminders.e2e-spec.ts` and patient `push.test.ts`. Provider unit coverage lives beside `expo-push.service.ts` in the existing notifications module.
+
 ```
 patient-app / hospital-dashboard
         │ HTTPS
@@ -28,7 +30,7 @@ patient-app / hospital-dashboard
 - **Core service:** NestJS + TypeScript, modular monolith (six modules), Socket.IO for live updates (at `/socket.io` through the gateway, long-polling only so the session header is checked like any request; both apps use `socket.io-client`, KAN-27), transactional outbox in Postgres with a poller inside the core for async work. No Redis.
 - **AI service:** Python FastAPI, Claude API. Reachable only from the core, never from the internet.
 - **Database:** PostgreSQL 16 + pgvector, Prisma. One clinical database with `auth` and `core` schemas, plus a separate `wasla_ai` database. Each service has its own DB user (see `schema.md`).
-- **Mobile app:** React Native + Expo (expo-router), i18next. `expo-file-system` and `expo-sharing` open and share released result files. `react-native-web` lets it run in a browser (`expo start --web`).
+- **Mobile app:** React Native + Expo (expo-router), i18next. `expo-file-system` and `expo-sharing` open and share released result files; `expo-notifications` supports optional native generic push (KAN-61). `react-native-web` lets it run in a browser (`expo start --web`).
 - **Website:** React + Vite, MUI, TanStack Query, i18next.
 - **Tooling:** Node 24 LTS (at least 24.18, pinned in `.nvmrc`), pnpm monorepo, Docker Compose, GitHub Actions. Prism 5.16 serves the mock API from `contracts/openapi.yaml` plus the drafts in `contracts/drafts/` (`pnpm mock`, through `contracts/mock.mjs`); it needs Node 24.18 or newer.
 - **Lint and tests:**
@@ -94,7 +96,7 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │   │   │                        (hidden route from booking, KAN-40); profile planned (KAN-29)
 │   │   │                        dependents.tsx (hidden appointment-management route, KAN-53)
 │   │   ├── components/          UI pieces several screens share: Dropdown, ScreenHeader, VisitSteps
-│   │   ├── lib/                 api.ts, socket.ts, api-types.ts: the ONLY backend calls
+│   │   ├── lib/                 api.ts, socket.ts, push.ts, api-types.ts: the ONLY backend calls
 │   │   └── translations/        ar.json, en.json, i18n.ts
 │   └── hospital-dashboard/      Vite + React, MUI, TanStack Query, i18next
 │       └── src/                 App.tsx (routes), LoginPage, session, theme, time helpers
@@ -118,6 +120,7 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │                            profile.controller.ts, profile.service.ts,
     │                            patient.guard.ts, dto/profile.dto.ts (KAN-24)
     │                            dependents.controller.ts, dependents.service.ts (KAN-53)
+    │                            push-device.controller.ts, push-device.service.ts (KAN-61)
     ├── core/                    the Core Backend (NestJS)
     │   └── src/
     │       ├── modules/         appointments/  queue-checkin/  clinical-care/
@@ -131,7 +134,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       │                    bookWalkIn() for walk-ins (KAN-42)
     │       │                    queue-checkin: the walk-in endpoint and its ticket (KAN-42)
     │       │                    notifications: notifications.module.ts (global), notifications.controller.ts,
-    │       │                    notifications.service.ts (saved inbox and transactional alerts, KAN-38)
+    │       │                    notifications.service.ts (saved inbox, transactional alerts and Cairo reminders),
+    │       │                    expo-push.service.ts, push-worker.ts (durable generic native push, KAN-61)
     │       │                    clinical-care: clinical.module.ts, clinical.controller.ts,
     │       │                    clinical.service.ts, clinical.dto.ts, clinical.views.ts,
     │       │                    result-upload.ts and their unit tests (KAN-10)
@@ -251,7 +255,7 @@ The Milestone 1 design is a logical view. Risk TR-1 says to keep the logical arc
 | Core Backend (6 modules) | `services/core/src/modules` | Single copy instead of two |
 | Realtime Hub | `services/core/src/realtime` (same process) | Yes: inside the core, as TR-1 allows. Still event-driven |
 | Message Queue + outbox | `core.outbox_events` table + a poller in `services/core/src/events` | Yes: a Postgres outbox polled inside the core instead of a separate broker, as TR-1 allows |
-| Notification Worker + push provider | Not built | Push is out of scope; in-app inbox only |
+| Notification Worker + push provider | Core notifications module: durable jobs, Expo Push tickets/receipts and Cairo reminder scheduler (KAN-61) | Opt-in native builds; credentials required; PUSH_ENABLED defaults false |
 | AI subsystem | `services/ai` | No |
 | Clinical Database | Postgres `wasla_clinical`, `auth` + `core` schemas | No hot standby; reports run on the primary |
 | AI Data Store | Postgres `wasla_ai` (same server, separate database and user) | Same server as the clinical database |

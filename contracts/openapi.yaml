@@ -821,6 +821,63 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /auth/me/push-device:
+    get:
+      tags: [Notifications]
+      summary: Check push opt-in for the current patient session
+      operationId: getPushDevice
+      x-service: auth
+      x-roles: [PATIENT]
+      responses:
+        '200':
+          description: Session opt-in only, never the destination token; private/no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushDeviceStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Notifications]
+      summary: Opt this device into generic push updates for the current session
+      description: The token is bound to the real bearer session until logout, revocation or expiry. Re-registering a shared device replaces its prior owner. No clinical content is sent through Expo.
+      operationId: registerPushDevice
+      x-service: auth
+      x-roles: [PATIENT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, language]
+              properties:
+                token: { type: string, maxLength: 256, pattern: '^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]+\]$' }
+                language: { type: string, enum: [ar, en] }
+      responses:
+        '200':
+          description: Opt-in saved; private/no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushDeviceStatus' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Notifications]
+      summary: Disable push destinations belonging to the current session
+      operationId: unregisterPushDevice
+      x-service: auth
+      x-roles: [PATIENT]
+      responses:
+        '200':
+          description: Opt-out saved; private/no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushDeviceStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /auth/me/dependents:
     get:
       tags: [Dependents]
@@ -3928,6 +3985,13 @@ components:
           minLength: 1
           maxLength: 300
 
+    PushDeviceStatus:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+
     Notification:
       type: object
       required: [id, kind, title, body, appointmentId, testId, createdAt, readAt]
@@ -3935,7 +3999,7 @@ components:
         id: { type: string, format: uuid }
         kind:
           type: string
-          enum: [BOOKING_CONFIRMED, APPOINTMENT_CANCELLED, RESULT_READY, TURN_CLOSE]
+          enum: [BOOKING_CONFIRMED, APPOINTMENT_CANCELLED, RESULT_READY, TURN_CLOSE, APPOINTMENT_REMINDER]
         title: { $ref: '#/components/schemas/LocalizedText' }
         body: { $ref: '#/components/schemas/LocalizedText' }
         appointmentId: { type: string, format: uuid }

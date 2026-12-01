@@ -1,5 +1,7 @@
 # Clinical database (wasla_clinical)
 
+KAN-61: `migrations/20261201132500_push_reminders/` adds session-bound native destinations, durable delivery jobs, reminder start snapshots and the reminder enum. Session revocation disables destinations in the same transaction; core may read destinations and update only enabled, while auth alone binds them. See schema.md and the migration README for checks/grants.
+
 Prisma schema and migrations for `wasla_clinical`: the `auth` and `core` schemas.
 
 **Rule:** Must always match `schema.md`. Update both in the same change.

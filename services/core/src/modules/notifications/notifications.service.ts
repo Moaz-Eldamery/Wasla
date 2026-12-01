@@ -32,6 +32,12 @@ const view = (
   readAt: row.readAt,
 });
 const messages = {
+  APPOINTMENT_REMINDER: {
+    titleAr: 'تذكير بالموعد',
+    titleEn: 'Appointment reminder',
+    bodyAr: 'لديك موعد غداً. افتح زيارتي للاطلاع على التفاصيل.',
+    bodyEn: 'You have an appointment tomorrow. Open My Visit for the details.',
+  },
   BOOKING_CONFIRMED: {
     titleAr: 'تم تأكيد الموعد',
     titleEn: 'Appointment confirmed',
@@ -72,6 +78,32 @@ export class NotificationsService {
 
   async confirmed(db: Prisma.TransactionClient, visit: Visit) {
     await this.save(db, visit.patient.id, visit.id, 'BOOKING_CONFIRMED');
+  }
+  /** Calendar days and 09:00 follow Cairo's IANA timezone, including DST. */
+  async remind(now = new Date()) {
+    return this.prisma.$transaction(async (db) => {
+      const visits = await db.$queryRaw<
+        { id: string; patient_id: string; starts_at: Date }[]
+      >`
+        SELECT a.id, a.patient_id, s.starts_at FROM core.appointments a JOIN core.slots s ON s.id = a.slot_id
+        WHERE a.status = 'BOOKED'
+        AND (${now}::timestamptz AT TIME ZONE 'Africa/Cairo')::time >= time '09:00'
+        AND (s.starts_at AT TIME ZONE 'Africa/Cairo')::date = (${now}::timestamptz AT TIME ZONE 'Africa/Cairo')::date + 1
+        AND NOT EXISTS (SELECT 1 FROM core.notifications n WHERE n.appointment_id = a.id AND n.reminder_starts_at = s.starts_at)
+        ORDER BY s.starts_at, a.id LIMIT 100 FOR UPDATE OF a SKIP LOCKED`;
+      for (const visit of visits)
+        await this.save(
+          db,
+          visit.patient_id,
+          visit.id,
+          'APPOINTMENT_REMINDER',
+          undefined,
+          `reminder:${visit.id}:${visit.starts_at.toISOString()}`,
+          visit.starts_at,
+          now,
+        );
+      return visits.length;
+    });
   }
   async cancelled(db: Prisma.TransactionClient, appointmentId: string) {
     const visit = await db.appointment.findUniqueOrThrow({
@@ -138,8 +170,10 @@ export class NotificationsService {
     kind: NotificationKind,
     testId?: string,
     dedupeKey?: string,
+    reminderStartsAt?: Date,
+    now = new Date(),
   ) {
-    const saved = await db.notification.createMany({
+    const saved = await db.notification.createManyAndReturn({
       data: [
         {
           patientId,
@@ -147,13 +181,31 @@ export class NotificationsService {
           testId,
           kind,
           dedupeKey,
+          reminderStartsAt,
           ...messages[kind],
         },
       ],
       skipDuplicates: true,
+      select: { id: true },
     });
-    if (saved.count)
+    if (saved.length) {
+      const devices = await db.pushDevice.findMany({
+        where: { patientId, enabled: true, expiresAt: { gt: now } },
+        select: { id: true, sessionId: true },
+      });
+      if (devices.length)
+        await db.pushDelivery.createMany({
+          data: saved.flatMap((n) =>
+            devices.map((d) => ({
+              notificationId: n.id,
+              deviceId: d.id,
+              sessionId: d.sessionId,
+            })),
+          ),
+          skipDuplicates: true,
+        });
       await publishEvent(db, { type: 'notifications.changed', patientId });
+    }
   }
 
   async list(caller: Caller, cursor?: string) {

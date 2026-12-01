@@ -1,5 +1,7 @@
 # Patient app
 
+KAN-61 adds `expo-notifications` and its config plugin, optional native push controls in Inbox, and `push.test.ts` for permission and login-race checks. `app.test.tsx` tests opt-in/out and denial/retry. Configure an EAS project (or EXPO_PUBLIC_EAS_PROJECT_ID), APNs/FCM credentials and a native development/preview build. Expo Go and web retain the inbox without push; no project or platform secrets are committed.
+
 The patient mobile app (React Native + Expo, expo-router), in Arabic and English. This README also covers the app's own files in this folder and in `app/`.
 
 **Rule:** Talks to the backend only through `lib/`. No test files in `app/`: expo-router would turn them into screens.
@@ -15,7 +17,7 @@ The patient mobile app (React Native + Expo, expo-router), in Arabic and English
 - `app/_layout.tsx`: the root layout (a stack navigator) around every screen, re-rendering when the language changes.
 - `app/index.tsx`: redirects to `/(tabs)/book` when logged in or `/(auth)/login` when logged out.
 - `eas.json`: internal Android preview APK profile.
-- KAN-38 adds the Inbox tab. `app.test.tsx` covers authenticated loading, unread/read state, failed-read retries, older pages, live refresh and stale-page rejection, Arabic text, navigation and expired sessions. No phone push service is used.
+- KAN-38 adds the Inbox tab. `app.test.tsx` covers authenticated loading, unread/read state, failed-read retries, older pages, live refresh and stale-page rejection, Arabic text, navigation and expired sessions. KAN-61 adds optional generic native push.
 - KAN-40 adds patient follow-ups through a hidden tab route linked from booking. `app.test.tsx` checks private loading, doctor notes/dates, booking handoff and preselection, unavailable doctors/departments, stale mounted-form selections, live refresh, retries and Arabic text.
 - KAN-53 adds an appointment-only Dependents route from booking. Tests cover new-profile creation, Arabic error/retry, profile-switch response isolation, cancellation/rescheduling, verified booking targets and refusal to fall back to self for an unknown profile.
 

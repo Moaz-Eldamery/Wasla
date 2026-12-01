@@ -1,5 +1,7 @@
 # Screens after login
 
+KAN-61: Inbox offers optional native phone-alert enable/disable controls with permission-denied and retry states. Session status is private, late status responses cannot overwrite a newer toggle, and inbox loading remains independent. `_layout.tsx` opens the authenticated inbox on a generic push tap and cleans listeners up at logout.
+
 The logged-in screens, shown as the bottom tabs. Each one starts with the shared `ScreenHeader` (title, language switch, logout) from `components/`.
 
 ## Files

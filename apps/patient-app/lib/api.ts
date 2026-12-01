@@ -37,6 +37,9 @@ export function listMyFollowUps(): Promise<PatientFollowUp[]> {
 }
 export type Notification = components['schemas']['Notification'];
 export type NotificationPage = components['schemas']['NotificationPage'];
+export const getPushDeviceStatus = (): Promise<components['schemas']['PushDeviceStatus']> => request('/auth/me/push-device');
+export const registerPushDevice = (token: string, language: 'ar' | 'en'): Promise<components['schemas']['PushDeviceStatus']> => request('/auth/me/push-device', { method: 'PUT', body: { token, language } });
+export const unregisterPushDevice = (): Promise<components['schemas']['PushDeviceStatus']> => request('/auth/me/push-device', { method: 'DELETE' });
 
 export function listMyNotifications(cursor?: string): Promise<NotificationPage> {
   return request(`/me/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);

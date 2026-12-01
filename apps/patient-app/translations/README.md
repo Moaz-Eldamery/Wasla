@@ -1,5 +1,7 @@
 # Translations (patient app)
 
+KAN-61 adds matching native-push opt-in/out, permission, availability and retry strings; public provider messages remain a fixed generic bilingual prompt on the server.
+
 All text the app shows, in Arabic and English.
 
 **Rule:** No hard-coded text in screens. Every key must exist in both files.

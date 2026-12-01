@@ -97,13 +97,15 @@ services:
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?}
       MINIO_RESULTS_BUCKET: ${MINIO_RESULTS_BUCKET:?}
       AI_SERVICE_URL: http://ai:8000
+      PUSH_ENABLED: ${PUSH_ENABLED:-false}
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
       minio-init:
         condition: service_completed_successfully
     # Deliberately not waiting for the AI service: the core must work without it.
-    networks: [edge, data, ai]
+    networks: [edge, data, ai, egress]
     restart: unless-stopped
     labels:
       - traefik.enable=true

@@ -1,5 +1,7 @@
 # Backend calls (patient app)
 
+KAN-61: `api.ts` adds typed push status/register/unregister calls under auth. `push.ts` requests native permission only on explicit opt-in, obtains an Expo token for the configured EAS project and refuses registration after a login change. It installs generic foreground handling and accepts only the fixed inbox destination on tap, while logged in. Web/Expo Go/unconfigured builds explain availability without prompting for permission. Native behavior tests live in `push.test.ts` at the app root.
+
 The only code in the app that talks to the backend, always through the gateway.
 
 **Rule:** Screens never call the server directly; they use these files. `api-types.ts` is generated from `contracts/openapi.yaml`, so never edit it by hand.

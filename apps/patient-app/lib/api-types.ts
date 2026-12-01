@@ -386,6 +386,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/me/push-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check push opt-in for the current patient session */
+        get: operations["getPushDevice"];
+        /**
+         * Opt this device into generic push updates for the current session
+         * @description The token is bound to the real bearer session until logout, revocation or expiry. Re-registering a shared device replaces its prior owner. No clinical content is sent through Expo.
+         */
+        put: operations["registerPushDevice"];
+        post?: never;
+        /** Disable push destinations belonging to the current session */
+        delete: operations["unregisterPushDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/me/dependents": {
         parameters: {
             query?: never;
@@ -1806,11 +1828,14 @@ export interface components {
         ReasonRequest: {
             reason: string;
         };
+        PushDeviceStatus: {
+            enabled: boolean;
+        };
         Notification: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "BOOKING_CONFIRMED" | "APPOINTMENT_CANCELLED" | "RESULT_READY" | "TURN_CLOSE";
+            kind: "BOOKING_CONFIRMED" | "APPOINTMENT_CANCELLED" | "RESULT_READY" | "TURN_CLOSE" | "APPOINTMENT_REMINDER";
             title: components["schemas"]["LocalizedText"];
             body: components["schemas"]["LocalizedText"];
             /** Format: uuid */
@@ -3076,6 +3101,81 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session opt-in only, never the destination token; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushDeviceStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    registerPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    /** @enum {string} */
+                    language: "ar" | "en";
+                };
+            };
+        };
+        responses: {
+            /** @description Opt-in saved; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushDeviceStatus"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    unregisterPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Opt-out saved; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushDeviceStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listMyDependents: {

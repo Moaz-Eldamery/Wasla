@@ -1,5 +1,7 @@
 # API contract
 
+KAN-61 adds private patient-only GET/PUT/DELETE `/auth/me/push-device`, session opt-in status without tokens and the APPOINTMENT_REMINDER inbox kind. Both frontend type files are regenerated. Push public payloads contain only a fixed generic prompt and inbox destination.
+
 The agreed API that every app and service follows. The fake server reads it, and each frontend generates its `lib/api-types.ts` from it.
 
 **Rule:** Change the contract first, then the code. CI fails if the generated types are out of date.

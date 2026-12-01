@@ -1,5 +1,7 @@
 # Auth service (the Auth Layer)
 
+KAN-61 adds `test/push-device.e2e-spec.ts`: real-session opt-in/out, shared-device owner replacement, logout/all-session revocation triggers, validation, audit rollback, private responses and database grants. Uses the same synthetic migrated database as the other suites.
+
 Its own NestJS service: login, sessions and the check the gateway runs before every protected request. This README also covers the service's own files here and in `src/`.
 
 **Rule:** The only service that reads password hashes, sessions or OTP codes. Every route lives under `/auth`, because the gateway passes `/auth/*` through unchanged.

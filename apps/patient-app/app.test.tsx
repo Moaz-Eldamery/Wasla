@@ -32,6 +32,9 @@ import en from './translations/en.json';
 import { isRtlLanguage, setAppLanguage } from './translations/i18n';
 
 const mockPush = jest.fn();
+const mockPushAvailable = jest.fn(() => false);
+const mockEnablePush = jest.fn<Promise<string>, [string]>(async () => 'enabled');
+jest.mock('./lib/push', () => ({ isPushAvailable: () => mockPushAvailable(), enablePush: (lang: string) => mockEnablePush(lang), listenForPushOpen: async () => () => {} }));
 const mockReplace = jest.fn();
 let mockSearchParams: Record<string, string> = {};
 
@@ -187,6 +190,26 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
 
   afterAll(() => {
     globalThis.fetch = originalFetch;
+  });
+
+  describe('KAN-61 push opt-in', () => {
+    beforeEach(() => { setSession('push-session', patientUser); mockPushAvailable.mockReturnValue(true); mockEnablePush.mockReset().mockResolvedValue('enabled'); });
+    afterEach(() => mockPushAvailable.mockReturnValue(false));
+    it('allows opt-in and opt-out while keeping the inbox usable', async () => {
+      routeFetch({ 'GET /auth/me/push-device': { enabled: false }, 'DELETE /auth/me/push-device': { enabled: false }, 'GET /me/notifications': { items: [], nextCursor: null, unreadCount: 0 } });
+      await render(<NotificationsScreen />);
+      await fireEvent.press(await screen.findByText(en.push.enable));
+      expect(await screen.findByText(en.push.disable)).toBeTruthy(); expect(mockEnablePush).toHaveBeenCalledWith('en');
+      await fireEvent.press(screen.getByText(en.push.disable));
+      expect(await screen.findByText(en.push.enable)).toBeTruthy(); expect(screen.getByText('You have no notifications yet.')).toBeTruthy();
+    });
+    it('explains denied permission and permits retry', async () => {
+      mockEnablePush.mockResolvedValueOnce('permission').mockResolvedValueOnce('enabled');
+      routeFetch({ 'GET /auth/me/push-device': { enabled: false }, 'GET /me/notifications': { items: [], nextCursor: null, unreadCount: 0 } });
+      await render(<NotificationsScreen />);
+      await fireEvent.press(await screen.findByText(en.push.enable)); expect(await screen.findByText(en.push.permission)).toBeTruthy();
+      await fireEvent.press(screen.getByText(en.push.enable)); expect(await screen.findByText(en.push.disable)).toBeTruthy();
+    });
   });
 
   describe('KAN-38 notifications inbox', () => {

@@ -1,5 +1,7 @@
 # Core service (the Core Backend)
 
+KAN-61 adds the durable Expo push worker and Cairo reminder scheduler inside the existing notifications module; see its README. `test/push-reminders.e2e-spec.ts` uses the existing real-database setup and a mocked provider. No real push is sent by the suite.
+
 The NestJS core backend: the six business modules, live updates and events, in one app. This README also covers the service's own files here and in `src/`.
 
 **Rule:** Only reachable inside the Docker network, through the gateway's auth check. Still checks that every record belongs to the requesting user.

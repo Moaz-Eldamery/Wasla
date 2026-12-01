@@ -1,4 +1,13 @@
 {
+  "push": {
+    "description": "Optional phone alerts show only a generic Wasla update. Appointment reminders are sent the day before. Alerts stop when this login ends.",
+    "enable": "Enable phone alerts",
+    "disable": "Disable phone alerts",
+    "saving": "Saving alerts…",
+    "permission": "Allow notifications in your phone settings, then try again.",
+    "unavailable": "Phone alerts are available in the configured Android or iOS app.",
+    "error": "Could not update phone alerts. Please try again."
+  },
   "dependents": {
     "title": "Dependents", "scope": "Manage appointments for new dependent profiles. Clinical records and existing accounts are not shared.", "name": "Dependent name", "relationship": "Relationship", "add": "New dependent profile", "create": "Create profile", "saving": "Saving…", "loading": "Loading profile…", "empty": "No dependent profiles yet.", "select": "Choose a dependent", "appointmentsFor": "Appointments for {{name}}", "bookingFor": "Booking for {{name}}", "book": "Book an appointment", "cancel": "Cancel appointment", "reschedule": "Reschedule appointment", "changed": "Appointment rescheduled.", "openAppointments": "View dependent appointments", "noAppointments": "No appointments for this dependent.", "retry": "Try again"
   },

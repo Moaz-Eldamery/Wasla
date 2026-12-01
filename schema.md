@@ -16,7 +16,7 @@ One Postgres server, two databases. Each service connects with its own DB user, 
 | Database | Schema | Holds | DB users with access |
 |---|---|---|---|
 | `wasla_clinical` | `auth` | Accounts (patients and staff), private emergency contacts, password hashes, sessions, OTP codes and request counters | `wasla_auth`: read/write. `wasla_core`: read-only on `auth.accounts` (id, type, name, phone, roles, active) plus `REFERENCES` for foreign keys; **no access** to password hashes, contacts, sessions, OTP codes or request counters |
-| `wasla_clinical` | `core` | Appointments, slots, queue, visits, notes, tests, results, notifications, dependents, journey, audit log, outbox | `wasla_core`: read/write (audit log: insert/read; dependents: read only). `wasla_auth`: insert-only audit plus SELECT/INSERT on dependents |
+| `wasla_clinical` | `core` | Appointments, slots, queue, visits, notes, tests, results, notifications, push destinations/deliveries, dependents, journey, audit log, outbox | `wasla_core`: read/write (audit log: insert/read; dependents: read only; push devices: SELECT and UPDATE enabled only). `wasla_auth`: insert-only audit, SELECT/INSERT on dependents, SELECT/INSERT/UPDATE on push devices |
 | `wasla_ai` | `public` | Knowledge-base entries and embeddings, queue history for the wait model, model versions, AI output log. **De-identified data only** | `wasla_ai`: schema usage and per-object runtime privileges; `wasla_migrator`: migration access only. The AI service has **no** user on `wasla_clinical` |
 
 Tables in `core` may reference `auth` tables with foreign keys (same database), so an appointment can't point to a patient that doesn't exist.
@@ -328,14 +328,50 @@ The patient-owned bilingual inbox (KAN-38). Notification creation shares the ori
 | patient_id | uuid | no | → auth.accounts.id; inbox owner |
 | appointment_id | uuid | no | → core.appointments.id |
 | test_id | uuid | yes | → core.test_orders.id; present exactly for RESULT_READY |
-| kind | NotificationKind | no | booking confirmed, cancellation, released result, or turn close |
+| kind | NotificationKind | no | booking confirmed, cancellation, released result, turn close or appointment reminder |
 | title_ar, title_en | text | no | saved bilingual title |
 | body_ar, body_en | text | no | saved generic bilingual message; no clinical content |
 | dedupe_key | text | yes | unique when present; one turn-close per appointment and one released-result alert per test |
 | created_at | timestamptz | no | default now |
 | read_at | timestamptz | yes | first read time, preserved by retries |
+| reminder_starts_at | timestamptz(3) | yes | appointment start snapshot for a reminder; worker skips changed starts |
 
-Indexes: unique dedupe_key (multiple nulls allowed); (patient_id, created_at DESC, id DESC) for inbox pagination. Foreign keys restrict deletion and cascade key updates. Raw check notifications_result_test requires a test ID exactly for RESULT_READY. Existing default core grants apply; auth/AI receive no access.
+Indexes: unique dedupe_key (multiple nulls allowed); (patient_id, created_at DESC, id DESC) for inbox pagination; (appointment_id, reminder_starts_at) for reminder scans. Foreign keys restrict deletion and cascade key updates. Raw check notifications_result_test requires a test ID exactly for RESULT_READY. Existing default core grants apply; auth/AI receive no access.
+
+### core.push_devices (KAN-61)
+Opt-in destinations bound by Auth to actual patient sessions. Core cannot read auth.sessions and instead checks enabled, expiry and active patient. Session revocation disables destinations atomically through a SECURITY DEFINER trigger owned by the migrator; tokens are never logged or returned. Auth serializes registration with revocation and replaces the token's former owner on a shared device.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| patient_id | uuid | no | FK auth.accounts.id |
+| session_id | uuid | no | FK auth.sessions.id, cascade delete |
+| token | text | no | unique ExpoPushToken/ExponentPushToken, checked pattern and max 256 characters |
+| language | text | no | checked ar/en |
+| enabled | boolean | no | default true; core may update only this column |
+| expires_at | timestamptz(3) | no | mirrored session expiry |
+| created_at | timestamptz(3) | no | default now |
+
+Indexes: unique token; (patient_id, enabled); session_id. Binding trigger rejects inactive/managed/staff accounts and mismatched, expired or revoked sessions. Auth SELECT/INSERT/UPDATE; core SELECT plus UPDATE(enabled), no INSERT/DELETE/TRUNCATE.
+
+### core.push_deliveries (KAN-61)
+Durable jobs created in the inbox transaction, one per new notification and opted-in device. Session snapshots prevent old jobs from reaching a new user or login on a shared device. Provider receipts describe provider acceptance, never guaranteed device display. Delivery is at least once: a crash after provider acceptance can produce a generic duplicate.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| notification_id | uuid | no | FK notifications.id |
+| device_id | uuid | no | FK push_devices.id, cascade delete |
+| session_id | uuid | no | session snapshot, no auth access needed |
+| status | text | no | checked PENDING/RECEIPT/SENT/FAILED/SKIPPED; default PENDING |
+| attempts | integer | no | nonnegative, default 0; reset when awaiting receipt |
+| retry_at | timestamptz(3) | no | next due time, default now |
+| locked_until | timestamptz(3) | yes | recoverable two-minute lease |
+| claim_id | uuid | yes | lease owner; stale workers cannot update a reclaimed job |
+| ticket_id | text | yes | Expo receipt identifier, private |
+| created_at | timestamptz(3) | no | default now |
+
+Indexes: unique(notification_id, device_id); (status, retry_at). Core default grants only; no auth/AI delivery access. No clinical text is copied to jobs.
 
 ### core.outbox_events
 Live-update events (KAN-27). Each is written in the same transaction as the change it describes, with `publishEvent()` (`services/core/src/events/outbox.ts`); the poller in that folder delivers it to `realtime/`. Payloads hold only IDs, never names, phone numbers or medical content. Messages and who hears them: `contracts/events.md`.
@@ -397,7 +433,7 @@ The `wasla_ai` runtime role has `SELECT`, `INSERT`, and `UPDATE` on these two ta
 | JourneyStageCode | core | `BOOKED`, `CHECKED_IN`, `WITH_DOCTOR`, `TEST_ORDERED`, `RESULT_READY`, `DONE` |
 | JourneyLocation | core | `APPOINTMENT_CLINIC`, `TEST_CLINIC`, `NONE` |
 | AuditOutcome | core | `SUCCESS`, `DENIED`, `FAILED` |
-| NotificationKind | core | `BOOKING_CONFIRMED`, `APPOINTMENT_CANCELLED`, `RESULT_READY`, `TURN_CLOSE` |
+| NotificationKind | core | `BOOKING_CONFIRMED`, `APPOINTMENT_CANCELLED`, `RESULT_READY`, `TURN_CLOSE`, `APPOINTMENT_REMINDER` |
 
 ## Raw SQL in the first migration
 
@@ -418,3 +454,4 @@ Prisma can't express these, so they are written by hand at the end of `database/
 
 - `20261201093800_notifications`: check `notifications_result_test` on `core.notifications`; test IDs are present exactly for released-result notifications.
 - `20261201125400_dependents`: managed-only account/login checks, dependency relationship checks and ownership validation trigger; auth SELECT/INSERT and core SELECT-only grants on core.dependents.
+- `20261201132500_push_reminders`: device/delivery checks, grants, session binding and atomic session-revocation trigger. Adds reminder kind and start snapshot.
