@@ -1,3 +1,8 @@
+## 2026-12-01 23:07 +0200 · NourElghaly
+Prompt: 2026-12-01 22:58 · NourElghaly
+What: Removed the three Sprint 1 documents (test plan, test report, retrospective), as NourElghaly decided. structure.md no longer lists them.
+Files: SPRINT-1-TEST-PLAN.md, SPRINT-1-TEST-REPORT.md, SPRINT-1-RETROSPECTIVE.md, structure.md
+
 ## 2026-12-01 23:05 +0200 · NourElghaly
 Prompt: 2026-12-01 22:58 · NourElghaly
 What: Optional OpenRouter fallback for the local model. With LLM_PROVIDER=ollama and OPENROUTER_API_KEY set, every AI feature first asks the local model; if it fails, times out (30 s with a fallback) or gives no usable structured answer, the same already-redacted request goes to OPENROUTER_MODEL (default anthropic/claude-haiku-5.5) through OpenRouter, as a forced tool call routed only to providers that don't keep or train on the data. Only the kind of failure is logged. The key is only in the local .env (git-ignored); committed files have an empty placeholder. Checked live in the AI container: OpenRouter answered directly, and answered in under a second when Ollama was unreachable. 5 new AI tests (116 pass).
