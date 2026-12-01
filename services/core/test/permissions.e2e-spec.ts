@@ -70,6 +70,10 @@ const CORE_ROUTES: readonly RoutePermission[] = [
   route('post', '/dependents/:dependentId/appointments/:appointmentId/cancel', ['PATIENT']),
   route('post', '/dependents/:dependentId/appointments/:appointmentId/reschedule', ['PATIENT']),
 
+  // Live hospital-data tools over MCP
+  route('post', '/mcp', ['ADMIN']),
+  route('get', '/mcp', ['ADMIN']),
+
   // Notifications inbox (KAN-38)
   route('get', '/me/notifications', ['PATIENT']),
   route('post', '/notifications/:notificationId/read', ['PATIENT']),

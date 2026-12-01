@@ -38,6 +38,18 @@ The website is on http://localhost:5173. The frontends call the gateway on the `
 
 **The patient app on a phone:** install Expo Go from the App Store or Play Store, put the phone on the same Wi-Fi as the computer, run `./dev.sh --phone` and scan the QR code (iPhone: with the Camera app). Expo Go only opens a signed project: everyone needs a free Expo account and must be a member of the `nours_swe-team` organization on expo.dev (ask its owner for an invite). Sign in to Expo Go with that account, and on the computer running the script run `cd apps/patient-app && npx expo login` once. Several phones can scan the same QR code. On a phone the app swaps `localhost` for the computer's address it was loaded from, so it keeps working when the computer changes networks (restart the script after a network change so the QR code is new). If the QR code shows the wrong address, run `LAN_IP=192.168.x.x ./dev.sh --phone`. Windows must allow Node and Docker through the firewall on that network.
 
+## Live hospital data over MCP
+
+The chatbot's live-data tools (doctors on duty, a doctor's schedule, next free times, doctors away, waiting counts, clinic locations; read-only, no patient data) are also an MCP server at `http://localhost:8080/mcp`, for admins. Get an admin session token, then add it to an MCP client:
+
+```sh
+TOKEN=$(curl -s -X POST localhost:8080/auth/staff/login -H 'content-type: application/json' \
+  -d '{"email":"admin@wasla.test","password":"demo-password"}' | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+claude mcp add --transport http wasla http://localhost:8080/mcp --header "Authorization: Bearer $TOKEN"   # Claude Code
+```
+
+Claude Desktop: add a server that runs `npx -y mcp-remote http://localhost:8080/mcp --header "Authorization:Bearer <token>"`. The token ends with the session (log in again when it expires).
+
 ## Run the whole system
 
 ```sh

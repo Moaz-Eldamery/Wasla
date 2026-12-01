@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { AiClientService } from '../../shared/ai-client.service.js';
+import { HospitalAssistantService } from '../hospital-tools/hospital-assistant.service.js';
 import type { LocalizedText } from '../../shared/clinic.views.js';
 import type { DepartmentView } from './appointment.views.js';
 import { AppointmentsService } from './appointments.service.js';
@@ -15,7 +16,8 @@ export type SymptomOutcome =
   | 'SUGGESTED'
   | 'UNSURE'
   | 'NOT_SYMPTOMS'
-  | 'ASK';
+  | 'ASK'
+  | 'INFO';
 
 /** An earlier message of the conversation (the app keeps it; nothing is stored). */
 export interface ConversationTurn {
@@ -70,6 +72,11 @@ const NOT_SYMPTOMS: LocalizedText = {
   en: `Hi! I'm here to help you find the right department to book. Tell me what you're feeling, for example "a rash on my arm for a week" or "my child has a fever". For anything else, the reception desk will be happy to help. In an emergency, call ${EMERGENCY_NUMBER}.`,
   ar: `أهلًا! أنا هنا علشان أساعدك تلاقي القسم المناسب للحجز. احكيلي بتحس بإيه، مثلًا "طفح جلدي في دراعي من أسبوع" أو "ابني عنده سخونية". لأي حاجة تانية، مكتب الاستقبال هيساعدك بكل سرور. في الطوارئ اتصل بالرقم ${EMERGENCY_NUMBER}.`,
 };
+/** Under an `INFO` answer (hospital information or live data, not about symptoms). */
+const INFO: LocalizedText = {
+  en: `From the hospital's information and live schedule. To book, use the Book tab. In an emergency, call ${EMERGENCY_NUMBER}.`,
+  ar: `من معلومات المستشفى وجدولها المباشر. للحجز استخدم تبويب الحجز. في الطوارئ اتصل بالرقم ${EMERGENCY_NUMBER}.`,
+};
 /** Shown with an `ASK` only when the assistant's own question didn't pass the guardrails. */
 const ASK: LocalizedText = {
   en: `Could you tell me a bit more? For example where it is, since when, how bad it is, and whether it's for an adult or a child under 18.`,
@@ -94,11 +101,13 @@ export class SymptomCheckerService {
   constructor(
     private readonly ai: AiClientService,
     private readonly appointments: AppointmentsService,
+    private readonly assistant: HospitalAssistantService,
   ) {}
 
   async check(
     symptoms: string,
     history: ConversationTurn[] = [],
+    now: Date = new Date(),
   ): Promise<SymptomCheckView> {
     const said = [
       ...history.filter((t) => t.role === 'patient').map((t) => t.text),
@@ -123,7 +132,12 @@ export class SymptomCheckerService {
     );
     const reply = result.reply ?? null;
     if (result.outcome === 'URGENT') return this.urgent();
-    if (result.outcome === 'NOT_SYMPTOMS')
+    if (result.outcome === 'NOT_SYMPTOMS') {
+      // Not about symptoms: maybe a question about the hospital ("who is
+      // available in Orthopedics now?"), answered from the knowledge base and
+      // the live hospital-data tools, never with patient data.
+      const info = await this.hospitalInformation(symptoms, now);
+      if (info) return info;
       return {
         outcome: 'NOT_SYMPTOMS',
         reply: null,
@@ -131,6 +145,7 @@ export class SymptomCheckerService {
         department: null,
         emergencyNumber: EMERGENCY_NUMBER,
       };
+    }
     if (result.outcome === 'ASK' && asked < MAX_QUESTIONS)
       return {
         outcome: 'ASK',
@@ -149,6 +164,23 @@ export class SymptomCheckerService {
         emergencyNumber: EMERGENCY_NUMBER,
       };
     return this.unsure(result.outcome === 'UNSURE' ? reply : null);
+  }
+
+  private async hospitalInformation(question: string, now: Date): Promise<SymptomCheckView | null> {
+    try {
+      const answer = await this.assistant.ask(question, 'PATIENT', now);
+      if (answer.status !== 'ANSWERED') return null;
+      return {
+        outcome: 'INFO',
+        reply: answer.answer,
+        message: INFO,
+        department: null,
+        emergencyNumber: EMERGENCY_NUMBER,
+      };
+    } catch {
+      // The fixed "describe your symptoms" answer still helps.
+      return null;
+    }
   }
 
   private urgent(): SymptomCheckView {

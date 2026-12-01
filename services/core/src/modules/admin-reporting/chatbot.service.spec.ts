@@ -2,17 +2,26 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiClientService } from '../../shared/ai-client.service.js';
 import { ApiError } from '../../shared/api-error.js';
 import type { PrismaService } from '../../shared/prisma.service.js';
+import { HospitalAssistantService } from '../hospital-tools/hospital-assistant.service.js';
+import type { HospitalToolsService } from '../hospital-tools/hospital-tools.service.js';
 import { ChatbotService } from './chatbot.service.js';
 import type { StatisticsService } from './statistics.service.js';
 
 const CARDIOLOGY = { id: 'dep-cardio', nameEn: 'Cardiology', nameAr: 'أمراض القلب' };
 const statistics = { get: vi.fn() };
+const prisma = {
+  department: {
+    findMany: vi.fn().mockResolvedValue([CARDIOLOGY]),
+    count: vi.fn(({ where }: { where: { id: string } }) =>
+      Promise.resolve(where.id === CARDIOLOGY.id ? 1 : 0),
+    ),
+  },
+  account: { findMany: vi.fn().mockResolvedValue([]) },
+} as unknown as PrismaService;
 const newService = () =>
   new ChatbotService(
-    new AiClientService(),
-    {
-      department: { findMany: vi.fn().mockResolvedValue([CARDIOLOGY]) },
-    } as unknown as PrismaService,
+    new HospitalAssistantService(new AiClientService(), prisma, {} as HospitalToolsService),
+    prisma,
     statistics as unknown as StatisticsService,
   );
 
@@ -58,7 +67,10 @@ describe('ChatbotService (through AiClientService)', () => {
     expect(sent).toEqual({
       question: 'Where is reception?',
       today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      audience: 'ADMIN',
       departments: [{ id: 'dep-cardio', name: { en: 'Cardiology', ar: 'أمراض القلب' } }],
+      // The live hospital-data tools it may ask the core to run.
+      tools: expect.arrayContaining([expect.objectContaining({ name: 'doctors_on_duty' })]),
     });
   });
 

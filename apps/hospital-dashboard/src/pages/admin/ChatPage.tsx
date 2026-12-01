@@ -1,6 +1,7 @@
 import AddCommentRounded from '@mui/icons-material/AddCommentRounded'
 import ArrowUpwardRounded from '@mui/icons-material/ArrowUpwardRounded'
 import MenuBookRounded from '@mui/icons-material/MenuBookRounded'
+import ScheduleRounded from '@mui/icons-material/ScheduleRounded'
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
@@ -238,7 +239,12 @@ function TurnView({ turn, onRetry, retryDisabled }: { turn: Turn; onRetry(): voi
                       key={s.entryId}
                       sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, px: 1.25, py: 0.5, borderRadius: '8px', bgcolor: color.brandWash, color: color.brandDeep, fontSize: '0.875rem', fontWeight: 500 }}
                     >
-                      <MenuBookRounded sx={{ fontSize: 16 }} />
+                      {/* Live hospital data (doctors on duty, free times…) vs. a knowledge-base entry. */}
+                      {s.entryId.startsWith('live:') ? (
+                        <ScheduleRounded sx={{ fontSize: 16 }} data-testid="live-source" />
+                      ) : (
+                        <MenuBookRounded sx={{ fontSize: 16 }} />
+                      )}
                       {localized(s.title, lang)}
                     </Box>
                   ))}

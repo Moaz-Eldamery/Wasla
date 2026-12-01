@@ -1,13 +1,16 @@
 """Validated request and response models for the admin chatbot."""
 
+from dataclasses import dataclass
 from datetime import date
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ChatLanguage = Literal["ar", "en"]
 AnswerStatus = Literal["ANSWERED", "NO_INFORMATION", "REFUSED"]
 RefusalReason = Literal["MEDICAL", "PATIENT_DATA"]
+Audience = Literal["ADMIN", "PATIENT"]
+ToolParam = Literal["department", "doctor", "date", "date_to", "days", "limit"]
 
 
 class LocalizedText(BaseModel):
@@ -22,6 +25,27 @@ class Department(BaseModel):
     name: LocalizedText
 
 
+class ToolSpec(BaseModel):
+    """A live hospital-data tool the core can run (the core owns the list)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=64, pattern=r"^[a-z_]+$")
+    title: LocalizedText
+    description: str = Field(max_length=600)
+    params: list[ToolParam] = Field(default_factory=list, max_length=6)
+
+
+class ToolResult(BaseModel):
+    """What a tool returned when the core ran it. Never patient data."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=64)
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    result: dict[str, Any]
+
+
 class AskQuestion(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -29,6 +53,12 @@ class AskQuestion(BaseModel):
     # Sent by the core so statistics questions can be mapped to a query (KAN-52).
     today: date | None = None
     departments: list[Department] = Field(default_factory=list, max_length=100)
+    # Who is asking: admins on the website, or patients in the app's assistant.
+    audience: Audience = "ADMIN"
+    # The live-data tools the model may ask the core to run, and, on the second
+    # round, what they returned.
+    tools: list[ToolSpec] = Field(default_factory=list, max_length=20)
+    tool_results: list[ToolResult] | None = Field(default=None, max_length=5)
 
     @field_validator("question", mode="before")
     @classmethod
@@ -52,10 +82,37 @@ class ChatbotAnswer(BaseModel):
 class ClaudeDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    status: AnswerStatus
-    answer: str = Field(max_length=4000)
-    source_ids: list[str] = Field(max_length=5)
+    # NEED_TOOLS: answer only after the core runs `tool_calls`.
+    status: Literal["ANSWERED", "NO_INFORMATION", "REFUSED", "NEED_TOOLS"]
+    answer: str = Field(default="", max_length=4000)
+    source_ids: list[str] = Field(default_factory=list, max_length=8)
     refusal_reason: RefusalReason | None = None
+    tool_calls: list[dict[str, Any]] = Field(default_factory=list, max_length=3)
+
+
+class ToolCall(BaseModel):
+    name: str
+    arguments: dict[str, Any]
+
+
+class ToolCallsAnswer(BaseModel):
+    """Internal only: asks the core to run these tools and send back the results."""
+
+    status: Literal["TOOL_CALLS"] = "TOOL_CALLS"
+    language: ChatLanguage
+    calls: list[ToolCall] = Field(min_length=1, max_length=3)
+
+
+@dataclass(frozen=True)
+class LiveContext:
+    """The live-data side of one question: the tools, and their results on round two."""
+
+    tools: list[ToolSpec]
+    results: list[ToolResult] | None
+    today: date | None
+    audience: Audience
+    # The question is about live data: the first round must ask for tools.
+    must_use_tools: bool = False
 
 
 StatisticsMetric = Literal["VISITS", "AVERAGE_WAIT", "NO_SHOW_RATE", "ALL"]

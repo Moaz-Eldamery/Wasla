@@ -1,3 +1,15 @@
+## 2026-12-01 17:46 +0200 · NourElghaly
+Changes: 2026-12-01 18:13
+
+> [screenshot: the website's Hospital information assistant; asked "hello, who are the ortho surgeons avaialbe now", it answered "The knowledge base does not provide information about the availability of ortho surgeons." with source "Orthopedics: Conditions Treated"]
+>
+> we should have a tool that can query the db for timings and such, set a list of tools and then create an mcp server. if querying hte db is too much for the model, then index and chunk, and vectorize it for the model. i want the model to be able to answer all questions possible
+
+## 2026-12-01 17:40 +0200 · NourElghaly
+Changes: none
+
+> can you send me now the log in details
+
 ## 2026-12-01 17:39 +0200 · NourElghaly
 Changes: none
 

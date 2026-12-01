@@ -1124,6 +1124,23 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
       expect(bodies[2]).toEqual({ symptoms: 'Now my ear hurts' });
     });
 
+    it('answers a question about the hospital in its own words, with the fixed line under it', async () => {
+      routeFetch({
+        'POST /assistant/symptom-check': answer('INFO', "From the hospital's information and live schedule.", {
+          reply: 'Dr. Hany Fawzy is in Orthopedics Clinic 2 (Building B, floor 1) until 13:00.',
+        }),
+      });
+      await render(<AssistantScreen />);
+
+      await ask('who are the ortho surgeons available now?');
+
+      expect(
+        await screen.findByText('Dr. Hany Fawzy is in Orthopedics Clinic 2 (Building B, floor 1) until 13:00.'),
+      ).toBeTruthy();
+      expect(screen.getByText("From the hospital's information and live schedule.")).toBeTruthy();
+      expect(screen.queryByTestId('assistant-book')).toBeNull();
+    });
+
     it("opens the booking tab on the assistant's department", async () => {
       const OTHER = '55555555-5555-5555-5555-555555555555';
       mockSearchParams = { departmentId: DERM };

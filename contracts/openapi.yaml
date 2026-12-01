@@ -3189,7 +3189,9 @@ paths:
       summary: Ask the admin assistant a question
       description: >-
         The core forwards the question to the AI service. Answers in the question's language, only
-        from the knowledge base, with sources. A statistics question ("no-show rate in Cardiology
+        from the knowledge base and the live hospital-data tools (doctors on duty, schedules, free
+        times, doctors away, waiting counts, clinic locations; run read-only in the core, never patient
+        data), with sources (`live:<tool>` for live data). A statistics question ("no-show rate in Cardiology
         last week") is answered from the same numbers as `GET /admin/statistics`, written from a
         fixed template, with the single source `{entryId: statistics}`.
       operationId: askChatbot
@@ -3293,6 +3295,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+  # ---------------------------------------------------------------- MCP: live hospital-data tools
+  /mcp:
+    post:
+      tags: [Chatbot]
+      summary: MCP server for the live hospital-data tools
+      description: >-
+        Model Context Protocol (Streamable HTTP, stateless, JSON responses) for MCP clients such as
+        Claude Desktop, with the admin's session token as `Authorization: Bearer`. Methods:
+        `initialize`, `ping`, `tools/list`, `tools/call`; notifications get `202`. The tools are the
+        chatbot's read-only live-data tools (doctors on duty, doctor schedule, next free times,
+        doctors away, queue status, clinic locations); none returns patient data.
+      operationId: mcp
+      x-service: core
+      x-roles: [ADMIN]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              description: A JSON-RPC 2.0 message (or an array of them).
+              oneOf:
+                - type: object
+                - type: array
+                  items:
+                    type: object
+      responses:
+        '200':
+          description: The JSON-RPC response(s)
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                  - type: array
+                    items:
+                      type: object
+        '202':
+          description: Notifications only; nothing to answer
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    get:
+      tags: [Chatbot]
+      summary: No server-to-client stream
+      description: Always `405`; everything is answered on the POST.
+      operationId: mcpStream
+      x-service: core
+      x-roles: [ADMIN]
+      responses:
+        '405':
+          description: Use POST
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
 
   # ---------------------------------------------------------------- chatbot knowledge base (core → ai)
   /admin/knowledge-base:
@@ -6228,6 +6287,7 @@ components:
             required: [entryId, title]
             properties:
               entryId:
+                description: A knowledge-base entry ID, `statistics`, or `live:<tool name>` for live hospital data.
                 type: string
               title:
                 $ref: '#/components/schemas/LocalizedText'
@@ -6243,17 +6303,21 @@ components:
       properties:
         outcome:
           type: string
-          enum: [URGENT, SUGGESTED, UNSURE, NOT_SYMPTOMS, ASK]
+          enum: [URGENT, SUGGESTED, UNSURE, NOT_SYMPTOMS, ASK, INFO]
           description: >-
             `URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask
             reception. `NOT_SYMPTOMS`: the message doesn't describe symptoms (a greeting, another
-            question); the patient is asked to describe what they feel. `ASK`: the assistant needs
-            to know more; the patient answers and the conversation goes on.
+            question) and the hospital information has no answer; the patient is asked to describe
+            what they feel. `ASK`: the assistant needs to know more; the patient answers and the
+            conversation goes on. `INFO`: a question about the hospital ("who is available in
+            Orthopedics now?"), answered in `reply` from the knowledge base and the live
+            hospital-data tools.
         reply:
           description: >-
             The assistant's own words in the patient's language: the follow-up question (`ASK`),
-            why this department (`SUGGESTED`) or a kind line (`UNSURE`). Already checked by the
-            guardrails. Null for `URGENT` and `NOT_SYMPTOMS`, or when there is none.
+            why this department (`SUGGESTED`), a kind line (`UNSURE`) or the answer to a hospital
+            question (`INFO`, grounded in the knowledge base and live data). Already checked. Null for
+            `URGENT` and `NOT_SYMPTOMS`, or when there is none.
           type: [string, 'null']
         message:
           description: >-

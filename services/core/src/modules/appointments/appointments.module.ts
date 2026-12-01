@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { HospitalToolsModule } from '../hospital-tools/hospital-tools.module.js';
 import { AbsencesController } from './absences.controller.js';
 import { AbsencesService } from './absences.service.js';
 import { AppointmentsController } from './appointments.controller.js';
@@ -17,6 +18,8 @@ import { AppointmentChangesService } from './appointment-changes.service.js';
 import { DependentAppointmentsController } from './dependent-appointments.controller.js';
 
 @Module({
+  // The patient assistant answers hospital questions with the live-data tools.
+  imports: [HospitalToolsModule],
   controllers: [
     CatalogController,
     AppointmentsController,

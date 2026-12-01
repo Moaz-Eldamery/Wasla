@@ -11,7 +11,7 @@ class FakeChatbotService:
         self.error = error
         self.questions: list[str] = []
 
-    def answer(self, question: str, *_context: object) -> ChatbotAnswer:
+    def answer(self, question: str, *_context: object, **_live: object) -> ChatbotAnswer:
         self.questions.append(question)
         if self.error:
             raise self.error

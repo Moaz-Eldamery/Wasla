@@ -1719,7 +1719,7 @@ export interface paths {
         put?: never;
         /**
          * Ask the admin assistant a question
-         * @description The core forwards the question to the AI service. Answers in the question's language, only from the knowledge base, with sources. A statistics question ("no-show rate in Cardiology last week") is answered from the same numbers as `GET /admin/statistics`, written from a fixed template, with the single source `{entryId: statistics}`.
+         * @description The core forwards the question to the AI service. Answers in the question's language, only from the knowledge base and the live hospital-data tools (doctors on duty, schedules, free times, doctors away, waiting counts, clinic locations; run read-only in the core, never patient data), with sources (`live:<tool>` for live data). A statistics question ("no-show rate in Cardiology last week") is answered from the same numbers as `GET /admin/statistics`, written from a fixed template, with the single source `{entryId: statistics}`.
          */
         post: operations["askChatbot"];
         delete?: never;
@@ -1742,6 +1742,30 @@ export interface paths {
          * @description The patient describes symptoms in Arabic or English, over a short conversation the app keeps and sends back each time (`history`); nothing is stored. Urgent symptoms are caught first by a fixed list in the core on every patient message, without the AI, and answered `URGENT` (call 123), even when the AI is down. Otherwise only the conversation and the bookable clinical departments go to the AI service, which asks one follow-up question (`ASK`, at most four times), suggests one department or says it is unsure. Its own words (`reply`) pass guardrails first: never a condition, medicine or treatment. Urgent and off-topic answers are fixed bilingual text, and every answer is shown with "this is not a diagnosis".
          */
         post: operations["checkSymptoms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * No server-to-client stream
+         * @description Always `405`; everything is answered on the POST.
+         */
+        get: operations["mcpStream"];
+        put?: never;
+        /**
+         * MCP server for the live hospital-data tools
+         * @description Model Context Protocol (Streamable HTTP, stateless, JSON responses) for MCP clients such as Claude Desktop, with the admin's session token as `Authorization: Bearer`. Methods: `initialize`, `ping`, `tools/list`, `tools/call`; notifications get `202`. The tools are the chatbot's read-only live-data tools (doctors on duty, doctor schedule, next free times, doctors away, queue status, clinic locations); none returns patient data.
+         */
+        post: operations["mcp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2962,6 +2986,7 @@ export interface components {
             language: "ar" | "en";
             /** @description The knowledge-base entries the answer used. Empty when `NO_INFORMATION` or `REFUSED`. */
             sources: {
+                /** @description A knowledge-base entry ID, `statistics`, or `live:<tool name>` for live hospital data. */
                 entryId: string;
                 title: components["schemas"]["LocalizedText"];
             }[];
@@ -2973,11 +2998,11 @@ export interface components {
         };
         SymptomCheck: {
             /**
-             * @description `URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask reception. `NOT_SYMPTOMS`: the message doesn't describe symptoms (a greeting, another question); the patient is asked to describe what they feel. `ASK`: the assistant needs to know more; the patient answers and the conversation goes on.
+             * @description `URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask reception. `NOT_SYMPTOMS`: the message doesn't describe symptoms (a greeting, another question) and the hospital information has no answer; the patient is asked to describe what they feel. `ASK`: the assistant needs to know more; the patient answers and the conversation goes on. `INFO`: a question about the hospital ("who is available in Orthopedics now?"), answered in `reply` from the knowledge base and the live hospital-data tools.
              * @enum {string}
              */
-            outcome: "URGENT" | "SUGGESTED" | "UNSURE" | "NOT_SYMPTOMS" | "ASK";
-            /** @description The assistant's own words in the patient's language: the follow-up question (`ASK`), why this department (`SUGGESTED`) or a kind line (`UNSURE`). Already checked by the guardrails. Null for `URGENT` and `NOT_SYMPTOMS`, or when there is none. */
+            outcome: "URGENT" | "SUGGESTED" | "UNSURE" | "NOT_SYMPTOMS" | "ASK" | "INFO";
+            /** @description The assistant's own words in the patient's language: the follow-up question (`ASK`), why this department (`SUGGESTED`), a kind line (`UNSURE`) or the answer to a hospital question (`INFO`, grounded in the knowledge base and live data). Already checked. Null for `URGENT` and `NOT_SYMPTOMS`, or when there is none. */
             reply: string | null;
             /** @description Fixed bilingual text. Shown after `reply`; for `ASK` it is a fixed follow-up question, shown only when `reply` is null. */
             message: components["schemas"]["LocalizedText"];
@@ -6456,6 +6481,59 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+        };
+    };
+    mcpStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Use POST */
+            405: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    mcp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never> | Record<string, never>[];
+            };
+        };
+        responses: {
+            /** @description The JSON-RPC response(s) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never> | Record<string, never>[];
+                };
+            };
+            /** @description Notifications only; nothing to answer */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listKnowledgeEntries: {

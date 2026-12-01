@@ -132,6 +132,9 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │   └── src/
     │       ├── modules/         appointments/  queue-checkin/  clinical-care/
     │       │                    patient-journey/  notifications/  admin-reporting/
+    │       │                    hospital-tools/ (live read-only hospital data for the AI:
+    │       │                    tools.ts, hospital-tools.service.ts, the assistant that runs
+    │       │                    them for the chatbot and patient assistant, and POST /mcp)
     │       │                    appointments: also schedule.controller.ts, schedule.service.ts,
     │       │                    slot-locks.ts (transactional slot locks, KAN-25),
     │       │                    appointment-changes.service.ts (patient cancel/reschedule, KAN-25),

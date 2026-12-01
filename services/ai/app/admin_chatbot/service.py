@@ -9,6 +9,7 @@ from typing import Protocol
 import psycopg
 
 from app.admin_chatbot.embeddings import DEFAULT_MINIMUM_RELEVANCE
+from app.admin_chatbot.live_intent import looks_like_live_data
 from app.admin_chatbot.retrieval import (
     KnowledgeBaseMatch,
     QueryEmbeddingProvider,
@@ -17,13 +18,19 @@ from app.admin_chatbot.retrieval import (
 from app.admin_chatbot.safety import REFUSALS, RefusalReason, screen_question
 from app.admin_chatbot.schemas import (
     AnswerSource,
+    Audience,
     ChatbotAnswer,
     ChatLanguage,
     ClaudeDecision,
     Department,
+    LiveContext,
     LocalizedText,
     StatisticsQuery,
     StatisticsQueryAnswer,
+    ToolCall,
+    ToolCallsAnswer,
+    ToolResult,
+    ToolSpec,
 )
 from app.admin_chatbot.statistics_intent import looks_like_statistics
 from app.privacy import redact_direct_identifiers
@@ -47,8 +54,14 @@ class StatisticsIntent(Protocol):
 
 
 class AnswerGenerator(Protocol):
+    """`live` is passed only when the core offered live-data tools."""
+
     def generate(
-        self, question: str, language: ChatLanguage, entries: list[KnowledgeBaseMatch]
+        self,
+        question: str,
+        language: ChatLanguage,
+        entries: list[KnowledgeBaseMatch],
+        live: LiveContext | None = None,
     ) -> ClaudeDecision: ...
 
 
@@ -81,7 +94,10 @@ class ChatbotService:
         question: str,
         today: date | None = None,
         departments: list[Department] | None = None,
-    ) -> ChatbotAnswer | StatisticsQueryAnswer:
+        audience: Audience = "ADMIN",
+        tools: list[ToolSpec] | None = None,
+        tool_results: list[ToolResult] | None = None,
+    ) -> ChatbotAnswer | StatisticsQueryAnswer | ToolCallsAnswer:
         language = detect_language(question)
         refusal = screen_question(question)
         if refusal is not None:
@@ -90,8 +106,22 @@ class ChatbotService:
         if not safe_question.strip():
             return self._no_information(language)
 
+        tools = tools or []
+        live = (
+            LiveContext(
+                tools,
+                tool_results,
+                today,
+                audience,
+                must_use_tools=tool_results is None and looks_like_live_data(safe_question),
+            )
+            if tools
+            else None
+        )
         if (
             self.statistics_intent is not None
+            and audience == "ADMIN"
+            and tool_results is None
             and today is not None
             and looks_like_statistics(safe_question)
         ):
@@ -109,16 +139,34 @@ class ChatbotService:
             )
 
         relevant = [match for match in matches if match.similarity >= self.minimum_relevance]
-        if not relevant:
+        # With live-data tools the model can still answer from them.
+        if not relevant and live is None:
             return self._no_information(language)
 
-        decision = self.answer_generator.generate(safe_question, language, relevant)
+        decision = (
+            self.answer_generator.generate(safe_question, language, relevant, live)
+            if live
+            else self.answer_generator.generate(safe_question, language, relevant)
+        )
+        if decision.status == "NEED_TOOLS":
+            calls = _tool_calls(decision, tools) if tool_results is None else []
+            if not calls:
+                return self._no_information(language)
+            return ToolCallsAnswer(language=language, calls=calls)
         if decision.status == "REFUSED":
             return self._refused(language, decision.refusal_reason or "MEDICAL")
         if decision.status == "NO_INFORMATION":
             return self._no_information(language)
 
-        allowed = {entry.source_id: entry for entry in relevant}
+        titles = {
+            entry.source_id: LocalizedText(en=entry.title_en, ar=entry.title_ar)
+            for entry in relevant
+        }
+        specs = {tool.name: tool for tool in tools}
+        for result in tool_results or []:
+            if result.name in specs:
+                titles[f"live:{result.name}"] = specs[result.name].title
+        allowed = titles
         source_ids = list(dict.fromkeys(decision.source_ids))
         if (
             not decision.answer.strip()
@@ -133,12 +181,7 @@ class ChatbotService:
             answer=decision.answer.strip(),
             language=language,
             sources=[
-                AnswerSource(
-                    entryId=source_id,
-                    title=LocalizedText(
-                        en=allowed[source_id].title_en, ar=allowed[source_id].title_ar
-                    ),
-                )
+                AnswerSource(entryId=source_id, title=allowed[source_id])
                 for source_id in source_ids
             ],
         )
@@ -161,6 +204,23 @@ class ChatbotService:
             language=language,
             sources=[],
         )
+
+
+def _tool_calls(decision: ClaudeDecision, tools: list[ToolSpec]) -> list[ToolCall]:
+    """The model's tool calls, limited to offered tools and their own parameters."""
+    specs = {tool.name: tool for tool in tools}
+    calls: list[ToolCall] = []
+    for call in decision.tool_calls:
+        spec = specs.get(str(call.get("name")))
+        if spec is None:
+            continue
+        arguments = {
+            param: call[param]
+            for param in spec.params
+            if call.get(param) is not None and call.get(param) != ""
+        }
+        calls.append(ToolCall(name=spec.name, arguments=arguments))
+    return calls[:3]
 
 
 def configured_chatbot_service() -> ChatbotService:

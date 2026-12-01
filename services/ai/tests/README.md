@@ -28,6 +28,10 @@ Tests for the AI service. Run with `uv run pytest` from `services/ai`.
 - `test_knowledge_base_store.py`: the sync seeds once, refreshes embeddings and never overwrites an edited entry.
 - `test_chatbot.py`: the chatbot service with fakes: grounding, fallbacks, redaction and
   refusals (KAN-32).
+- `test_chatbot_live_tools.py`: the live hospital-data tool round trip with fakes: asking for
+  tools (only offered ones, only their parameters), answering from results with `live:` sources,
+  never asking twice, live questions forced through tools, refusals first, and the schema sent
+  to the model.
 - `symptom_checker_test_set.json`: the KAN-50 test set: 100 made-up descriptions (80 routine
   with their acceptable departments, 20 urgent), half Arabic and half English, the six seeded
   clinical departments, and the pass marks (72 routine, 20 urgent). Marked `clinical_review:

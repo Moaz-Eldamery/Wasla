@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AiClientService } from '../../shared/ai-client.service.js';
 import { ApiError } from '../../shared/api-error.js';
+import type { HospitalAssistantService } from '../hospital-tools/hospital-assistant.service.js';
 import type { AppointmentsService } from './appointments.service.js';
 import { SymptomCheckerService } from './symptom-checker.service.js';
 
@@ -11,18 +12,22 @@ const DERMATOLOGY = {
   clinics: [],
 };
 
-function setup(aiReply: unknown) {
+const noInfo = { status: 'NO_INFORMATION', answer: "I don't have that information", language: 'en', sources: [] };
+
+function setup(aiReply: unknown, hospitalAnswer: unknown = noInfo) {
   const fetchMock =
     aiReply instanceof Error
       ? vi.fn().mockRejectedValue(aiReply)
       : vi.fn().mockResolvedValue(new Response(JSON.stringify(aiReply), { status: 200 }));
   vi.stubGlobal('fetch', fetchMock);
   const appointments = { listDepartments: vi.fn().mockResolvedValue([DERMATOLOGY]) };
+  const assistant = { ask: vi.fn().mockResolvedValue(hospitalAnswer) };
   const service = new SymptomCheckerService(
     new AiClientService(),
     appointments as unknown as AppointmentsService,
+    assistant as unknown as HospitalAssistantService,
   );
-  return { service, fetchMock, appointments };
+  return { service, fetchMock, appointments, assistant };
 }
 
 describe('SymptomCheckerService (KAN-49)', () => {
@@ -135,6 +140,35 @@ describe('SymptomCheckerService (KAN-49)', () => {
     const offTopic = await setup({ outcome: 'NOT_SYMPTOMS', reply: 'x' }).service.check('hi');
     expect(urgent.reply).toBeNull();
     expect(offTopic.reply).toBeNull();
+  });
+
+  it('answers a question about the hospital from its information and live schedule', async () => {
+    const { service, assistant } = setup(
+      { outcome: 'NOT_SYMPTOMS' },
+      {
+        status: 'ANSWERED',
+        answer: 'Dr. Hany Fawzy is in Orthopedics Clinic 2 until 13:00.',
+        language: 'en',
+        sources: [{ entryId: 'live:doctors_on_duty', title: { en: 'Live', ar: 'مباشر' } }],
+      },
+    );
+
+    const result = await service.check('who are the ortho surgeons available now?');
+
+    expect(assistant.ask).toHaveBeenCalledWith('who are the ortho surgeons available now?', 'PATIENT', expect.any(Date));
+    expect(result).toMatchObject({
+      outcome: 'INFO',
+      reply: 'Dr. Hany Fawzy is in Orthopedics Clinic 2 until 13:00.',
+      department: null,
+    });
+    expect(result.message.en).toContain('live schedule');
+  });
+
+  it("keeps the fixed answer when the hospital information has nothing, or isn't available", async () => {
+    expect((await setup({ outcome: 'NOT_SYMPTOMS' }).service.check('hi')).outcome).toBe('NOT_SYMPTOMS');
+    const { service, assistant } = setup({ outcome: 'NOT_SYMPTOMS' });
+    assistant.ask.mockRejectedValue(new Error('down'));
+    expect((await service.check('hi')).outcome).toBe('NOT_SYMPTOMS');
   });
 
   it('reports AI_UNAVAILABLE when the AI is down for a non-urgent description', async () => {
