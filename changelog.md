@@ -1,3 +1,8 @@
+## 2026-12-01 17:06 +0200 · NourElghaly
+Prompt: 2026-12-01 17:03 · NourElghaly
+What: Code changes now show up without restarting anything. ./dev.sh (and so ./start.sh) also runs `docker compose watch`: saving a file in services/ai/app, services/core/src or services/auth/src rebuilds and restarts only that service. Checked: an AI change was back up in seconds and left core alone; core was healthy again 15 s after a change that reused the cached build (a real recompile takes longer). The watcher's output is cut down to its rebuild and start lines, and the harmless panic Compose prints when stopped is hidden. --no-watch turns it off. The website and the browser patient app already reloaded on save. `develop` blocks are ignored by `docker compose up` and production.
+Files: docker-compose.yml, dev.sh, README.md, structure.md
+
 ## 2026-12-01 16:56 +0200 · NourElghaly
 Prompt: 2026-12-01 16:56 · NourElghaly
 What: The patient app is now an Expo project owned by the nours_swe-team organization (NourElghaly ran `eas init`), so the computer's Expo CLI can sign it and Expo Go opens it. Unsigned, Expo Go refused it ("You need to be signed in to Expo Go and Expo CLI"). Any org member, such as Moaz, can open it on their phone, and run the phone server if logged in to the CLI. The same project ID is what KAN-61's native push needs. Removed the router default that eas init copied into app.json; the expo-router plugin already sets it.

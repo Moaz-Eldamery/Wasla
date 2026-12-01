@@ -29,9 +29,12 @@ It checks Docker, Node and pnpm (and starts Docker if it isn't running), creates
 ./dev.sh --phone  # the patient app on your own phone (see below)
 ./dev.sh --ios    # the patient app in the iPhone simulator
 ./dev.sh --android  # the patient app in the Android emulator
+./dev.sh --no-watch # don't rebuild the backend when its code changes
 ```
 
-The website is on http://localhost:5173. The frontends call the gateway on the `GATEWAY_PORT` from `.env` (change it if another program uses 8080). Ctrl+C stops the website and the app; the Docker stack keeps running (`docker compose down` stops it). On Windows, run it from Git Bash.
+The website is on http://localhost:5173. The frontends call the gateway on the `GATEWAY_PORT` from `.env` (change it if another program uses 8080). Ctrl+C stops the website, the app and the backend watcher; the Docker stack keeps running (`docker compose down` stops it). On Windows, run it from Git Bash.
+
+**Changes show up by themselves.** The website and the patient app (in the browser) reload when you save. Saving a file in `services/ai/app`, `services/core/src` or `services/auth/src` rebuilds and restarts only that service (`docker compose watch`, rules in the `develop.watch` blocks of `docker-compose.yml`): the AI service (chatbot, symptom checker) takes a few seconds, core and auth up to about a minute. The terminal shows `[backend] Rebuilding ...` and `... Started`. `./start.sh` runs this too. Changes to the chatbot's *knowledge base* need no restart: edit it as an admin on the website.
 
 **The patient app on a phone:** install Expo Go from the App Store or Play Store, put the phone on the same Wi-Fi as the computer, run `./dev.sh --phone` and scan the QR code (iPhone: with the Camera app). Expo Go only opens a signed project: everyone needs a free Expo account and must be a member of the `nours_swe-team` organization on expo.dev (ask its owner for an invite). Sign in to Expo Go with that account, and on the computer running the script run `cd apps/patient-app && npx expo login` once. Several phones can scan the same QR code. On a phone the app swaps `localhost` for the computer's address it was loaded from, so it keeps working when the computer changes networks (restart the script after a network change so the QR code is new). If the QR code shows the wrong address, run `LAN_IP=192.168.x.x ./dev.sh --phone`. Windows must allow Node and Docker through the firewall on that network.
 

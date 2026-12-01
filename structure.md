@@ -63,7 +63,7 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 ├── start.sh                     one command for anyone: checks the tools, completes .env, gets the local AI
 │                                models, starts everything, loads demo data and AI data, opens both apps
 │                                (patient app in the browser, iPhone simulator, Android emulator or phone)
-├── dev.sh                       one command to run the backend (Docker), the website and the patient app
+├── dev.sh                       one command to run the backend (Docker), the website and the patient app; rebuilds a backend service when its code changes (docker compose watch)
 ├── package.json                 pnpm workspace root: lint, test, build, mock, db:migrate, db:seed scripts
 ├── .nvmrc                       Node version for everyone and CI (24 LTS)
 ├── pnpm-workspace.yaml          which folders are JS/TS workspaces; which deps may run install scripts
@@ -72,7 +72,7 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 ├── .gitattributes               merges both logs with "union" so parallel entries never conflict;
 │                                keeps *.sh on LF line endings (they run in Linux containers)
 ├── .dockerignore                what Docker builds leave out (every image builds from the repo root)
-├── docker-compose.yml           whole stack, incl. Traefik labels and networks
+├── docker-compose.yml           whole stack, incl. Traefik labels and networks; `develop.watch` rules for ./dev.sh
 ├── .env.example                 every env variable, with fake values
 ├── .github/workflows/           CI (location required by GitHub): ci.yml
 │

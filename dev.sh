@@ -10,9 +10,15 @@
 #                     loaded from. Set LAN_IP=... to force the QR code's address.
 #   ./dev.sh --ios    the patient app in the iPhone simulator (macOS with Xcode)
 #   ./dev.sh --android  the patient app in the Android emulator (Android Studio)
+#   ./dev.sh --no-watch  don't rebuild the backend when its code changes
 #
-# Ctrl+C stops the website, the app and the mock. The Docker stack keeps
-# running; stop it with `docker compose down`.
+# Changes show up by themselves: the website and the app reload in the browser,
+# and saving a file in services/ai, services/core or services/auth rebuilds and
+# restarts that service (`docker compose watch`; the AI service takes seconds,
+# core and auth about a minute).
+#
+# Ctrl+C stops the website, the app, the backend watcher and the mock. The
+# Docker stack keeps running; stop it with `docker compose down`.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -20,6 +26,7 @@ cd "$(dirname "$0")"
 APP_MODE=start
 USE_MOCK=0
 USE_PHONE=0
+WATCH=1
 for arg in "$@"; do
   case "$arg" in
     --web) APP_MODE=web ;;
@@ -27,7 +34,8 @@ for arg in "$@"; do
     --phone) APP_MODE=start; USE_PHONE=1 ;;
     --ios) APP_MODE=ios ;;
     --android) APP_MODE=android ;;
-    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    --no-watch) WATCH=0 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)" >&2; exit 1 ;;
   esac
 done
@@ -78,6 +86,17 @@ else
     echo "    Demo data added."
   else
     echo "    Database already has data; left as is."
+  fi
+
+  if [ "$WATCH" = 1 ]; then
+    # The rules are the `develop.watch` blocks in docker-compose.yml.
+    echo "==> Watching the backend code: saving a file rebuilds that service"
+    # The sed keeps only what matters ("Rebuilding ...", "... Started", errors),
+    # dropping Docker's build steps and the harmless "close of closed channel"
+    # panic Compose prints when it is stopped (Ctrl+C).
+    docker compose watch --no-up > >(sed -u -e '/^panic: close of closed channel/,$d' \
+      -e '/^#[0-9]/d' -e '/^ *$/d' -e '/ Running *$/d' -e 's/^/[backend] /') 2>&1 &
+    pids+=($!)
   fi
 fi
 

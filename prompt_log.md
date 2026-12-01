@@ -1,3 +1,8 @@
+## 2026-12-01 17:03 +0200 · NourElghaly
+Changes: 2026-12-01 17:06
+
+> i wnat to now just keep testing the chat bot and whenever i create a new change it reflects on the system, no need to use the app emulator anymore, could just be a web version
+
 ## 2026-12-01 16:18 +0200 · Moaz Mohamed
 Changes: none
 

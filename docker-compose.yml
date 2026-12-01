@@ -52,6 +52,15 @@ services:
         condition: service_completed_successfully
     networks: [edge, data]
     restart: unless-stopped
+    # Development only (`docker compose watch`, started by ./dev.sh): saving a
+    # file rebuilds and restarts this service. Ignored by `docker compose up`.
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/auth/src
+          ignore: ["**/*.spec.ts"]
+        - action: rebuild
+          path: ./database/clinical/schema.prisma
     labels:
       - traefik.enable=true
       # /auth and /auth/* go to the auth service. No auth check: login has to
@@ -111,6 +120,14 @@ services:
     # Deliberately not waiting for the AI service: the core must work without it.
     networks: [edge, data, ai, egress]
     restart: unless-stopped
+    # Development only (`docker compose watch`, started by ./dev.sh).
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/core/src
+          ignore: ["**/*.spec.ts"]
+        - action: rebuild
+          path: ./database/clinical/schema.prisma
     labels:
       - traefik.enable=true
       # Everything that isn't /auth goes to the core, after the auth check.
@@ -155,6 +172,14 @@ services:
     # No Traefik labels and no ports: only the core can reach it.
     networks: [ai, egress]
     restart: unless-stopped
+    # Development only (`docker compose watch`, started by ./dev.sh). Only the
+    # code layer changes, so a rebuild takes a few seconds.
+    develop:
+      watch:
+        - action: rebuild
+          path: ./services/ai/app
+        - action: rebuild
+          path: ./services/ai/uv.lock
 
   # ---------------------------------------------------------------- data
   postgres:
