@@ -1,3 +1,8 @@
+## 2026-12-01 08:22 +0200 · Moaz Mohamed
+Changes: none
+
+> wait (KAN-54, 57, 58, 59, 60) are not yet merged?
+
 ## 2026-12-01 08:21 +0200 · Moaz Mohamed
 Changes: none
 
