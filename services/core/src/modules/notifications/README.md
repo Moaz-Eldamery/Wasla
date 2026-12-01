@@ -1,5 +1,7 @@
 # Notifications module (INotifications)
 
+KAN-63: the push worker also refuses ticks when `BACKGROUND_WORKERS_ENABLED=false`, leaving durable jobs/reminder scans to the selected active core.
+
 KAN-61 adds opt-in generic Expo Push and one previous-day 09:00 Cairo reminder per appointment/start. `NotificationsService.remind(now)` scans at most 100 due BOOKED visits with row locks and dedupe keys. Run each minute; large batches drain on subsequent runs. New inbox rows and per-device jobs commit together, including rollback. Registration does not backfill historical messages.
 
 - `expo-push.service.ts`: fixed HTTPS Expo endpoint, ten-second timeout, optional enhanced-security token, fixed bilingual public prompt and inbox destination. No identifiers or saved inbox text go to Expo. Classifies HTTP/ticket/receipt failures without logging provider data. Unit tests cover payload privacy and errors.

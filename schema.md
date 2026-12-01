@@ -11,7 +11,7 @@ The source of truth for the database. If a table or column isn't listed here, it
 
 ## Databases, schemas and who can access them
 
-One Postgres server, two databases. Each service connects with its own DB user, and the database itself blocks anything outside these grants.
+The default stack uses one Postgres server with two databases. KAN-63's optional HA profile adds a physical streaming hot standby of the entire cluster (both databases and all grants), a private gateway TCP writer endpoint and controlled manual promotion. HA.md covers fencing, asynchronous replication limits and recovery. Each service connects with its own DB user, and the database itself blocks anything outside these grants.
 
 | Database | Schema | Holds | DB users with access |
 |---|---|---|---|
@@ -22,6 +22,8 @@ One Postgres server, two databases. Each service connects with its own DB user, 
 Tables in `core` may reference `auth` tables with foreign keys (same database), so an appointment can't point to a patient that doesn't exist.
 
 ### DB users (created by `database/init.sh`)
+
+HA only: `database/ha-replication.sh` creates/updates `wasla_replicator` with LOGIN and REPLICATION, a dedicated password and physical slot `wasla_standby`. It has no application table grants; physical replication necessarily exposes the whole WAL stream. The slot retains at most 1 GB of WAL with this profile's server settings. Same-network SCRAM replication is allowed in pg_hba.conf. This provisioning is operational (not a Clinical/AI application migration) and also runs explicitly for an existing primary volume. Default single-node startup creates no replication role or slot.
 
 | User | Used by | Can do |
 |---|---|---|

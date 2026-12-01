@@ -1,3 +1,9 @@
+## 2026-12-01 14:22 +0200 · reemeldeib
+Prompt: 2026-12-01 13:16 · reemeldeib
+Prompt: 2026-12-01 13:20 · reemeldeib
+What: KAN-63 adds the approved local active/passive auth/core profile and PostgreSQL physical streaming standby, controlled manual switching, persistent primary fencing, private writer routing and a recovery runbook. Passive core processes leave live-event/push work for the active server; shared backend images build once. Verified fresh Docker images/migrations, read-only replication, server switching, database crash/promotion, surviving patient sessions and Clinical/AI data, new writes, refusal of a fenced-primary restart and fail-closed gateway access in an isolated synthetic smoke project. Added the smoke test to CI and verified 200 core unit cases (targeted reruns for the final passive-worker case), lint/build, shell syntax and default/production/HA Compose validation. Replication is asynchronous; multi-host deployment and production failover remain separate operator work. No deployed system was changed.
+Files: docker-compose.ha.yml, ha.sh, ha-smoke.sh, HA.md, database/ha-primary.sh, database/ha-replication.sh, database/ha-standby.sh, database/ha-state.sh, database/ha-gateway.sh, database/ha-core.sh, database/README.md, services/core/src/events/{outbox.poller.ts,outbox.poller.spec.ts,README.md}, services/core/src/modules/notifications/{push-worker.ts,expo-push.service.spec.ts,README.md}, .github/workflows/{ci.yml,README.md}, .env.example, README.md, business.md, schema.md, structure.md, prompt_log.md
+
 ## 2026-12-01 13:36 +0200 · reemeldeib
 Prompt: 2026-12-01 13:16 · reemeldeib
 Prompt: 2026-12-01 13:20 · reemeldeib

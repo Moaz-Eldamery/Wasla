@@ -1,15 +1,35 @@
 import { ExpoPushService } from './expo-push.service.js';
+import { PushWorker } from './push-worker.js';
 
 describe('Expo public-channel privacy and provider outcomes', () => {
+  it('leaves durable push jobs and reminders untouched on a passive server', async () => {
+    const prisma = { $transaction: vi.fn() };
+    const notifications = { remind: vi.fn() };
+    const expo = { send: vi.fn() };
+    vi.stubEnv('PUSH_ENABLED', 'true');
+    vi.stubEnv('BACKGROUND_WORKERS_ENABLED', 'false');
+    try {
+      expect(
+        await new PushWorker(
+          prisma as never,
+          notifications as never,
+          expo as never,
+        ).tick(),
+      ).toBe(0);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(notifications.remind).not.toHaveBeenCalled();
+      expect(expo.send).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   afterEach(() => vi.unstubAllGlobals());
   const respond = (data: unknown, status = 200) => {
-    const fetcher = vi
-      .fn()
-      .mockResolvedValue({
-        ok: status < 400,
-        status,
-        json: async () => ({ data }),
-      });
+    const fetcher = vi.fn().mockResolvedValue({
+      ok: status < 400,
+      status,
+      json: async () => ({ data }),
+    });
     vi.stubGlobal('fetch', fetcher);
     return fetcher;
   };

@@ -1,5 +1,7 @@
 # Events (outbox)
 
+KAN-63: `BACKGROUND_WORKERS_ENABLED=false` prevents both timer startup and explicit poller ticks in a passive core. `outbox.poller.spec.ts` verifies that no transaction consumes events while passive. The HA core wrapper sets this flag from the persisted active-server selection; only one core consumes live events.
+
 How modules publish events: the transactional outbox (`core.outbox_events`) and the poller that reads new rows and hands them to in-process handlers (realtime, and later notifications).
 
 **Rule:** An event is saved in the same transaction as the change it describes, with `publishEvent(tx, ...)`. Only IDs go in an event, never names or medical content.

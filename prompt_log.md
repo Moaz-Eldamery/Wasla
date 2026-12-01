@@ -4,13 +4,13 @@ Changes: 2026-12-01 13:36
 > Approve the migration folder (Recommended)
 
 ## 2026-12-01 13:20 +0200 · reemeldeib
-Changes: 2026-12-01 13:36 (KAN-63 scope implementation pending)
+Changes: 2026-12-01 13:36, 2026-12-01 14:22
 
 > Use these defaults (Recommended)
 > Build this tested HA profile (Recommended)
 
 ## 2026-12-01 13:16 +0200 · reemeldeib
-Changes: 2026-12-01 13:36 (KAN-63 implementation pending)
+Changes: 2026-12-01 13:36, 2026-12-01 14:22
 
 > push and start on the nextt tasks 
 

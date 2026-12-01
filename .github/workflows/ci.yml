@@ -151,10 +151,21 @@ jobs:
       - if: always()
         run: docker compose down --volumes
 
+  ha:
+    name: Controlled server and database failover (synthetic Docker cluster)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: bash ha-smoke.sh
+
   deploy:
     name: Deploy main to the Wasla VM (SSH, build on VM)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
-    needs: [node, database, ai, chatbot-integration, stack]
+    needs: [node, database, ai, chatbot-integration, stack, ha]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

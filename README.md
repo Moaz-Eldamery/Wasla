@@ -33,6 +33,10 @@ docker compose up --build
 
 `database/init.sh` only runs on an empty database. The `migrate` service then applies the migrations before auth and core start. To start over, run `docker compose down -v`.
 
+## Optional controlled standby (KAN-63)
+
+`bash ha.sh up` runs a separate local active/passive auth/core pair with a PostgreSQL streaming standby. See [HA.md](HA.md) for credentials, status, manual server/database switching, required primary fencing and recovery. `bash ha-smoke.sh` verifies crash/promotion with fake data in an isolated project and cleans it up. The profile proves local process failover; host failures require separate hosts and storage. Replication is asynchronous.
+
 ## Optional phone push and reminders (KAN-61)
 
 Link `apps/patient-app` to your Expo/EAS project and configure Android FCM v1 / iOS APNs credentials following [Expo's setup guide](https://docs.expo.dev/push-notifications/push-notifications-setup/). Build the native app with its project ID in `extra.eas.projectId` or `EXPO_PUBLIC_EAS_PROJECT_ID`; Expo Go and web use the saved inbox only. Set `PUSH_ENABLED=true` in the backend environment and recreate core. If enhanced push security is enabled in Expo, supply `EXPO_ACCESS_TOKEN` only to core. Nothing sends while the flag is false.

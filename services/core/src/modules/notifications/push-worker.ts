@@ -39,7 +39,12 @@ export class PushWorker implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   async tick(now = new Date()) {
-    if (this.busy || process.env.PUSH_ENABLED !== 'true') return 0;
+    if (
+      this.busy ||
+      process.env.PUSH_ENABLED !== 'true' ||
+      process.env.BACKGROUND_WORKERS_ENABLED === 'false'
+    )
+      return 0;
     this.busy = true;
     try {
       if (now.getTime() - this.lastReminder >= 60_000) {

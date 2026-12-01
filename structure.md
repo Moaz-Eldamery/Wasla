@@ -30,6 +30,7 @@ patient-app / hospital-dashboard
 - **Core service:** NestJS + TypeScript, modular monolith (six modules), Socket.IO for live updates (at `/socket.io` through the gateway, long-polling only so the session header is checked like any request; both apps use `socket.io-client`, KAN-27), transactional outbox in Postgres with a poller inside the core for async work. No Redis.
 - **AI service:** Python FastAPI, Claude API. Reachable only from the core, never from the internet.
 - **Database:** PostgreSQL 16 + pgvector, Prisma. One clinical database with `auth` and `core` schemas, plus a separate `wasla_ai` database. Each service has its own DB user (see `schema.md`).
+- **Optional standby (KAN-63):** `docker-compose.ha.yml`, `ha.sh` and `HA.md` define controlled local active/passive auth/core pairs and a physical PostgreSQL streaming standby. `ha-smoke.sh` tests isolated process failure/promotion. Private named-volume selections/fencing control a Traefik file-provider HTTP/TCP config; passive core workers are disabled. The normal stack stays single-node; multi-host HA and production TLS are separate deployment work.
 - **Mobile app:** React Native + Expo (expo-router), i18next. `expo-file-system` and `expo-sharing` open and share released result files; `expo-notifications` supports optional native generic push (KAN-61). `react-native-web` lets it run in a browser (`expo start --web`).
 - **Website:** React + Vite, MUI, TanStack Query, i18next.
 - **Tooling:** Node 24 LTS (at least 24.18, pinned in `.nvmrc`), pnpm monorepo, Docker Compose, GitHub Actions. Prism 5.16 serves the mock API from `contracts/openapi.yaml` plus the drafts in `contracts/drafts/` (`pnpm mock`, through `contracts/mock.mjs`); it needs Node 24.18 or newer.
@@ -83,6 +84,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │   ├── init.sh                  runs once on first Postgres start: databases,
 │   │                            schemas, DB users
 │   ├── Dockerfile               image for the one-off `migrate` and `seed` services in docker-compose.yml
+│   ├── ha-primary.sh, ha-replication.sh, ha-standby.sh   optional physical standby provisioning/fencing
+│   ├── ha-state.sh, ha-gateway.sh, ha-core.sh           optional HA routing and worker selection
 │   ├── clinical/                schema.prisma, prisma.config.ts, migrations/ and the demo
 │   │                            data seed.mts for wasla_clinical (auth + core)
 │   └── ai/                      schema + migrations for wasla_ai
@@ -251,13 +254,13 @@ The Milestone 1 design is a logical view. Risk TR-1 says to keep the logical arc
 | Patients App | `apps/patient-app` | No |
 | Hospital Dashboard | `apps/hospital-dashboard` | No (approval-reviewer view not built: out of scope) |
 | API Gateway + Rate Limiter + Request Validator | Traefik, configured in `docker-compose.yml`. Per-user/OTP limits in `services/auth/src/authentication`; schema validation in each service | Single copy instead of two |
-| Auth Layer | `services/auth`, forward-auth from Traefik on every request, fails closed | Single copy instead of two |
+| Auth Layer | `services/auth`, forward-auth from Traefik on every request, fails closed | Optional active/passive pair in the KAN-63 local HA profile |
 | Core Backend (6 modules) | `services/core/src/modules` | Single copy instead of two |
 | Realtime Hub | `services/core/src/realtime` (same process) | Yes: inside the core, as TR-1 allows. Still event-driven |
 | Message Queue + outbox | `core.outbox_events` table + a poller in `services/core/src/events` | Yes: a Postgres outbox polled inside the core instead of a separate broker, as TR-1 allows |
 | Notification Worker + push provider | Core notifications module: durable jobs, Expo Push tickets/receipts and Cairo reminder scheduler (KAN-61) | Opt-in native builds; credentials required; PUSH_ENABLED defaults false |
 | AI subsystem | `services/ai` | No |
-| Clinical Database | Postgres `wasla_clinical`, `auth` + `core` schemas | No hot standby; reports run on the primary |
+| Clinical Database | Postgres `wasla_clinical`, `auth` + `core` schemas | Optional physical streaming standby with fenced manual promotion (KAN-63); reports run on the writer |
 | AI Data Store | Postgres `wasla_ai` (same server, separate database and user) | Same server as the clinical database |
 | Redis Cache | Not built | Yes: no cache. Sessions, OTP codes and rate-limit counts are in Postgres |
 | Private File Storage | MinIO private bucket. The image is `pgsty/minio`, a community build, because MinIO stopped publishing free images in 2025 | No |
