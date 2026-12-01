@@ -4,7 +4,6 @@ import FactCheckRounded from '@mui/icons-material/FactCheckRounded'
 import ForumRounded from '@mui/icons-material/ForumRounded'
 import InsightsRounded from '@mui/icons-material/InsightsRounded'
 import ManageSearchRounded from '@mui/icons-material/ManageSearchRounded'
-import MenuBookRounded from '@mui/icons-material/MenuBookRounded'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import type { ReactNode } from 'react'
@@ -13,7 +12,11 @@ import { NavLink, Outlet } from 'react-router'
 import { AppShell } from '../../components/AppShell.tsx'
 import { color } from '../../theme.ts'
 
-/** The admin's sections, in rail order. Statistics is where /admin lands. */
+/**
+ * The admin's sections, in rail order. Statistics is where /admin lands.
+ * The knowledge base is hidden from the menu (NourElghaly, 2026-12-01); its
+ * page still opens at /admin/knowledge.
+ */
 const ADMIN_SECTIONS = [
   { path: 'statistics', icon: InsightsRounded },
   { path: 'assistant', icon: ForumRounded },
@@ -21,7 +24,6 @@ const ADMIN_SECTIONS = [
   { path: 'hospital', icon: ApartmentRounded },
   { path: 'audit', icon: ManageSearchRounded },
   { path: 'approvals', icon: FactCheckRounded },
-  { path: 'knowledge', icon: MenuBookRounded },
 ] as const
 
 /**

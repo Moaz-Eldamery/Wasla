@@ -5,7 +5,7 @@ Tests for the AI service. Run with `uv run pytest` from `services/ai`.
 ## Files
 
 - `test_health.py`: `GET /health` answers ok.
-- `test_llm.py`: the shared Claude client forces the tool and rejects replies without it; the local Ollama client sends the schema as the reply format and rejects non-JSON; a fake Anthropic client always gets Claude.
+- `test_llm.py`: the shared Claude client forces the tool and rejects replies without it; the local Ollama client sends the schema as the reply format and rejects non-JSON; a fake Anthropic client always gets Claude; the OpenRouter client forces the tool and asks for no data collection; the fallback answers only when the local model fails or gives no usable answer, and is added only with a key.
 - `test_embeddings.py`: Gemini embeddings, and local ones normalized and padded to 1536 without changing their similarity.
 - `test_answer_generator.py`: the chatbot's grounded answer: forced tool, sources limited to the retrieved entries.
 - `test_chatbot_mock_integration.py`: the FastAPI chatbot route, retrieval orchestration,
@@ -28,10 +28,10 @@ Tests for the AI service. Run with `uv run pytest` from `services/ai`.
 - `test_knowledge_base_store.py`: the sync seeds once, refreshes embeddings and never overwrites an edited entry.
 - `test_chatbot.py`: the chatbot service with fakes: grounding, fallbacks, redaction and
   refusals (KAN-32).
-- `test_chatbot_live_tools.py`: the live hospital-data tool round trip with fakes: asking for
-  tools (only offered ones, only their parameters), answering from results with `live:` sources,
-  never asking twice, live questions forced through tools, refusals first, and the schema sent
-  to the model.
+- `test_chatbot_live_tools.py`: the role-scoped hospital-data tool round trip with fakes: only
+  offered tools/parameters, `live:` sources, live-intent phrases (including doctor lists, aggregate
+  patient counts and patient-self requests), refusal of another patient's data and medical result
+  interpretation, and the schema sent to the model.
 - `symptom_checker_test_set.json`: the KAN-50 test set: 100 made-up descriptions (80 routine
   with their acceptable departments, 20 urgent), half Arabic and half English, the six seeded
   clinical departments, and the pass marks (72 routine, 20 urgent). Marked `clinical_review:

@@ -6,21 +6,35 @@ import type { HospitalToolsService } from './hospital-tools.service.js';
 
 const NOW = new Date('2026-12-02T08:00:00Z');
 const ORTHO = { id: 'dep-ortho', nameEn: 'Orthopedics', nameAr: 'العظام' };
-const live = (name: string) => ({ entryId: `live:${name}`, title: { en: 'Live', ar: 'مباشر' } });
+const live = (name: string) => ({
+  entryId: `live:${name}`,
+  title: { en: 'Live', ar: 'مباشر' },
+});
 
 function setup(replies: unknown[]) {
   const fetchMock = vi.fn();
   for (const reply of replies)
-    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify(reply), { status: 200 }));
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify(reply), { status: 200 }),
+    );
   vi.stubGlobal('fetch', fetchMock);
   const prisma = {
     department: { findMany: vi.fn().mockResolvedValue([ORTHO]) },
     account: {
-      findMany: vi.fn().mockResolvedValue([{ name: 'Dr. Hany Fawzy' }, { name: 'Dr. Laila Samir' }]),
+      findMany: vi
+        .fn()
+        .mockResolvedValue([
+          { name: 'Dr. Hany Fawzy' },
+          { name: 'Dr. Laila Samir' },
+        ]),
     },
   };
   const tools = {
-    run: vi.fn().mockResolvedValue({ doctors: [{ doctor: 'Dr. Hany Fawzy', from: '09:00', to: '13:00' }] }),
+    run: vi
+      .fn()
+      .mockResolvedValue({
+        doctors: [{ doctor: 'Dr. Hany Fawzy', from: '09:00', to: '13:00' }],
+      }),
   };
   const service = new HospitalAssistantService(
     new AiClientService(),
@@ -40,7 +54,12 @@ describe('HospitalAssistantService (live hospital-data tools)', () => {
       {
         status: 'TOOL_CALLS',
         language: 'en',
-        calls: [{ name: 'doctors_on_duty', arguments: { department: 'ortho', date: null } }],
+        calls: [
+          {
+            name: 'doctors_on_duty',
+            arguments: { department: 'ortho', date: null },
+          },
+        ],
       },
       {
         status: 'ANSWERED',
@@ -50,30 +69,101 @@ describe('HospitalAssistantService (live hospital-data tools)', () => {
       },
     ]);
 
-    const answer = await service.ask('who are the ortho surgeons available now', 'PATIENT', NOW);
+    const answer = await service.ask(
+      'who are the ortho surgeons available now',
+      'PATIENT',
+      NOW,
+    );
 
     expect(answer.status).toBe('ANSWERED');
     expect(tools.run).toHaveBeenCalledWith(
       'doctors_on_duty',
       { department: 'ortho', date: null },
-      { audience: 'PATIENT', language: 'en', now: NOW },
+      { audience: 'PATIENT', language: 'en', now: NOW, caller: undefined },
     );
-    expect(body(fetchMock, 0)).toMatchObject({ audience: 'PATIENT', today: '2026-12-02' });
+    expect(body(fetchMock, 0)).toMatchObject({
+      audience: 'PATIENT',
+      today: '2026-12-02',
+    });
     expect(body(fetchMock, 0).tool_results).toBeUndefined();
     expect(body(fetchMock, 1).tool_results).toEqual([
       {
         name: 'doctors_on_duty',
         arguments: { department: 'ortho', date: null },
-        result: { doctors: [{ doctor: 'Dr. Hany Fawzy', from: '09:00', to: '13:00' }] },
+        result: {
+          doctors: [{ doctor: 'Dr. Hany Fawzy', from: '09:00', to: '13:00' }],
+        },
       },
     ]);
   });
 
+  it('offers patient-self tools only with the authenticated patient and binds that caller', async () => {
+    const caller = { id: 'patient-1', type: 'PATIENT' as const, roles: [] };
+    const { service, fetchMock, tools } = setup([
+      {
+        status: 'TOOL_CALLS',
+        language: 'en',
+        calls: [{ name: 'my_appointments', arguments: {} }],
+      },
+      {
+        status: 'ANSWERED',
+        answer: 'Your next appointment is tomorrow.',
+        language: 'en',
+        sources: [live('my_appointments')],
+      },
+    ]);
+
+    await service.ask(
+      'show my appointments',
+      'PATIENT',
+      NOW,
+      undefined,
+      caller,
+    );
+
+    expect(
+      body(fetchMock, 0).tools.map((tool: { name: string }) => tool.name),
+    ).toContain('my_appointments');
+    expect(tools.run).toHaveBeenCalledWith(
+      'my_appointments',
+      {},
+      {
+        audience: 'PATIENT',
+        language: 'en',
+        now: NOW,
+        caller,
+      },
+    );
+
+    const withoutCaller = setup([
+      {
+        status: 'NO_INFORMATION',
+        answer: "I don't have that information",
+        language: 'en',
+        sources: [],
+      },
+    ]);
+    await withoutCaller.service.ask('show my appointments', 'PATIENT', NOW);
+    expect(
+      body(withoutCaller.fetchMock, 0).tools.map(
+        (tool: { name: string }) => tool.name,
+      ),
+    ).not.toContain('my_appointments');
+  });
+
   it('runs at most three tools for one question', async () => {
-    const calls = Array.from({ length: 5 }, () => ({ name: 'clinic_locations', arguments: {} }));
+    const calls = Array.from({ length: 5 }, () => ({
+      name: 'clinic_locations',
+      arguments: {},
+    }));
     const { service, tools } = setup([
       { status: 'TOOL_CALLS', language: 'en', calls },
-      { status: 'NO_INFORMATION', answer: "I don't have that information", language: 'en', sources: [] },
+      {
+        status: 'NO_INFORMATION',
+        answer: "I don't have that information",
+        language: 'en',
+        sources: [],
+      },
     ]);
 
     await service.ask('where is everything', 'ADMIN', NOW);
@@ -83,7 +173,11 @@ describe('HospitalAssistantService (live hospital-data tools)', () => {
 
   it("drops an answer naming a doctor the tools didn't return", async () => {
     const { service } = setup([
-      { status: 'TOOL_CALLS', language: 'en', calls: [{ name: 'doctors_on_duty', arguments: {} }] },
+      {
+        status: 'TOOL_CALLS',
+        language: 'en',
+        calls: [{ name: 'doctors_on_duty', arguments: {} }],
+      },
       {
         status: 'ANSWERED',
         answer: 'Dr. Laila Samir is available now.',
@@ -107,7 +201,12 @@ describe('HospitalAssistantService (live hospital-data tools)', () => {
       status: 'ANSWERED',
       answer: 'Visiting hours are 4 to 8 pm.',
       language: 'en',
-      sources: [{ entryId: 'KB-010', title: { en: 'Visiting hours', ar: 'مواعيد الزيارة' } }],
+      sources: [
+        {
+          entryId: 'KB-010',
+          title: { en: 'Visiting hours', ar: 'مواعيد الزيارة' },
+        },
+      ],
     };
     const { service, fetchMock, tools } = setup([kb]);
 

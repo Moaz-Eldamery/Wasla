@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AiClientService } from '../../shared/ai-client.service.js';
 import { cairoToday } from '../../shared/cairo-time.js';
+import type { Caller } from '../../shared/caller.js';
 import { PrismaService } from '../../shared/prisma.service.js';
 import {
   isChatbotAnswer,
@@ -9,7 +10,10 @@ import {
   type ChatbotAnswer,
   type ToolCallsReply,
 } from './assistant-answer.js';
-import { HospitalToolsService, type ToolResult } from './hospital-tools.service.js';
+import {
+  HospitalToolsService,
+  type ToolResult,
+} from './hospital-tools.service.js';
 import { toolsFor, type ToolAudience } from './tools.js';
 
 const AI_PATH = '/internal/admin/chatbot/answer';
@@ -39,17 +43,24 @@ export class HospitalAssistantService {
     audience: ToolAudience,
     now: Date = new Date(),
     accept: (value: unknown) => value is T = (_v: unknown): _v is T => false,
+    caller?: Caller,
   ): Promise<ChatbotAnswer | T> {
     const departments = await this.prisma.department.findMany({
       where: { kind: 'CLINICAL' },
       select: { id: true, nameEn: true, nameAr: true },
     });
+    const availableTools = toolsFor(audience).filter(
+      (tool) => !tool.requiresPatient || caller?.type === 'PATIENT',
+    );
     const request = {
       question,
       today: cairoToday(now),
       audience,
-      departments: departments.map((d) => ({ id: d.id, name: { en: d.nameEn, ar: d.nameAr } })),
-      tools: toolsFor(audience).map((t) => ({
+      departments: departments.map((d) => ({
+        id: d.id,
+        name: { en: d.nameEn, ar: d.nameAr },
+      })),
+      tools: availableTools.map((t) => ({
         name: t.name,
         title: t.title,
         description: t.description,
@@ -59,27 +70,43 @@ export class HospitalAssistantService {
     const first = await this.ai.post(
       AI_PATH,
       request,
-      (v): v is ChatbotAnswer | ToolCallsReply | T => isChatbotAnswer(v) || isToolCallsReply(v) || accept(v),
+      (v): v is ChatbotAnswer | ToolCallsReply | T =>
+        isChatbotAnswer(v) || isToolCallsReply(v) || accept(v),
     );
     if (!isToolCallsReply(first)) return first;
 
-    const results: { name: string; arguments: Record<string, unknown>; result: ToolResult }[] = [];
+    const results: {
+      name: string;
+      arguments: Record<string, unknown>;
+      result: ToolResult;
+    }[] = [];
     for (const call of first.calls.slice(0, MAX_TOOL_CALLS)) {
       const result = await this.tools.run(call.name, call.arguments, {
         audience,
         language: first.language,
         now,
+        caller,
       });
       results.push({ name: call.name, arguments: call.arguments, result });
     }
-    const answer = await this.ai.post(AI_PATH, { ...request, tool_results: results }, isChatbotAnswer);
-    if (answer.status === 'ANSWERED' && (await this.namesUnknownDoctor(answer.answer, results)))
+    const answer = await this.ai.post(
+      AI_PATH,
+      { ...request, tool_results: results },
+      isChatbotAnswer,
+    );
+    if (
+      answer.status === 'ANSWERED' &&
+      (await this.namesUnknownDoctor(answer.answer, results))
+    )
       return noInformation(answer.language);
     return answer;
   }
 
   /** True when the answer names a doctor who isn't in any tool result. */
-  private async namesUnknownDoctor(answer: string, results: { result: ToolResult }[]): Promise<boolean> {
+  private async namesUnknownDoctor(
+    answer: string,
+    results: { result: ToolResult }[],
+  ): Promise<boolean> {
     const returned = JSON.stringify(results.map((r) => r.result)).toLowerCase();
     const doctors = await this.prisma.account.findMany({
       where: { type: 'STAFF', roles: { has: 'DOCTOR' } },

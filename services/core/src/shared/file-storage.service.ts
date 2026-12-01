@@ -2,8 +2,13 @@ import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { Client } from 'minio';
 import { Agent as HttpAgent } from 'node:http';
 import { Agent as HttpsAgent } from 'node:https';
+import { withRealClock } from './demo-clock.js';
 
-/** Private objects only. Downloads always pass through the core's authorization. */
+/**
+ * Private objects only. Downloads always pass through the core's authorization.
+ * Every call runs on the real time: MinIO refuses requests signed with the
+ * demo clock's time (business.md, "Demo clock").
+ */
 @Injectable()
 export class FileStorageService implements OnModuleDestroy {
   private connection?: Client;
@@ -38,17 +43,19 @@ export class FileStorageService implements OnModuleDestroy {
   }
 
   async put(key: string, body: Buffer, contentType: string): Promise<void> {
-    await this.client.putObject(this.bucket, key, body, body.length, {
-      'Content-Type': contentType,
-    });
+    await withRealClock(() =>
+      this.client.putObject(this.bucket, key, body, body.length, {
+        'Content-Type': contentType,
+      }),
+    );
   }
 
   get(key: string) {
-    return this.client.getObject(this.bucket, key);
+    return withRealClock(() => this.client.getObject(this.bucket, key));
   }
 
   async remove(key: string): Promise<void> {
-    await this.client.removeObject(this.bucket, key);
+    await withRealClock(() => this.client.removeObject(this.bucket, key));
   }
 
   onModuleDestroy(): void {

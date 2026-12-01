@@ -1,6 +1,7 @@
 import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -32,6 +33,10 @@ import {
   translateErrorCode,
   useTranslation,
 } from '../../translations/i18n';
+import { connectLive } from '../../lib/socket';
+
+/** The safety-net refresh while Results is open; changes normally arrive live. */
+const RESULTS_REFRESH_MS = 60_000;
 
 export default function ResultsScreen() {
   const { t } = useTranslation();
@@ -106,12 +111,14 @@ export default function ResultsScreen() {
     [loadSummaryFor],
   );
 
+  // isPullRefresh shows the pull spinner; silent (coming back to the tab, a
+  // live update, the safety net) changes the screen without any spinner.
   const loadAll = useCallback(
-    async (currentVisitId: string | null, isPullRefresh = false) => {
-      setErrorMessage(null);
+    async (currentVisitId: string | null, isPullRefresh = false, silent = false) => {
+      if (!silent) setErrorMessage(null);
       if (isPullRefresh) {
         setRefreshing(true);
-      } else {
+      } else if (!silent) {
         setLoading(true);
       }
 
@@ -140,9 +147,35 @@ export default function ResultsScreen() {
     [handleApiError, selectVisit],
   );
 
-  useEffect(() => {
-    void loadAll(null, false);
-  }, [loadAll]);
+  // Tabs stay mounted, so reload whenever Results comes into view (the first
+  // time with a spinner), keeping the visit the patient picked: a result the
+  // doctor released while the app was open has to show up. While it is open,
+  // a released or replaced result arrives live (KAN-27), with a slow refresh
+  // as a safety net.
+  const selectedVisitRef = useRef<string | null>(null);
+  selectedVisitRef.current = selectedVisitId;
+  const loadedOnce = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      const reload = () => void loadAll(selectedVisitRef.current, false, true);
+      if (loadedOnce.current) reload();
+      else {
+        loadedOnce.current = true;
+        void loadAll(null, false);
+      }
+      const close = connectLive({
+        onChange: (change) => {
+          if (change.type === 'test.changed' || change.type === 'appointment.changed') reload();
+        },
+        onReconnect: reload,
+      });
+      const timer = setInterval(reload, RESULTS_REFRESH_MS);
+      return () => {
+        clearInterval(timer);
+        close();
+      };
+    }, [loadAll]),
+  );
 
   const handleSelectVisit = async (visitId: string) => {
     setErrorMessage(null);

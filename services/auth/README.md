@@ -13,7 +13,8 @@ Its own NestJS service: login, sessions and the check the gateway runs before ev
 - `nest-cli.json`, `tsconfig.json`, `tsconfig.build.json`: Nest and TypeScript settings.
 - `vitest.config.ts`, `vitest.config.e2e.ts`: unit tests (`src/**/*.spec.ts`) and end-to-end tests (`test/*.e2e-spec.ts`).
 - `.oxlintrc.json`, `.prettierrc`: lint and formatting rules. Lint skips `src/generated/`.
-- `src/main.ts`: starts the service on `PORT` (3000), with the `/auth` prefix.
+- `src/main.ts`: starts the service on `PORT` (3000), with the `/auth` prefix. Imports `demo-clock.ts` first.
+- `src/demo-clock.ts`: the demo clock (business.md), the same as core's `shared/demo-clock.ts`: with `DEMO_CLOCK_OFFSET_MS` set, the service's `Date` is moved by that offset.
 - `src/app.module.ts`: the root module; also exports the `/auth` prefix. Turns on request validation and the error filter, and provides the database client and audit writer to every module.
 - `src/prisma.service.ts`: the database client, connected as `wasla_auth`.
 - `src/audit.service.ts`: writes login and account events to `core.audit_log` (insert-only for this service), optionally in the caller's transaction, and `clientIp()`.

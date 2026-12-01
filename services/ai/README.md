@@ -2,7 +2,7 @@
 
 The Python FastAPI AI service, managed with uv. This README also covers its own files here and in `app/`.
 
-**Rule:** Reachable only from the core. No access to the clinical database. Nothing that identifies a patient is sent to the LLM.
+**Rule:** Reachable only from the core. No access to the clinical database. The core may provide role-scoped tool results, but nothing that directly identifies a patient (name, phone, email or record/account ID) is sent to the LLM.
 
 ## Files
 
@@ -12,7 +12,7 @@ The Python FastAPI AI service, managed with uv. This README also covers its own 
 - `Dockerfile`: the service image. Builds from the repo root.
 - `app/__init__.py`: makes `app` a package.
 - `app/main.py`: the FastAPI app; health and the internal admin-chatbot, symptom-checker, result-explanation and wait-estimate routes.
-- `app/llm.py`: the only code that calls a language model. `make_llm()` gives every feature `ClaudeClient` (one forced tool call per request) or, with `LLM_PROVIDER=ollama`, `OllamaClient` (the same JSON schema as the reply format, thinking off, one retry while a model loads). Either way every answer comes back structured.
+- `app/llm.py`: the only code that calls a language model. `make_llm()` gives every feature `ClaudeClient` (one forced tool call per request) or, with `LLM_PROVIDER=ollama`, `OllamaClient` (the same JSON schema as the reply format, thinking off, one retry while a model loads). Either way every answer comes back structured. With `ollama` and `OPENROUTER_API_KEY` set, it is a `FallbackLLMClient`: when the local model fails, times out (`OLLAMA_TIMEOUT_SECONDS`, 30 s with a fallback) or gives no usable structured answer, the same request goes to `OpenRouterClient` (`OPENROUTER_MODEL`, default `anthropic/claude-haiku-5.5`, a forced tool call, only providers that don't keep or train on the data). Only the kind of failure is logged.
 - `app/privacy.py`: `redact_direct_identifiers()`, removes emails, phone numbers (9+ digits, never decimals such as reference ranges), national IDs, UUIDs and labelled patient names before anything reaches an embedding model or Claude.
 - `app/admin_chatbot/`: the knowledge base, bilingual retrieval, Claude grounding,
   source attribution, and `POST /internal/admin/chatbot/answer` (KAN-21/KAN-22).
@@ -22,6 +22,8 @@ The Python FastAPI AI service, managed with uv. This README also covers its own 
 
 Set `ANTHROPIC_API_KEY` and optionally `ANTHROPIC_MODEL` (defaults to
 `claude-sonnet-5-5`), and `GEMINI_API_KEY` for the knowledge-base embeddings (Gemini is used for embeddings only).
+
+**OpenRouter fallback (optional, paid per use).** Put a key in `.env` as `OPENROUTER_API_KEY` (never in a committed file) and rebuild the AI service: the local model stays first, and OpenRouter answers only when it can't. Embeddings (`bge-m3`) have no fallback, so the knowledge-base search still needs Ollama running.
 
 **Free local models (no API credits).** Set `LLM_PROVIDER=ollama` and `EMBEDDING_PROVIDER=ollama`
 (as `.env.example` does for now). Install [Ollama](https://ollama.com) on the computer running

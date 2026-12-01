@@ -50,9 +50,16 @@ class MockClaudeProvider:
         self.languages: list[str] = []
 
     def generate(
-        self, _question: str, language: str, entries: list[KnowledgeBaseMatch]
+        self,
+        _question: str,
+        language: str,
+        entries: list[KnowledgeBaseMatch],
+        _live: object | None = None,
     ) -> ClaudeDecision:
         self.languages.append(language)
+        # With live tools on, the model is asked even when no entry is relevant.
+        if not entries:
+            return ClaudeDecision(status="NO_INFORMATION")
         entry = entries[0]
         return ClaudeDecision(status="ANSWERED", answer=entry.content, source_ids=[entry.source_id])
 

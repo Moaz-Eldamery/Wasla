@@ -30,7 +30,11 @@ It checks Docker, Node and pnpm (and starts Docker if it isn't running), creates
 ./dev.sh --ios    # the patient app in the iPhone simulator
 ./dev.sh --android  # the patient app in the Android emulator
 ./dev.sh --no-watch # don't rebuild the backend when its code changes
+./dev.sh --clock "2026-12-02 10:00"  # demo clock: everything runs at that Cairo time (also ./start.sh --clock)
+./dev.sh --clock now                 # back to the real time
 ```
+
+**Recording a demo at a set time:** `--clock "YYYY-MM-DD HH:MM"` (Cairo time) makes the backend, the website and the patient app all act as if it were that time, ticking on from it, so check-in, the queue, free slots and the red "now" line fit the story. It wipes the local clinical database and loads the demo hospital again around that time (about 15 seconds), so log in again afterwards. It stays on (saved in `.env`) until `--clock now`. Stop any other `./dev.sh` first: its backend watcher would rebuild core or auth without the clock. The iPhone simulator's status bar still shows the real time; for the video, `xcrun simctl status_bar booted override --time "2026-12-02T10:00:00.000+02:00"` sets it (a full ISO date and time; it stays frozen) (and `... clear` resets it).
 
 The website is on http://localhost:5173. The frontends call the gateway on the `GATEWAY_PORT` from `.env` (change it if another program uses 8080). Ctrl+C stops the website, the app and the backend watcher; the Docker stack keeps running (`docker compose down` stops it). On Windows, run it from Git Bash.
 
@@ -40,7 +44,7 @@ The website is on http://localhost:5173. The frontends call the gateway on the `
 
 ## Live hospital data over MCP
 
-The chatbot's live-data tools (doctors on duty, a doctor's schedule, next free times, doctors away, waiting counts, clinic locations; read-only, no patient data) are also an MCP server at `http://localhost:8080/mcp`, for admins. Get an admin session token, then add it to an MCP client:
+The admin-safe live-data tools (doctor directory and duty, schedules, next free times, doctors away, waiting counts, clinic locations and aggregate patient-profile counts; read-only, no patient-level data) are also an MCP server at `http://localhost:8080/mcp`. Patient-self assistant tools are never exposed over MCP. Get an admin session token, then add it to an MCP client:
 
 ```sh
 TOKEN=$(curl -s -X POST localhost:8080/auth/staff/login -H 'content-type: application/json' \
@@ -88,11 +92,11 @@ Patients explicitly enable phone alerts in Inbox after granting OS permission. P
 ## Demo data
 
 ```sh
-docker compose run --rm seed                      # fake hospital: departments, staff, 200 patients, slots, 3,000 past visits
-docker compose run --rm seed --past-visits 10000  # more history (also --patients, --past-days, --future-days)
+docker compose run --build --rm seed                                     # a whole fake hospital, thousands of rows (below)
+docker compose run --build --rm seed --past-visits 30000 --patients 5000 # even more (also --past-days, --future-days)
 ```
 
-It only fills an empty database (start over with `docker compose down -v`). Every name, number and email is made up. Demo logins, all with the password `demo-password`. Staff log in to the website with an email; the patient logs in to the app with a phone number:
+By default: 12 clinical departments with morning (9–14) and evening (16–21) clinics, lab and radiology, 40 doctors and 20 other staff, 2,000 patients and ~190 managed dependents, 180 days of past visits (15,000, with realistic waits), today's live queue (people waiting and with the doctor right now), 21 working days of future slots (~4,000 bookings, some blocked or in a doctor's absence), ~3,000 lab and radiology tests in every state with PDF results in MinIO and AI/doctor explanations, visit notes (some edited), follow-ups, referrals in every state, service approvals, documents, repeat series, notifications and a month of audit log. It takes a few seconds. It only fills an empty database (start over with `docker compose down -v`). Every name, number and email is made up. Demo logins, all with the password `demo-password`. Staff log in to the website with an email; the patient logs in to the app with a phone number:
 
 | Role | Login |
 |---|---|

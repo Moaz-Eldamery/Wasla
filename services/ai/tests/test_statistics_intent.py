@@ -43,6 +43,8 @@ def test_hint_spots_statistics_questions_in_both_languages() -> None:
     assert looks_like_statistics("What was the no-show rate in Cardiology last week?")
     assert looks_like_statistics("كام عدد الزيارات في العظام الشهر ده؟")
     assert looks_like_statistics("ما متوسط الانتظار أمس؟")
+    assert not looks_like_statistics("How many registered patients are there?")
+    assert not looks_like_statistics("كام مريض مسجل عندنا؟")
     assert not looks_like_statistics("Where is the pharmacy?")
     assert not looks_like_statistics("متى يفتح الاستقبال؟")
 

@@ -27,6 +27,14 @@ _HINT = re.compile(
     r"متوسط الانتظار|مدة الانتظار|وقت الانتظار|عدد المرضى|عدد الكشوفات",
     re.IGNORECASE,
 )
+_PATIENT_ACCOUNT_COUNT = re.compile(
+    r"\b(?:registered|active|inactive) patients?\b"
+    r"|\bpatient (?:accounts?|count)\b"
+    r"|\bhow many patients? (?:are there|do we have|are registered)\b"
+    r"|\bmanaged profiles?\b"
+    r"|المرضى المسجلين|عدد المرضى المسجلين|كام مريض مسجل|إجمالي المرضى|اجمالي المرضى",
+    re.IGNORECASE,
+)
 
 SYSTEM_PROMPT = """You map an admin's question about hospital statistics to one fixed,
 read-only query. Choose the metric: VISITS (completed visits per clinical department),
@@ -50,7 +58,7 @@ class _Decision(BaseModel):
 
 def looks_like_statistics(question: str) -> bool:
     """Cheap first check, so ordinary questions never cost an extra Claude call."""
-    return bool(_HINT.search(question))
+    return not _PATIENT_ACCOUNT_COUNT.search(question) and bool(_HINT.search(question))
 
 
 class ClaudeStatisticsIntent:

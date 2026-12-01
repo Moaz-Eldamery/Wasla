@@ -1,6 +1,6 @@
 # Admin chatbot
 
-The admin assistant answers from the approved hospital-information knowledge base and returns its sources. It refuses medical questions and patient-data requests (KAN-32).
+The shared grounded hospital assistant answers from approved hospital information and role-scoped core tools. Admins may receive doctor data and aggregate patient counts, never patient-level data; patients may receive only caller-bound self data. Medical interpretation stays refused (KAN-32).
 
 ## Files
 
@@ -27,9 +27,9 @@ The admin assistant answers from the approved hospital-information knowledge bas
   KB-044) map conditions to departments and are marked
   `synthetic_demo_pending_clinical_review` until a doctor reviews them. After editing either
   file, run `python -m app.admin_chatbot.sync_knowledge_base` again.
-- `safety.py`: the fixed screen run before any provider call (KAN-32). Refuses requests for
-  patient data and medical questions in Arabic and English with a fixed bilingual message;
-  naming a condition to ask for its department is allowed.
+- `safety.py`: the fixed screen run before any provider call (KAN-32). Refuses medical questions
+  and disallowed patient-data requests in Arabic and English; a patient may ask for their own
+  tool-bound appointments/visit/results/summaries but may not ask for result interpretation.
 - `statistics_intent.py`: statistics questions (KAN-52). A keyword check spots them; Claude then
   only chooses a fixed query (measure, department from the list the core sends, Cairo date
   range ≤ 92 days), which is validated and returned to the core to run. Claude never sees or
@@ -38,7 +38,9 @@ The admin assistant answers from the approved hospital-information knowledge bas
   answer or localized no-information response, and builds bilingual sources. With live-data tools
   (sent by the core, for admins or patients) it returns `TOOL_CALLS` for the core to run (only offered
   tools and their own parameters), then answers from the results; statistics stay admin-only.
-- `live_intent.py`: `looks_like_live_data()`, the English/Arabic keyword check for questions about
-  schedules, availability, free times, queues or absences; those must ask for tools first and can't
-  be answered from knowledge-base text.
+- `live_intent.py`: `looks_like_live_data()`, the English/Arabic keyword check for doctor lists,
+  schedules, availability, queues/absences, aggregate patient counts and patient-self data; those
+  must ask for tools first and cannot be answered from knowledge-base text. Unambiguous directory,
+  patient-count and patient-self requests are mapped directly to an offered tool so local models
+  cannot skip the lookup; the model still writes the final answer from its result.
 - `router.py`: internal `POST /internal/admin/chatbot/answer` endpoint.

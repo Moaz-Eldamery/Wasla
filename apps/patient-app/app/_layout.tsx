@@ -1,3 +1,4 @@
+import '../lib/demo-clock';
 import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { getAppLanguage, subscribeLanguage, type AppLanguage } from '../translations/i18n';

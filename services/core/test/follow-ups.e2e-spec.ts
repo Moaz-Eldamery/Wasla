@@ -97,7 +97,9 @@ describe.skipIf(!enabled)(
     type Fixture = Awaited<ReturnType<typeof fixture>>;
     const slot = (
       f: Fixture,
-      startsAt = new Date(Date.now() + 3_600_000 + slotTick++ * 1000),
+      // Soon, so the slot is still on today's Cairo day (check-in only works
+      // then) unless the run starts in the last minutes before midnight.
+      startsAt = new Date(Date.now() + 60_000 + slotTick++ * 1000),
     ) =>
       seed.slot.create({
         data: {

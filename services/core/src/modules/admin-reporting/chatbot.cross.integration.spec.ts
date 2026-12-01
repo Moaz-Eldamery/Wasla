@@ -230,7 +230,9 @@ describe('Core-to-AI chatbot HTTP integration with test-only providers', () => {
     );
     expect(mockState).toEqual({
       query_texts: [ENGLISH_QUESTION, ARABIC_QUESTION, noInformationQuestion],
-      claude_languages: ['en', 'ar'],
+      // With live-data tools offered, the model is also asked when no entry
+      // is relevant (it might need a tool); here it finds nothing either.
+      claude_languages: ['en', 'ar', 'en'],
     });
   }, 30_000);
 });

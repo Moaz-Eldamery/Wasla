@@ -86,6 +86,7 @@ const SOURCES: Record<Known, { names: string[]; outcomes?: AuditOutcome[] }> = {
       'approval.read',
       'series.read',
       'absence.read',
+      'assistant.self_data.read',
     ],
   },
   NOTES_VIEWED: { names: ['notes.read', 'notes.versions', 'notes.summary'] },
@@ -100,17 +101,39 @@ const SOURCES: Record<Known, { names: string[]; outcomes?: AuditOutcome[] }> = {
   STAFF_DEACTIVATED: { names: ['staff.deactivate'] },
   STAFF_REACTIVATED: { names: ['staff.reactivate'] },
   DEPARTMENT_CHANGED: {
-    names: ['department.create', 'department.update', 'department.deactivate', 'department.reactivate'],
+    names: [
+      'department.create',
+      'department.update',
+      'department.deactivate',
+      'department.reactivate',
+    ],
   },
   CLINIC_CHANGED: {
-    names: ['clinic.create', 'clinic.update', 'clinic.deactivate', 'clinic.reactivate'],
+    names: [
+      'clinic.create',
+      'clinic.update',
+      'clinic.deactivate',
+      'clinic.reactivate',
+    ],
   },
-  CLINIC_STAFF_CHANGED: { names: ['clinic.staff.assign', 'clinic.staff.unassign'] },
-  SCHEDULE_CHANGED: { names: ['slot.create', 'slot.block', 'slot.unblock', 'slot.cancel'] },
+  CLINIC_STAFF_CHANGED: {
+    names: ['clinic.staff.assign', 'clinic.staff.unassign'],
+  },
+  SCHEDULE_CHANGED: {
+    names: ['slot.create', 'slot.block', 'slot.unblock', 'slot.cancel'],
+  },
   FOLLOW_UP_REQUESTED: { names: ['follow_up.request'] },
   DOCUMENT_ISSUED: { names: ['document.issue'] },
-  TEMPLATE_CHANGED: { names: ['document.template.create', 'document.template.update', 'document.template.delete'] },
-  REFERRAL_CHANGED: { names: ['referral.create', 'referral.cancel', 'referral.book'] },
+  TEMPLATE_CHANGED: {
+    names: [
+      'document.template.create',
+      'document.template.update',
+      'document.template.delete',
+    ],
+  },
+  REFERRAL_CHANGED: {
+    names: ['referral.create', 'referral.cancel', 'referral.book'],
+  },
   APPROVAL_REQUESTED: { names: ['approval.request'] },
   APPROVAL_DECIDED: { names: ['approval.decide'] },
   SERIES_CHANGED: { names: ['series.book', 'series.cancel'] },
@@ -132,9 +155,18 @@ const SOURCES: Record<Known, { names: string[]; outcomes?: AuditOutcome[] }> = {
 const ALL_NAMES = [...new Set(Object.values(SOURCES).flatMap((s) => s.names))];
 
 /** The screen's action for a stored entry. */
-export function toAuditAction(name: string, outcome: AuditOutcome): AuditAction {
-  for (const [action, source] of Object.entries(SOURCES) as [Known, (typeof SOURCES)[Known]][]) {
-    if (source.names.includes(name) && (!source.outcomes || source.outcomes.includes(outcome))) {
+export function toAuditAction(
+  name: string,
+  outcome: AuditOutcome,
+): AuditAction {
+  for (const [action, source] of Object.entries(SOURCES) as [
+    Known,
+    (typeof SOURCES)[Known],
+  ][]) {
+    if (
+      source.names.includes(name) &&
+      (!source.outcomes || source.outcomes.includes(outcome))
+    ) {
       return action;
     }
   }
@@ -142,17 +174,33 @@ export function toAuditAction(name: string, outcome: AuditOutcome): AuditAction 
 }
 
 /** The stored entries that show as `action`, for the log's action filter. */
-export function auditActionWhere(action: AuditAction): Prisma.AuditLogWhereInput {
+export function auditActionWhere(
+  action: AuditAction,
+): Prisma.AuditLogWhereInput {
   if (action === 'OTHER') return { action: { notIn: ALL_NAMES } };
   const { names, outcomes } = SOURCES[action];
-  return { action: { in: names }, ...(outcomes && { outcome: { in: outcomes } }) };
+  return {
+    action: { in: names },
+    ...(outcomes && { outcome: { in: outcomes } }),
+  };
 }
 
-export const AUDIT_ENTITY_TYPES = ['ACCOUNT', 'APPOINTMENT', 'SLOT', 'TEST_ORDER', 'DEPARTMENT', 'CLINIC'] as const;
+export const AUDIT_ENTITY_TYPES = [
+  'ACCOUNT',
+  'APPOINTMENT',
+  'SLOT',
+  'TEST_ORDER',
+  'DEPARTMENT',
+  'CLINIC',
+] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 
 /** The stored entity type (`test_order`) as the contract writes it (`TEST_ORDER`), or null. */
-export function toAuditEntityType(stored: string | null): AuditEntityType | null {
+export function toAuditEntityType(
+  stored: string | null,
+): AuditEntityType | null {
   const upper = stored?.toUpperCase();
-  return (AUDIT_ENTITY_TYPES as readonly string[]).includes(upper ?? '') ? (upper as AuditEntityType) : null;
+  return (AUDIT_ENTITY_TYPES as readonly string[]).includes(upper ?? '')
+    ? (upper as AuditEntityType)
+    : null;
 }

@@ -1719,7 +1719,7 @@ export interface paths {
         put?: never;
         /**
          * Ask the admin assistant a question
-         * @description The core forwards the question to the AI service. Answers in the question's language, only from the knowledge base and the live hospital-data tools (doctors on duty, schedules, free times, doctors away, waiting counts, clinic locations; run read-only in the core, never patient data), with sources (`live:<tool>` for live data). A statistics question ("no-show rate in Cardiology last week") is answered from the same numbers as `GET /admin/statistics`, written from a fixed template, with the single source `{entryId: statistics}`.
+         * @description The core forwards the question to the AI service. Answers in the question's language, only from the knowledge base and the admin's live hospital-data tools (doctor directory and duty, schedules, free times, doctors away, waiting counts, clinic locations and aggregate patient-profile counts; run read-only in the core, never patient-level data), with sources (`live:<tool>` for live data). A statistics question ("no-show rate in Cardiology last week") is answered from the same numbers as `GET /admin/statistics`, written from a fixed template, with the single source `{entryId: statistics}`.
          */
         post: operations["askChatbot"];
         delete?: never;
@@ -1739,7 +1739,7 @@ export interface paths {
         put?: never;
         /**
          * Which department to book for these symptoms (one turn of a short conversation)
-         * @description The patient describes symptoms in Arabic or English, over a short conversation the app keeps and sends back each time (`history`); nothing is stored. Urgent symptoms are caught first by a fixed list in the core on every patient message, without the AI, and answered `URGENT` (call 123), even when the AI is down. Otherwise only the conversation and the bookable clinical departments go to the AI service, which asks one follow-up question (`ASK`, at most four times), suggests one department or says it is unsure. Its own words (`reply`) pass guardrails first: never a condition, medicine or treatment. Urgent and off-topic answers are fixed bilingual text, and every answer is shown with "this is not a diagnosis".
+         * @description The patient describes symptoms in Arabic or English, over a short conversation the app keeps and sends back each time (`history`); nothing is stored. Urgent symptoms are caught first by a fixed list in the core on every patient message, without the AI, and answered `URGENT` (call 123), even when the AI is down. Otherwise only the conversation and the bookable clinical departments go to the AI service, which asks one follow-up question (`ASK`, at most four times), suggests one department or says it is unsure. Its own words (`reply`) pass guardrails first: never a condition, medicine or treatment. A non-symptom question may also use patient-self tools bound by the core to the authenticated caller: only that patient's appointments, current visit/journey, released results with approved explanations and patient-facing visit summaries; no patient ID is accepted from the model. Direct identifiers, raw clinical notes, unreleased results and other patients are never returned. The response is private/no-store. Urgent and other off-topic answers are fixed bilingual text, and every symptom answer is shown with "this is not a diagnosis".
          */
         post: operations["checkSymptoms"];
         delete?: never;
@@ -1763,7 +1763,7 @@ export interface paths {
         put?: never;
         /**
          * MCP server for the live hospital-data tools
-         * @description Model Context Protocol (Streamable HTTP, stateless, JSON responses) for MCP clients such as Claude Desktop, with the admin's session token as `Authorization: Bearer`. Methods: `initialize`, `ping`, `tools/list`, `tools/call`; notifications get `202`. The tools are the chatbot's read-only live-data tools (doctors on duty, doctor schedule, next free times, doctors away, queue status, clinic locations); none returns patient data.
+         * @description Model Context Protocol (Streamable HTTP, stateless, JSON responses) for MCP clients such as Claude Desktop, with the admin's session token as `Authorization: Bearer`. Methods: `initialize`, `ping`, `tools/list`, `tools/call`; notifications get `202`. The tools are the admin's read-only live-data tools (doctor directory and duty, doctor schedule, next free times, doctors away, queue status, clinic locations and aggregate patient counts). No tool returns patient-level data, and patient-self tools are never exposed over MCP.
          */
         post: operations["mcp"];
         delete?: never;
@@ -2977,7 +2977,7 @@ export interface components {
         };
         ChatbotAnswer: {
             /**
-             * @description `NO_INFORMATION` means the assistant said "I don't have that information". `REFUSED` means the question was a medical question or a request for patient data; `answer` is a fixed bilingual refusal and `refusalReason` says which.
+             * @description `NO_INFORMATION` means the assistant said "I don't have that information". `REFUSED` means the question was a medical question or a request for disallowed patient-level data; `answer` is a fixed bilingual refusal and `refusalReason` says which.
              * @enum {string}
              */
             status: "ANSWERED" | "NO_INFORMATION" | "REFUSED";
@@ -2998,11 +2998,11 @@ export interface components {
         };
         SymptomCheck: {
             /**
-             * @description `URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask reception. `NOT_SYMPTOMS`: the message doesn't describe symptoms (a greeting, another question) and the hospital information has no answer; the patient is asked to describe what they feel. `ASK`: the assistant needs to know more; the patient answers and the conversation goes on. `INFO`: a question about the hospital ("who is available in Orthopedics now?"), answered in `reply` from the knowledge base and the live hospital-data tools.
+             * @description `URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask reception. `NOT_SYMPTOMS`: the message doesn't describe symptoms (a greeting, another question) and the hospital information has no answer; the patient is asked to describe what they feel. `ASK`: the assistant needs to know more; the patient answers and the conversation goes on. `INFO`: a question about the hospital ("who is available in Orthopedics now?") or the signed-in patient's permitted self data, answered in `reply` from the knowledge base and role-scoped live hospital-data tools.
              * @enum {string}
              */
             outcome: "URGENT" | "SUGGESTED" | "UNSURE" | "NOT_SYMPTOMS" | "ASK" | "INFO";
-            /** @description The assistant's own words in the patient's language: the follow-up question (`ASK`), why this department (`SUGGESTED`), a kind line (`UNSURE`) or the answer to a hospital question (`INFO`, grounded in the knowledge base and live data). Already checked. Null for `URGENT` and `NOT_SYMPTOMS`, or when there is none. */
+            /** @description The assistant's own words in the patient's language: the follow-up question (`ASK`), why this department (`SUGGESTED`), a kind line (`UNSURE`) or the answer to a hospital question (`INFO`, grounded in the knowledge base and role-scoped live data). Already checked. Null for `URGENT` and `NOT_SYMPTOMS`, or when there is none. */
             reply: string | null;
             /** @description Fixed bilingual text. Shown after `reply`; for `ASK` it is a fixed follow-up question, shown only when `reply` is null. */
             message: components["schemas"]["LocalizedText"];

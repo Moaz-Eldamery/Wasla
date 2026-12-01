@@ -14,7 +14,7 @@ The patient mobile app (React Native + Expo, expo-router), in Arabic and English
 - `app.test.tsx`: tests for the patient app (sign-up, verification code, login, logout, booking with the four dropdowns (auto-picked single options, a fully booked day, a time someone else took), My Visit (stage-to-step mapping, people ahead, the 30-second refresh, the lab step of a completed visit, the return trip to the doctor, no visits), the assistant placeholder, test results (open, share, deleted at logout, refused downloads), past visits and their summaries (not ready yet, switching visits, cancelled visits), and Arabic/English translations). Mocks `expo-sharing`, the safe-area insets and expo-router (including `useFocusEffect`); My Visit tests answer requests by path.
 - `components/`: UI pieces several screens share (see its README).
 - `assets/`: app icons and splash image.
-- `app/_layout.tsx`: the root layout (a stack navigator) around every screen, re-rendering when the language changes.
+- `app/_layout.tsx`: the root layout (a stack navigator) around every screen, re-rendering when the language changes; it turns on the demo clock (`lib/demo-clock.ts`) before anything else.
 - `app/index.tsx`: redirects to `/(tabs)/book` when logged in or `/(auth)/login` when logged out.
 - `eas.json`: internal Android preview APK profile.
 - KAN-38 adds the Inbox tab. `app.test.tsx` covers authenticated loading, unread/read state, failed-read retries, older pages, live refresh and stale-page rejection, Arabic text, navigation and expired sessions. KAN-61 adds optional generic native push.

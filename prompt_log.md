@@ -1,3 +1,107 @@
+## 2026-12-01 22:58 +0200 · NourElghaly
+Changes: 2026-12-01 23:05, 2026-12-01 23:05
+
+> [REDACTED]
+>
+> can you add this open router api key as a fall back if the loacal model does not produce a response, push all changes afterward
+
+## 2026-12-01 22:08 +0200 · NourElghaly
+Changes: none
+
+> is the ai intentionally done such that it does not send the context of the previous message for the admin chatbot?
+
+## 2026-12-01 22:05 +0200 · NourElghaly
+Changes: 2026-12-01 22:05
+
+> i checked in the patient from the dashboard of the receptionist but still in the patient it does not show that
+>
+> [screenshot: the patient app's My Visit at 10:00 shows Dr. Demo Doctor, Dec 2, 2026 at 11:00 AM, Internal Medicine Clinic 1, still on step 1 "Booked"]
+
+## 2026-12-01 22:01 +0200 · NourElghaly
+Changes: none
+
+> i can not login anymore
+
+## 2026-12-01 21:53 +0200 · NourElghaly
+Changes: 2026-12-01 21:56, 2026-12-01 21:57
+
+> hello claude the files are not uplaoded correctly here from the lab and radiology departments. and also the updates of the visit do not show in the pateints app unless we log out and log in again. we need to add refresh to the patients app. fix them
+>
+> [screenshot: the lab worklist, In progress tab; a blood test for Demo Patient with "OS_Ch4-5_Reading (2).pdf" (1.6 MB, PDF) ready to send; after "Send to doctor" a red toast says "Something went wrong on our side. Try again in a moment."; the list shows waits like "waiting 4,254 h 35 min, over an hour"]
+
+## 2026-12-01 21:24 +0200 · NourElghaly
+Changes: 2026-12-01 21:36
+
+> can you run it
+
+## 2026-12-01 21:08 +0200 · NourElghaly
+Changes: 2026-12-01 21:20
+
+> can you make a feature to set the time and the date as i want to create a demo video where time matters
+
+## 2026-12-01 21:05 +0200 · NourElghaly
+Changes: none
+
+> run the app on the emulator
+
+## 2026-12-01 21:04 +0200 · NourElghaly
+Changes: none
+
+> what is the main test accounts we have list them
+
+## 2026-12-01 21:00 +0200 · NourElghaly
+Changes: 2026-12-01 21:01
+
+> could you hide knowledge base tab from the admin
+
+## 2026-12-01 20:56 +0200 · NourElghaly
+Changes: none
+
+> why is that could you fix it
+>
+> [screenshot: the admin assistant answers "how many from internal medicine" with "The knowledge base does not provide information on the number of patients or staff in Internal Medicine. Use the patient_counts tool for aggregate patient-profile counts." citing "Internal Medicine: Conditions Treated" and "Choosing the Right Department"]
+
+## 2026-12-01 20:50 +0200 · NourElghaly
+Changes: none
+
+> keeping everything the same, re-wirte or add a testing protion focusion on white-box, black box, and ad hoc testing (you can just give me a section to copy paste) talking about the automated github tests as whitebox testing, and for black box testing we went over everything single functional requirment (divided them) and just checked if they match the functional requirment. and for ai we just did ad hoc testing becuase they are non-determinisitc but we are able to test the endpoints
+
+## 2026-12-01 20:29 +0200 · NourElghaly
+Changes: 2026-12-01 23:05
+
+> the admin should be able to fetch data about the doctors and maybe for example number of patients, but details about the patients themselves should not be given to the admin chatbot. however obviously the patients should be able to get access to the data about themselves
+
+## 2026-12-01 20:26 +0200 · NourElghaly
+Changes: none
+
+> so the ai does't have access to any data about dr? what are the tools doee the ai have
+>
+> [screenshot: the admin assistant answers "tell me all ortho docs" with general Orthopedics knowledge and says to refer to live-data tools; after "tell me all drs there" it says it does not have that information]
+
+## 2026-12-01 20:17 +0200 · NourElghaly
+Changes: 2026-12-01 20:22
+
+> its not loging in
+
+## 2026-12-01 20:15 +0200 · NourElghaly
+Changes: none
+
+> what i wrong with auth
+>
+> [screenshot: Docker Compose reports `Container wasla-auth-1 Error response from daemon: No such container: 9499a16afc54_wasla-auth-1` while recreating the backend]
+
+## 2026-12-01 20:03 +0200 · NourElghaly
+Changes: none
+
+> the start.sh keeps showing me this
+>
+> [screenshot: `./start.sh` reports that the backend did not build or start and points to `/tmp/wasla-start-build.log`]
+
+## 2026-12-01 18:15 +0200 · NourElghaly
+Changes: 2026-12-01 23:05
+
+> i want you to create soooooo much dummy data, like thousands of varrying data, for all fields so that testing becomes easier
+
 ## 2026-12-01 18:13 +0200 · NourElghaly
 Changes: none
 

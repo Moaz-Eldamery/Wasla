@@ -23,6 +23,8 @@ services:
   auth:
     environment:
       NODE_ENV: production
+      # The demo clock never runs in production.
+      DEMO_CLOCK_OFFSET_MS: ""
     labels:
       - traefik.http.routers.auth-api.rule=Host(`${DOMAIN:?Set DOMAIN in the VM .env}`) && PathPrefix(`/api/auth`)
       - traefik.http.routers.auth-api.entrypoints=websecure
@@ -35,6 +37,8 @@ services:
   core:
     environment:
       NODE_ENV: production
+      # The demo clock never runs in production.
+      DEMO_CLOCK_OFFSET_MS: ""
     labels:
       - traefik.http.middlewares.api-prefix.stripprefix.prefixes=/api
       - traefik.http.routers.core-api.rule=Host(`${DOMAIN:?Set DOMAIN in the VM .env}`) && PathPrefix(`/api`)

@@ -111,17 +111,43 @@ _MEDICAL = [
 
 
 _MENTIONS_PATIENT = re.compile(r"\bpatients?\b|مريض|مريضة|مرضى", _FLAGS)
+_NAMED_PATIENT_DATA = re.compile(
+    r"\b(?i:patient)\s+[A-Z][A-Za-z'-]*(?:\s+[A-Z][A-Za-z'-]*)?"
+    r".{0,30}\b(?:appointments?|visits?|results?|records?)\b"
+)
+
+_PATIENT_SELF_LOOKUP = [
+    re.compile(pattern, _FLAGS)
+    for pattern in (
+        r"\bmy\s+(?:next\s+|upcoming\s+|recent\s+|released\s+|current\s+)?"
+        r"(?:appointments?|visits?|results?|visit summaries?|queue|turn)\b",
+        r"\b(?:ahead of|before) me\b",
+        r"مواعيدي|ميعادي|زيارتي|زياراتي|نتائجي|ملخصات? زياراتي|دوري|أمامي|قدامي",
+    )
+]
 
 
-def screen_question(question: str) -> RefusalReason | None:
+def screen_question(
+    question: str,
+    audience: Literal["ADMIN", "PATIENT"] = "ADMIN",
+) -> RefusalReason | None:
     """Return why the question must be refused, or None if it may go on to retrieval.
 
     A question that mentions a patient and carries an identifier (phone, email, ID, name)
     is about a specific person, so it is refused. Other identifiers are only redacted.
     """
-    if _MENTIONS_PATIENT.search(question) and redact_direct_identifiers(question) != question:
+    self_lookup = audience == "PATIENT" and any(
+        pattern.search(question) for pattern in _PATIENT_SELF_LOOKUP
+    )
+    if (
+        _MENTIONS_PATIENT.search(question)
+        and redact_direct_identifiers(question) != question
+        and not self_lookup
+    ):
         return "PATIENT_DATA"
-    if any(pattern.search(question) for pattern in _PATIENT_DATA):
+    if _NAMED_PATIENT_DATA.search(question):
+        return "PATIENT_DATA"
+    if any(pattern.search(question) for pattern in _PATIENT_DATA) and not self_lookup:
         return "PATIENT_DATA"
     if any(pattern.search(question) for pattern in _MEDICAL):
         return "MEDICAL"

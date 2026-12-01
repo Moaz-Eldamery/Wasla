@@ -10,6 +10,10 @@
 #   ./start.sh --phone    the patient app on your own phone (Expo Go, scan the QR)
 #   ./start.sh --no-ai    skip the local AI models (the AI features say they are
 #                         unavailable; everything else works)
+#   ./start.sh --clock "2026-12-02 10:00"
+#                         demo clock for recording a demo: everything runs as if it
+#                         were that Cairo date and time, with the demo data reloaded
+#                         around it (see ./dev.sh --help); --clock now goes back
 #
 # Safe to run again and again. It checks what's needed (Docker, Node, pnpm),
 # fills in .env, gets the free local AI models (Ollama), builds and starts the
@@ -22,13 +26,20 @@ cd "$(dirname "$0")"
 
 SKIP_AI=0
 APP=--web
-for arg in "$@"; do
+CLOCK_ARGS=()
+while [ $# -gt 0 ]; do
+  arg=$1
   case "$arg" in
     --no-ai) SKIP_AI=1 ;;
     --ios|--android|--phone|--web) APP=$arg ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    --clock=*) CLOCK_ARGS=(--clock "${arg#--clock=}") ;;
+    --clock)
+      [ $# -ge 2 ] || { echo '--clock needs a Cairo date and time, e.g. --clock "2026-12-02 10:00" (or --clock now)' >&2; exit 1; }
+      CLOCK_ARGS=(--clock "$2"); shift ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)" >&2; exit 1 ;;
   esac
+  shift
 done
 
 step() { printf '\n==> %s\n' "$*"; }
@@ -196,7 +207,16 @@ done
 note "Backend is up on http://localhost:$(env_value GATEWAY_PORT | grep . || echo 8080)."
 
 step "Loading the demo hospital (skipped if it's already there)"
-if docker compose --profile demo run --rm seed >/dev/null 2>&1; then note "Demo data added."; else note "The database already has data; left as is."; fi
+if [ ${#CLOCK_ARGS[@]} -gt 0 ]; then
+  note "Demo clock: ./dev.sh reloads the demo data around the chosen time next."
+elif seed_output=$(docker compose --profile demo run --build --rm seed 2>&1); then
+  note "Demo data added."
+elif grep -q 'This database already has accounts or departments' <<<"$seed_output"; then
+  note "The database already has data; left as is."
+else
+  printf '%s\n' "$seed_output" >&2
+  fail "The demo data couldn't be loaded. The error is shown above."
+fi
 
 if [ "$AI_READY" = 1 ]; then
   step "Preparing the AI features"
@@ -231,4 +251,4 @@ case "$APP" in
 esac
 (wait_for 300 curl -sf -o /dev/null http://localhost:5173/ && open_url http://localhost:5173/) &
 
-exec ./dev.sh "$APP"
+exec ./dev.sh "$APP" ${CLOCK_ARGS[@]+"${CLOCK_ARGS[@]}"}

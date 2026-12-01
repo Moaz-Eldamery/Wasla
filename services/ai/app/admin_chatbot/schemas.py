@@ -37,7 +37,7 @@ class ToolSpec(BaseModel):
 
 
 class ToolResult(BaseModel):
-    """What a tool returned when the core ran it. Never patient data."""
+    """Role-scoped data returned by the core, with no direct patient identifiers."""
 
     model_config = ConfigDict(extra="forbid")
 

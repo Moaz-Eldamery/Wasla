@@ -9,7 +9,7 @@ from typing import Protocol
 import psycopg
 
 from app.admin_chatbot.embeddings import DEFAULT_MINIMUM_RELEVANCE
-from app.admin_chatbot.live_intent import looks_like_live_data
+from app.admin_chatbot.live_intent import direct_tool_call, looks_like_live_data
 from app.admin_chatbot.retrieval import (
     KnowledgeBaseMatch,
     QueryEmbeddingProvider,
@@ -99,7 +99,7 @@ class ChatbotService:
         tool_results: list[ToolResult] | None = None,
     ) -> ChatbotAnswer | StatisticsQueryAnswer | ToolCallsAnswer:
         language = detect_language(question)
-        refusal = screen_question(question)
+        refusal = screen_question(question, audience)
         if refusal is not None:
             return self._refused(language, refusal)
         safe_question = redact_direct_identifiers(question)
@@ -128,6 +128,20 @@ class ChatbotService:
             query = self.statistics_intent.choose(safe_question, language, today, departments or [])
             if query is not None:
                 return StatisticsQueryAnswer(language=language, query=query)
+
+        if live is not None and tool_results is None:
+            direct = direct_tool_call(
+                safe_question,
+                {tool.name for tool in tools},
+                [(department.name.en, department.name.ar) for department in departments or []],
+                language,
+            )
+            if direct is not None:
+                name, arguments = direct
+                return ToolCallsAnswer(
+                    language=language,
+                    calls=[ToolCall(name=name, arguments=arguments)],
+                )
 
         with self.connection_factory(self.database_url, connect_timeout=5) as connection:
             matches = search_knowledge_base(

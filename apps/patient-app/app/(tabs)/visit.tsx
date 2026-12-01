@@ -100,9 +100,16 @@ export default function VisitScreen() {
     [showError],
   );
 
+  // The visits that were checked in or with the doctor at the last load. A
+  // visit that joins them (the desk just checked it in) is shown at once, even
+  // if another visit was picked; one the patient picks later is left alone.
+  const knownActiveIds = useRef<Set<string> | null>(null);
+
+  // isPullRefresh shows the pull spinner; silent (live updates, the safety
+  // net) changes the screen without any spinner.
   const loadVisits = useCallback(
-    async (preferredId: string | null, isPullRefresh = false) => {
-      setErrorMessage(null);
+    async (preferredId: string | null, isPullRefresh = false, silent = false) => {
+      if (!silent) setErrorMessage(null);
       if (isPullRefresh) setRefreshing(true);
       try {
         const [upcoming, past] = await Promise.all([
@@ -128,15 +135,22 @@ export default function VisitScreen() {
         const list = [...unfinished, ...upcoming];
         setVisits(list);
 
+        const isActiveVisit = (a: Appointment) =>
+          a.status === 'CHECKED_IN' || a.status === 'IN_CONSULTATION';
+        const known = knownActiveIds.current;
+        const justActive = known ? list.find((a) => isActiveVisit(a) && !known.has(a.id)) : undefined;
+        knownActiveIds.current = new Set(list.filter(isActiveVisit).map((a) => a.id));
+
         const preferred =
+          justActive ??
           list.find((a) => a.id === preferredId) ??
-          list.find((a) => a.status === 'CHECKED_IN' || a.status === 'IN_CONSULTATION') ??
+          list.find(isActiveVisit) ??
           list[0] ??
           null;
 
         setSelectedId(preferred?.id ?? null);
         if (preferred) {
-          await loadDetails(preferred.id, { silent: isPullRefresh });
+          await loadDetails(preferred.id, { silent: isPullRefresh || silent });
         } else {
           latestDetailsRequest.current = null;
           setDetails(null);
@@ -163,21 +177,24 @@ export default function VisitScreen() {
 
   const shownDetails = details && details.appointmentId === selectedId ? details : null;
   const isActive = shownDetails ? isActiveStage(shownDetails.journey.stage) : false;
+  const isFinished = shownDetails?.journey.stage === 'DONE';
 
-  // While the patient is in the hospital and this screen is open, keep it
-  // current: changes arrive live (KAN-27), and coming back after a dropped
-  // connection reloads too. A slow refresh stays as a safety net.
+  // While this screen is open, keep it current: changes arrive live (KAN-27),
+  // including a check-in at the desk while the visit is still "Booked", and
+  // coming back after a dropped connection reloads too. The visit list is
+  // reloaded with the details, so a status change or a visit booked by
+  // reception shows up. A slow refresh stays as a safety net.
   useFocusEffect(
     useCallback(() => {
-      if (!isActive || !selectedId) return undefined;
-      const reload = () => void loadDetails(selectedId, { silent: true });
+      if (!selectedId || isFinished) return undefined;
+      const reload = () => void loadVisits(selectedIdRef.current, false, true);
       const close = connectLive({ onChange: reload, onReconnect: reload });
       const timer = setInterval(reload, VISIT_REFRESH_MS);
       return () => {
         clearInterval(timer);
         close();
       };
-    }, [isActive, selectedId, loadDetails]),
+    }, [isFinished, selectedId, loadVisits]),
   );
 
   const selectedVisit = visits.find((v) => v.id === selectedId) ?? null;

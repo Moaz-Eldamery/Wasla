@@ -63,7 +63,7 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 ├── start.sh                     one command for anyone: checks the tools, completes .env, gets the local AI
 │                                models, starts everything, loads demo data and AI data, opens both apps
 │                                (patient app in the browser, iPhone simulator, Android emulator or phone)
-├── dev.sh                       one command to run the backend (Docker), the website and the patient app; rebuilds a backend service when its code changes (docker compose watch)
+├── dev.sh                       one command to run the backend (Docker), the website and the patient app; rebuilds a backend service when its code changes (docker compose watch); `--clock` runs everything at a chosen demo time (business.md, "Demo clock")
 ├── package.json                 pnpm workspace root: lint, test, build, mock, db:migrate, db:seed scripts
 ├── .nvmrc                       Node version for everyone and CI (24 LTS)
 ├── pnpm-workspace.yaml          which folders are JS/TS workspaces; which deps may run install scripts
@@ -85,7 +85,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │
 ├── database/                    everything about the database
 │   ├── init.sh                  runs once on first Postgres start: databases,
-│   │                            schemas, DB users
+│   │                            schemas, DB users; `--reset-clinical` recreates only an empty
+│   │                            wasla_clinical (used by `./dev.sh --clock`)
 │   ├── Dockerfile               image for the one-off `migrate` and `seed` services in docker-compose.yml
 │   ├── ha-primary.sh, ha-replication.sh, ha-standby.sh   optional physical standby provisioning/fencing
 │   ├── ha-state.sh, ha-gateway.sh, ha-core.sh           optional HA routing and worker selection
@@ -132,9 +133,9 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │   └── src/
     │       ├── modules/         appointments/  queue-checkin/  clinical-care/
     │       │                    patient-journey/  notifications/  admin-reporting/
-    │       │                    hospital-tools/ (live read-only hospital data for the AI:
-    │       │                    tools.ts, hospital-tools.service.ts, the assistant that runs
-    │       │                    them for the chatbot and patient assistant, and POST /mcp)
+    │       │                    hospital-tools/ (role-scoped, read-only hospital data for the AI:
+    │       │                    common doctor data, admin aggregates and authenticated patient-self
+    │       │                    tools; the shared assistant, plus admin-only POST /mcp)
     │       │                    appointments: also schedule.controller.ts, schedule.service.ts,
     │       │                    slot-locks.ts (transactional slot locks, KAN-25),
     │       │                    appointment-changes.service.ts (patient cancel/reschedule, KAN-25),
@@ -214,6 +215,8 @@ MinIO (result files) and monitoring (Uptime Kuma) have no folder: they are entri
 - **Middlewares on every route:** `cors` (first; answers browser preflights and allows only the origins in `CORS_ORIGINS`, by default the patient app on Expo web at localhost:8081/8082), `strip-identity` (drops any `X-User-*` header the client sends), `rate-limit` (per IP) and `body-limit` (11 MB).
 - **Startup order:** the core doesn't wait for the AI service, because it has to work without it. `minio-init` creates the private results bucket once and exits.
 - **Images:** each image builds from the repo root with the service's own `Dockerfile`, so the auth and core images can use the pnpm workspace lockfile.
+
+**Demo clock (business.md):** one file per program replaces the global `Date` with one moved by `DEMO_CLOCK_OFFSET_MS` (set in `.env` by `./dev.sh --clock`), imported first in each entry point: `services/core/src/shared/demo-clock.ts` (with its spec), `services/auth/src/demo-clock.ts`, `apps/hospital-dashboard/src/demo-clock.ts` (`VITE_DEMO_CLOCK_OFFSET_MS`) and `apps/patient-app/lib/demo-clock.ts` (`EXPO_PUBLIC_DEMO_CLOCK_OFFSET_MS`). The services can't share code, so the small function is repeated. The seed applies the same offset in `seed.mts`.
 
 ## Folder READMEs
 Each folder we write code in has a `README.md` that says what the folder is for, its rules, and what each file in it does.

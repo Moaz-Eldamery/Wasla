@@ -104,8 +104,11 @@ describe.skipIf(!enabled)(
         data: {
           clinicId: f.clinic.id,
           doctorId: f.doctor.id,
-          startsAt: new Date(Date.now() + 3_600_000 + i * 900_000),
-          endsAt: new Date(Date.now() + 4_500_000 + i * 900_000),
+          // Soon, so the slot is still on today's Cairo day (check-in and
+          // walk-ins only work then) unless the run starts in the last
+          // minutes before midnight.
+          startsAt: new Date(Date.now() + 60_000 + i * 60_000),
+          endsAt: new Date(Date.now() + 120_000 + i * 60_000),
         },
       });
     const book = async (f: Fixture, i = 0) => {

@@ -6,10 +6,13 @@ through `app.privacy.redact_direct_identifiers` first: nothing that identifies a
 ever sent. Requests and responses are never logged.
 
 `LLM_PROVIDER` picks the model: `anthropic` (Claude, the default) or `ollama` (a free local
-model, for testing without API credits; see services/ai/README.md).
+model, for testing without API credits; see services/ai/README.md). With `ollama`, setting
+`OPENROUTER_API_KEY` adds a fallback: when the local model fails, times out or gives no usable
+structured answer, the same request goes to `OPENROUTER_MODEL` through OpenRouter.
 """
 
 import json
+import logging
 import os
 import time
 import urllib.error
@@ -24,7 +27,19 @@ TIMEOUT_SECONDS = 20.0
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "anthropic")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://host.docker.internal:11434").rstrip("/")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "qwen3:8b")
-OLLAMA_TIMEOUT_SECONDS = 120.0
+
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
+OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "anthropic/claude-haiku-5.5")
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_TIMEOUT_SECONDS = 30.0
+
+# With a fallback, give up on the local model sooner, so the fallback still answers within
+# the core's AI timeout (AI_TIMEOUT_MS).
+OLLAMA_TIMEOUT_SECONDS = float(
+    os.getenv("OLLAMA_TIMEOUT_SECONDS") or (30 if OPENROUTER_API_KEY else 120)
+)
+
+logger = logging.getLogger(__name__)
 
 
 class LLMClient(Protocol):
@@ -123,13 +138,114 @@ class OllamaClient:
         return answer
 
 
+class OpenRouterClient:
+    """A hosted model through OpenRouter's OpenAI-compatible API, with a forced tool call.
+    Used as the local model's fallback. Asks OpenRouter to route only to providers that
+    don't keep or train on the data."""
+
+    def __init__(
+        self,
+        api_key: str = OPENROUTER_API_KEY,
+        model: str = OPENROUTER_MODEL,
+        post: Any | None = None,
+    ) -> None:
+        self.api_key = api_key
+        self.model = model
+        self.post = post or _post_openrouter
+
+    def call_tool(
+        self,
+        *,
+        system: str,
+        tool: dict[str, Any],
+        content: str,
+        max_tokens: int,
+    ) -> dict[str, Any]:
+        reply = self.post(
+            self.api_key,
+            {
+                "model": self.model,
+                "max_tokens": max_tokens,
+                "temperature": 0,
+                "provider": {"data_collection": "deny"},
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": content},
+                ],
+                "tools": [
+                    {
+                        "type": "function",
+                        "function": {
+                            "name": tool["name"],
+                            "description": tool.get("description", ""),
+                            "parameters": tool["input_schema"],
+                        },
+                    }
+                ],
+                "tool_choice": {"type": "function", "function": {"name": tool["name"]}},
+            },
+        )
+        try:
+            message = reply["choices"][0]["message"]
+            calls = message.get("tool_calls") or []
+            call = next(c for c in calls if c["function"]["name"] == tool["name"])
+            answer = json.loads(call["function"]["arguments"])
+        except (KeyError, IndexError, TypeError, StopIteration, json.JSONDecodeError) as error:
+            raise ValueError("OpenRouter did not return the required structured answer") from error
+        if not isinstance(answer, dict):
+            raise ValueError("OpenRouter did not return the required structured answer")
+        return answer
+
+
+class FallbackLLMClient:
+    """Tries the primary model; if it fails or gives no usable answer, asks the fallback."""
+
+    def __init__(self, primary: LLMClient, fallback: LLMClient) -> None:
+        self.primary = primary
+        self.fallback = fallback
+
+    def call_tool(
+        self,
+        *,
+        system: str,
+        tool: dict[str, Any],
+        content: str,
+        max_tokens: int,
+    ) -> dict[str, Any]:
+        request = {"system": system, "tool": tool, "content": content, "max_tokens": max_tokens}
+        try:
+            return self.primary.call_tool(**request)
+        except Exception as error:  # noqa: BLE001 - any failure means: try the fallback
+            # Only the kind of failure is logged, never the request or the answer.
+            logger.warning(
+                "%s gave no usable answer (%s); using the fallback model",
+                type(self.primary).__name__,
+                type(error).__name__,
+            )
+            return self.fallback.call_tool(**request)
+
+
 def make_llm(client: Any | None = None, model: str | None = None) -> LLMClient:
     """The configured model. Tests that pass a fake Anthropic client always get Claude."""
     if client is not None or LLM_PROVIDER == "anthropic":
         return ClaudeClient(client, model or MODEL)
     if LLM_PROVIDER == "ollama":
+        if OPENROUTER_API_KEY:
+            return FallbackLLMClient(OllamaClient(), OpenRouterClient())
         return OllamaClient()
     raise RuntimeError(f"Unknown LLM_PROVIDER: {LLM_PROVIDER}")
+
+
+def _post_openrouter(api_key: str, body: dict[str, Any]) -> dict[str, Any]:
+    """POST one request to OpenRouter. No retry: it is already the fallback."""
+    request = urllib.request.Request(
+        OPENROUTER_URL,
+        data=json.dumps(body).encode(),
+        headers={"content-type": "application/json", "authorization": f"Bearer {api_key}"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=OPENROUTER_TIMEOUT_SECONDS) as response:  # noqa: S310
+        return json.loads(response.read())
 
 
 def _post_json(url: str, body: dict[str, Any]) -> dict[str, Any]:

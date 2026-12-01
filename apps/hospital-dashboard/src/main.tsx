@@ -1,3 +1,4 @@
+import './demo-clock.ts'
 import '@fontsource-variable/readex-pro'
 import './index.css'
 import './translations/i18n.ts'

@@ -47,6 +47,8 @@ services:
       DATABASE_URL: postgresql://wasla_auth:${AUTH_DB_PASSWORD:?}@postgres:5432/wasla_clinical?schema=auth
       # Expo serves the patient app on 8081, or 8082 when 8081 is taken.
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://localhost:8082}
+      # Demo clock (./dev.sh --clock): moves this service's time. Empty = real time.
+      DEMO_CLOCK_OFFSET_MS: ${DEMO_CLOCK_OFFSET_MS:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -103,6 +105,8 @@ services:
       DATABASE_URL: postgresql://wasla_core:${CORE_DB_PASSWORD:?}@postgres:5432/wasla_clinical?schema=core
       # Expo serves the patient app on 8081, or 8082 when 8081 is taken.
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://localhost:8082}
+      # Demo clock (./dev.sh --clock): moves this service's time. Empty = real time.
+      DEMO_CLOCK_OFFSET_MS: ${DEMO_CLOCK_OFFSET_MS:-}
       MINIO_ENDPOINT: http://minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?}
       MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?}
@@ -162,6 +166,9 @@ services:
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3:8b}
       OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-bge-m3}
+      # Optional fallback for the local model (services/ai/README.md): empty = none.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-anthropic/claude-haiku-5.5}
     extra_hosts:
       - host.docker.internal:host-gateway
     depends_on:
@@ -232,7 +239,7 @@ services:
     networks: [ai]
     restart: "no"
 
-  # Fake demo data (KAN-13), on request only: docker compose run --rm seed
+  # Fake demo data (KAN-13), on request only: docker compose run --build --rm seed
   # Extra arguments go to the script, e.g. `--past-visits 10000`. It refuses a
   # database that already has data; start over with docker compose down -v.
   seed:
@@ -242,8 +249,17 @@ services:
     entrypoint: ["node", "database/clinical/seed.mts"]
     environment:
       MIGRATOR_DATABASE_URL: postgresql://wasla_migrator:${MIGRATOR_DB_PASSWORD:?}@postgres:5432/wasla_clinical
+      # Demo result PDFs go into the private results bucket.
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ROOT_USER:?}
+      MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD:?}
+      MINIO_RESULTS_BUCKET: ${MINIO_RESULTS_BUCKET:?}
+      # Demo clock: build the demo hospital around the chosen time.
+      DEMO_CLOCK_OFFSET_MS: ${DEMO_CLOCK_OFFSET_MS:-}
     depends_on:
       migrate:
+        condition: service_completed_successfully
+      minio-init:
         condition: service_completed_successfully
     networks: [data]
     profiles: [demo]

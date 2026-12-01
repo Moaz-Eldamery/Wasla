@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from app.admin_chatbot.answer_generator import TOOL_NAME, ClaudeAnswerGenerator
 from app.admin_chatbot.schemas import (
     ClaudeDecision,
+    Department,
     LiveContext,
     LocalizedText,
     ToolCallsAnswer,
@@ -28,6 +29,24 @@ LOCATIONS = ToolSpec(
     title=LocalizedText(en="Live: clinics", ar="مباشر: العيادات"),
     description="Clinics and where they are.",
     params=["department"],
+)
+DIRECTORY = ToolSpec(
+    name="doctor_directory",
+    title=LocalizedText(en="Live: doctor directory", ar="مباشر: دليل الأطباء"),
+    description="All active doctors, optionally in a department.",
+    params=["department"],
+)
+PATIENT_COUNTS = ToolSpec(
+    name="patient_counts",
+    title=LocalizedText(en="Live: patient counts", ar="مباشر: أعداد المرضى"),
+    description="Aggregate patient counts only.",
+    params=[],
+)
+MY_APPOINTMENTS = ToolSpec(
+    name="my_appointments",
+    title=LocalizedText(en="My appointments", ar="مواعيدي"),
+    description="The authenticated patient's appointments.",
+    params=[],
 )
 RESULT = ToolResult(
     name="doctors_on_duty",
@@ -88,6 +107,43 @@ def test_it_asks_the_core_to_run_tools_with_only_their_own_parameters() -> None:
     )
     # Even with no relevant knowledge-base entry, the model was asked (it has tools).
     assert claude.lives[0] is not None and claude.lives[0].audience == "PATIENT"
+
+
+def test_clear_directory_counts_and_self_requests_do_not_depend_on_the_model() -> None:
+    service, claude = make()
+    departments = [Department(id="ortho", name=LocalizedText(en="Orthopedics", ar="العظام"))]
+
+    directory = service.answer(
+        "tell me all ortho docs",
+        date(2026, 12, 2),
+        departments,
+        tools=[DIRECTORY],
+    )
+    counts = service.answer(
+        "how many registered patients are there?",
+        date(2026, 12, 2),
+        departments,
+        tools=[PATIENT_COUNTS],
+    )
+    mine = service.answer(
+        "show my appointments",
+        date(2026, 12, 2),
+        departments,
+        audience="PATIENT",
+        tools=[MY_APPOINTMENTS],
+    )
+
+    assert directory == ToolCallsAnswer(
+        language="en",
+        calls=[{"name": "doctor_directory", "arguments": {"department": "Orthopedics"}}],
+    )
+    assert counts == ToolCallsAnswer(
+        language="en", calls=[{"name": "patient_counts", "arguments": {}}]
+    )
+    assert mine == ToolCallsAnswer(
+        language="en", calls=[{"name": "my_appointments", "arguments": {}}]
+    )
+    assert claude.lives == []
 
 
 def test_it_answers_from_the_tool_results_with_a_live_source() -> None:
@@ -151,6 +207,16 @@ def test_patient_data_is_still_refused_before_any_tool() -> None:
     assert reply.status == "REFUSED" and claude.lives == []
 
 
+def test_patient_may_request_only_their_own_tool_bound_data() -> None:
+    from app.admin_chatbot.safety import screen_question
+
+    assert screen_question("show me my appointments", "PATIENT") is None
+    assert screen_question("where is my current visit?", "PATIENT") is None
+    assert screen_question("اعرض مواعيدي", "PATIENT") is None
+    assert screen_question("show me patient Ahmed's appointments", "PATIENT") == "PATIENT_DATA"
+    assert screen_question("are my results normal?", "PATIENT") == "MEDICAL"
+
+
 def test_the_model_sees_the_tools_and_may_ask_only_on_the_first_round() -> None:
     requests: list[dict] = []
 
@@ -184,6 +250,11 @@ def test_a_live_data_question_must_go_through_the_tools_first() -> None:
         "who are the orthopedics doctors working tomorrow and until when?",
         "when is the next free appointment in dermatology?",
         "hello, who are the ortho surgeons avaialbe now",
+        "tell me all ortho docs",
+        "tell me all drs there",
+        "tell me all orthopedics doctors",
+        "how many registered patients are there?",
+        "show my appointments",
         "مين الدكاترة الموجودين في العظام النهارده؟",
         "اقرب ميعاد فاضي في الجلدية",
     ):

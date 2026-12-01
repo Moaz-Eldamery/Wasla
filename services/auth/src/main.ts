@@ -1,3 +1,4 @@
+import './demo-clock.js';
 import { NestFactory } from '@nestjs/core';
 import { AppModule, GLOBAL_PREFIX } from './app.module.js';
 

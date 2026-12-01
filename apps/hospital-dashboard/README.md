@@ -21,7 +21,8 @@ The site calls `/api/...` on its own origin, and the dev server forwards those c
 - `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json`: TypeScript 6 settings for the app code and for the Vite config. TypeScript 7 can't run `openapi-typescript`.
 - `.oxlintrc.json`: lint rules.
 - `public/favicon.svg`: the browser tab icon.
-- `src/main.tsx`: loads the font, the styles and the translations, then mounts the app.
+- `src/main.tsx`: turns on the demo clock, loads the font, the styles and the translations, then mounts the app.
+- `src/demo-clock.ts`: the demo clock (business.md). With `VITE_DEMO_CLOCK_OFFSET_MS` set (by `./dev.sh --clock`), the website's `Date` is moved by the same offset as the backend.
 - `src/Providers.tsx`: theme, the style cache for left-to-right or right-to-left, the TanStack Query client and the session, around the whole app.
 - `src/App.tsx`: the routes. `/login`, `/reception` and `/reception/schedule` (receptionists), `/doctor` (doctors), `/lab` (lab and radiology staff), `/admin/...` (admins: statistics, assistant, staff, departments and clinics, audit log; `/admin` opens statistics), and `/`, which sends staff to their first role's screen. Staff who open another role's page by URL see "not allowed".
 - `src/LoginPage.tsx`: staff login with work email and password (`POST /auth/staff/login`, which only accepts staff accounts). The blue panel shows `src/assets/login-doctor.webp`, blurred under a blue wash. Test: `LoginPage.test.tsx`.

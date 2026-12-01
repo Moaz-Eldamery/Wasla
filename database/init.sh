@@ -3,7 +3,19 @@
 # /docker-entrypoint-initdb.d by docker-compose.yml). Creates the databases,
 # the auth + core schemas and one DB user per service. The access rules are in
 # schema.md. To run it again, delete the volume: docker compose down -v
+#
+#   init.sh --reset-clinical   drops and recreates only wasla_clinical (empty,
+#                              same schemas and grants), for `./dev.sh --clock`.
+#                              The AI database and the users are kept. Run it
+#                              inside the postgres container; then migrate and
+#                              seed again.
 set -euo pipefail
+
+MODE=${1:-init}
+case "$MODE" in
+  init|--reset-clinical) ;;
+  *) echo "Unknown option: $MODE" >&2; exit 1 ;;
+esac
 
 : "${MIGRATOR_DB_PASSWORD:?MIGRATOR_DB_PASSWORD is not set}"
 : "${AUTH_DB_PASSWORD:?AUTH_DB_PASSWORD is not set}"
@@ -11,7 +23,7 @@ set -euo pipefail
 : "${AI_DB_PASSWORD:?AI_DB_PASSWORD is not set}"
 
 run_sql() {
-  psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" \
+  psql -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" \
     -v migrator_pw="$MIGRATOR_DB_PASSWORD" \
     -v auth_pw="$AUTH_DB_PASSWORD" \
     -v core_pw="$CORE_DB_PASSWORD" \
@@ -19,28 +31,18 @@ run_sql() {
     "$@"
 }
 
-# Users and databases.
-run_sql --dbname postgres <<'SQL'
--- Runs the Prisma migrations for wasla_clinical and owns its tables.
--- No service connects as this user at runtime.
-CREATE ROLE wasla_migrator LOGIN CREATEDB PASSWORD :'migrator_pw';
-CREATE ROLE wasla_auth LOGIN PASSWORD :'auth_pw';
-CREATE ROLE wasla_core LOGIN PASSWORD :'core_pw';
-CREATE ROLE wasla_ai LOGIN PASSWORD :'ai_pw';
-
+# wasla_clinical: the database (everyone else shut out) ...
+create_clinical_database() {
+  run_sql --dbname postgres <<'SQL'
 CREATE DATABASE wasla_clinical OWNER wasla_migrator;
-CREATE DATABASE wasla_ai OWNER wasla_ai;
-
--- Nobody connects to a database they weren't given.
-REVOKE ALL ON DATABASE postgres FROM PUBLIC;
 REVOKE ALL ON DATABASE wasla_clinical FROM PUBLIC;
-REVOKE ALL ON DATABASE wasla_ai FROM PUBLIC;
 GRANT CONNECT ON DATABASE wasla_clinical TO wasla_auth, wasla_core;
--- wasla_ai owns wasla_ai, so it can connect; nobody else can.
 SQL
+}
 
-# wasla_clinical: the auth and core schemas.
-run_sql --dbname wasla_clinical <<'SQL'
+# ... and its auth and core schemas.
+create_clinical_schemas() {
+  run_sql --dbname wasla_clinical <<'SQL'
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 
 CREATE SCHEMA auth AUTHORIZATION wasla_migrator;
@@ -64,6 +66,35 @@ ALTER DEFAULT PRIVILEGES FOR ROLE wasla_migrator IN SCHEMA core
 ALTER DEFAULT PRIVILEGES FOR ROLE wasla_migrator IN SCHEMA core
   GRANT USAGE, SELECT ON SEQUENCES TO wasla_core;
 SQL
+}
+
+if [ "$MODE" = --reset-clinical ]; then
+  # FORCE ends the services' open connections; they reconnect by themselves.
+  run_sql --dbname postgres -c 'DROP DATABASE IF EXISTS wasla_clinical WITH (FORCE)'
+  create_clinical_database
+  create_clinical_schemas
+  exit 0
+fi
+
+# Users and the AI database.
+run_sql --dbname postgres <<'SQL'
+-- Runs the Prisma migrations for wasla_clinical and owns its tables.
+-- No service connects as this user at runtime.
+CREATE ROLE wasla_migrator LOGIN CREATEDB PASSWORD :'migrator_pw';
+CREATE ROLE wasla_auth LOGIN PASSWORD :'auth_pw';
+CREATE ROLE wasla_core LOGIN PASSWORD :'core_pw';
+CREATE ROLE wasla_ai LOGIN PASSWORD :'ai_pw';
+
+CREATE DATABASE wasla_ai OWNER wasla_ai;
+
+-- Nobody connects to a database they weren't given.
+REVOKE ALL ON DATABASE postgres FROM PUBLIC;
+REVOKE ALL ON DATABASE wasla_ai FROM PUBLIC;
+-- wasla_ai owns wasla_ai, so it can connect; nobody else can.
+SQL
+
+create_clinical_database
+create_clinical_schemas
 
 # wasla_ai: the AI service's user owns the database; Prisma migrations run as
 # wasla_migrator with narrowly scoped access provisioned below.

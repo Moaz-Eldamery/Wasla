@@ -216,7 +216,8 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
       expect(await screen.findByText(en.push.disable)).toBeTruthy(); expect(mockEnablePush).toHaveBeenCalledWith('en');
       await fireEvent.press(screen.getByText(en.push.disable));
       expect(await screen.findByText(en.push.enable)).toBeTruthy(); expect(screen.getByText('You have no notifications yet.')).toBeTruthy();
-    });
+      // Several screen round trips: CI's slower runners went past Jest's default 5 s twice.
+    }, 15_000);
     it('explains denied permission and permits retry', async () => {
       mockEnablePush.mockResolvedValueOnce('permission').mockResolvedValueOnce('enabled');
       routeFetch({ 'GET /auth/me/push-device': { enabled: false }, 'GET /me/notifications': { items: [], nextCursor: null, unreadCount: 0 } });
@@ -774,6 +775,71 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
       // Finished: the tests step is skipped when there were none
       expect(states('DONE', false)).toEqual(['done', 'done', 'done', 'skipped', 'done']);
       expect(states('DONE', true)).toEqual(['done', 'done', 'done', 'done', 'done']);
+    });
+
+    it('hears the check-in at the desk live while the visit is still booked', async () => {
+      const routes: Record<string, unknown> = {
+        'GET /me/appointments?when=upcoming': [appointmentWith(appointmentId, 'BOOKED', '2026-11-12T09:00:00Z')],
+        'GET /me/appointments?when=past': [],
+        [`GET /appointments/${appointmentId}/journey`]: journeyAt(appointmentId, 'BOOKED', 'Come at your time'),
+        'GET /me/results': [],
+      };
+      routeFetch(routes);
+
+      await render(<VisitScreen />);
+      expect(await screen.findByTestId('visit-step-booked-current')).toBeTruthy();
+      // Listening already, before the patient is checked in.
+      expect(mockLiveHandlers.size).toBe(1);
+
+      routes['GET /me/appointments?when=upcoming'] = [appointmentWith(appointmentId, 'CHECKED_IN', '2026-11-12T09:00:00Z')];
+      routes[`GET /appointments/${appointmentId}/journey`] = journeyAt(
+        appointmentId,
+        'CHECKED_IN',
+        'Wait at the clinic waiting area until the doctor calls you',
+      );
+      routes[`GET /appointments/${appointmentId}/queue-position`] = {
+        appointmentId,
+        status: 'CHECKED_IN',
+        peopleAhead: 2,
+        estimatedWaitMinutes: 24,
+      };
+      await act(async () => {
+        liveSend({ type: 'appointment.changed', appointmentId });
+      });
+      await waitFor(() => expect(screen.getByTestId('visit-step-checkedIn-current')).toBeTruthy());
+      expect(screen.getByTestId('people-ahead-count').props.children).toBe(2);
+      expect(screen.queryByTestId('visit-details-loading')).toBeNull();
+    });
+
+    it('switches to the visit the desk just checked in, even if another visit was shown', async () => {
+      const laterId = '99999999-9999-9999-9999-999999999999';
+      const routes: Record<string, unknown> = {
+        'GET /me/appointments?when=upcoming': [
+          appointmentWith(appointmentId, 'BOOKED', '2026-11-12T09:00:00Z', 'Dr. First'),
+          appointmentWith(laterId, 'BOOKED', '2026-11-12T11:45:00Z', 'Dr. Second'),
+        ],
+        'GET /me/appointments?when=past': [],
+        [`GET /appointments/${appointmentId}/journey`]: journeyAt(appointmentId, 'BOOKED', 'Come at your time'),
+        [`GET /appointments/${laterId}/journey`]: journeyAt(laterId, 'CHECKED_IN', 'Wait at the clinic waiting area until the doctor calls you'),
+        [`GET /appointments/${laterId}/queue-position`]: { appointmentId: laterId, status: 'CHECKED_IN', peopleAhead: 1, estimatedWaitMinutes: 12 },
+        'GET /me/results': [],
+      };
+      routeFetch(routes);
+
+      await render(<VisitScreen />);
+      expect((await screen.findByTestId('visit-doctor')).props.children).toBe('Dr. First');
+
+      // Reception checks in the later visit, not the one on screen.
+      routes['GET /me/appointments?when=upcoming'] = [
+        appointmentWith(appointmentId, 'BOOKED', '2026-11-12T09:00:00Z', 'Dr. First'),
+        appointmentWith(laterId, 'CHECKED_IN', '2026-11-12T11:45:00Z', 'Dr. Second'),
+      ];
+      await act(async () => {
+        liveSend({ type: 'appointment.changed', appointmentId: laterId });
+      });
+      await waitFor(() => expect(screen.getByTestId('visit-doctor').props.children).toBe('Dr. Second'));
+      expect(await screen.findByTestId('visit-step-checkedIn-current')).toBeTruthy();
+      expect(screen.getByTestId('people-ahead-count').props.children).toBe(1);
     });
 
     it('says when staff moved the visit because the doctor is away, and why (KAN-54)', async () => {
@@ -1425,6 +1491,29 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
         answerFirst(jsonResponse(summaryFor(visitB, 'Summary B')));
       });
       expect(screen.getByTestId('visit-summary-text').props.children).toBe('Summary A again');
+    });
+
+    it('shows a result the doctor releases while Results is open, without logging out', async () => {
+      const routes: Record<string, unknown> = {
+        'GET /me/results': [pendingResult],
+        'GET /me/appointments?when=past': [visitA],
+        [`GET /appointments/${visitA.id}/summary`]: summaryFor(visitA, 'Drink plenty of water.'),
+      };
+      routeFetch(routes);
+
+      await render(<ResultsScreen />);
+      expect(await screen.findByText('Waiting for review')).toBeTruthy();
+      expect(mockLiveHandlers.size).toBe(1);
+
+      routes['GET /me/results'] = [
+        { ...pendingResult, status: 'RELEASED', releasedAt: '2026-11-06T12:00:00Z', file: releasedResult.file },
+      ];
+      await act(async () => {
+        liveSend({ type: 'test.changed', testId: pendingResult.testId });
+      });
+      await waitFor(() => expect(screen.getByText('Released')).toBeTruthy());
+      expect(screen.queryByText('Waiting for review')).toBeNull();
+      expect(screen.getByTestId(`download-result-${pendingResult.testId}`)).toBeTruthy();
     });
 
     it('lists every past visit and only asks for a summary of a completed one', async () => {

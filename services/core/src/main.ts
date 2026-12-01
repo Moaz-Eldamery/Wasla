@@ -1,3 +1,4 @@
+import './shared/demo-clock.js';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 
