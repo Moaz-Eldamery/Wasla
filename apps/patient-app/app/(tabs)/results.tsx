@@ -1,6 +1,7 @@
 import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   ActivityIndicator,
   Pressable,
@@ -35,6 +36,8 @@ import {
 
 export default function ResultsScreen() {
   const { t } = useTranslation();
+  const params = useLocalSearchParams<{ testId?: string }>();
+  const routeTestId = typeof params.testId === 'string' ? params.testId : null;
   const lang = getAppLanguage();
   const rtl = isRtlLanguage(lang);
   const insets = useSafeAreaInsets();
@@ -53,6 +56,8 @@ export default function ResultsScreen() {
     Record<string, DownloadedResultFile>
   >({});
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const selectedVisitIdRef = useRef<string | null>(null);
+  selectedVisitIdRef.current = selectedVisitId;
 
   const handleApiError = useCallback((err: unknown) => {
     if (err instanceof ApiClientError) {
@@ -107,7 +112,11 @@ export default function ResultsScreen() {
   );
 
   const loadAll = useCallback(
-    async (currentVisitId: string | null, isPullRefresh = false) => {
+    async (
+      currentVisitId: string | null,
+      isPullRefresh = false,
+      preferredTestId: string | null = null,
+    ) => {
       setErrorMessage(null);
       if (isPullRefresh) {
         setRefreshing(true);
@@ -124,8 +133,11 @@ export default function ResultsScreen() {
 
         setPastVisits(pastAppointments);
 
+        const testVisitId = preferredTestId
+          ? myResults.find((result) => result.testId === preferredTestId)?.appointmentId
+          : null;
         const preferredVisit =
-          pastAppointments.find((a) => a.id === currentVisitId) ??
+          pastAppointments.find((a) => a.id === (testVisitId ?? currentVisitId)) ??
           pastAppointments.find((a) => a.status === 'COMPLETED') ??
           pastAppointments[0] ??
           null;
@@ -140,9 +152,11 @@ export default function ResultsScreen() {
     [handleApiError, selectVisit],
   );
 
-  useEffect(() => {
-    void loadAll(null, false);
-  }, [loadAll]);
+  useFocusEffect(
+    useCallback(() => {
+      void loadAll(selectedVisitIdRef.current, false, routeTestId);
+    }, [loadAll, routeTestId]),
+  );
 
   const handleSelectVisit = async (visitId: string) => {
     setErrorMessage(null);
@@ -222,14 +236,19 @@ export default function ResultsScreen() {
       <ScreenHeader title={t('results.screenTitle')} />
 
       {errorMessage ? (
-        <View style={styles.errorBox} testID="results-error">
+        <View
+          style={styles.errorBox}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          testID="results-error"
+        >
           <Text style={[styles.errorText, rtl && styles.textRtl]}>{errorMessage}</Text>
         </View>
       ) : null}
 
       {/* Section 1: Test Results */}
       <View style={styles.sectionCard}>
-        <Text style={[styles.sectionTitle, rtl && styles.textRtl]}>
+        <Text style={[styles.sectionTitle, rtl && styles.textRtl]} accessibilityRole="header">
           {t('results.testResultsSectionTitle')}
         </Text>
 
@@ -241,7 +260,9 @@ export default function ResultsScreen() {
           </Text>
         ) : (
           <View style={styles.listContainer}>
-            {results.map((item) => {
+            {[...results]
+              .sort((a, b) => Number(b.testId === routeTestId) - Number(a.testId === routeTestId))
+              .map((item) => {
               const isReleased = item.status === 'RELEASED';
               const isDownloading = downloadingTestId === item.testId;
               const downloaded = downloadedFiles[item.testId];
@@ -251,7 +272,10 @@ export default function ResultsScreen() {
                 <View
                   key={item.testId}
                   testID={`result-card-${item.testId}`}
-                  style={styles.resultCard}
+                  style={[
+                    styles.resultCard,
+                    item.testId === routeTestId && styles.highlightedResult,
+                  ]}
                 >
                   <View style={[styles.resultHeader, rtl ? styles.rowReverse : styles.row]}>
                     <Text style={[styles.testName, rtl && styles.textRtl]}>
@@ -262,6 +286,12 @@ export default function ResultsScreen() {
                         styles.badge,
                         isReleased ? styles.badgeReleased : styles.badgeWaiting,
                       ]}
+                      accessible
+                      accessibilityLabel={
+                        isReleased
+                          ? t('results.releasedBadge')
+                          : t('results.waitingForReviewBadge')
+                      }
                       testID={`result-status-${item.testId}`}
                     >
                       <Text
@@ -307,6 +337,10 @@ export default function ResultsScreen() {
                       <View style={[styles.fileActions, rtl ? styles.rowReverse : styles.row]}>
                         <Pressable
                           accessibilityRole="button"
+                          accessibilityLabel={t('results.openNamedResult', {
+                            testName: item.testName,
+                            })}
+                          accessibilityState={{ disabled: isDownloading }}
                           testID={`download-result-${item.testId}`}
                           disabled={isDownloading}
                           onPress={() => void handleOpenResult(item)}
@@ -322,6 +356,10 @@ export default function ResultsScreen() {
                         </Pressable>
                         <Pressable
                           accessibilityRole="button"
+                          accessibilityLabel={t('results.shareNamedResult', {
+                            testName: item.testName,
+                          })}
+                          accessibilityState={{ disabled: isDownloading }}
                           testID={`share-result-${item.testId}`}
                           disabled={isDownloading}
                           onPress={() => void handleShareResult(item)}
@@ -366,7 +404,7 @@ export default function ResultsScreen() {
 
       {/* Section 2: Past visits and their summaries */}
       <View style={styles.sectionCard}>
-        <Text style={[styles.sectionTitle, rtl && styles.textRtl]}>
+        <Text style={[styles.sectionTitle, rtl && styles.textRtl]} accessibilityRole="header">
           {t('results.pastVisitsSectionTitle')}
         </Text>
 
@@ -460,6 +498,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   shareButton: {
+    minHeight: 48,
     justifyContent: 'center',
     paddingVertical: 10,
     paddingHorizontal: 14,
@@ -521,9 +560,14 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     backgroundColor: '#F8FAFC',
   },
+  highlightedResult: {
+    borderWidth: 2,
+    borderColor: '#0B5CAB',
+  },
   resultHeader: {
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
     marginBottom: 6,
     gap: 8,
   },
@@ -567,6 +611,7 @@ const styles = StyleSheet.create({
   downloadButton: {
     backgroundColor: '#0B5CAB',
     borderRadius: 8,
+    minHeight: 48,
     paddingVertical: 10,
     paddingHorizontal: 14,
     alignItems: 'center',
@@ -589,6 +634,7 @@ const styles = StyleSheet.create({
   visitHeader: {
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
     marginBottom: 10,
   },

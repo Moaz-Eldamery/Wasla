@@ -184,7 +184,7 @@ export class AbsencesService {
   async reassign(caller: Caller, appointmentId: string, input: ReassignDto, now: Date = new Date()): Promise<AppointmentView> {
     const booking = await this.prisma.appointment.findUnique({
       where: { id: appointmentId },
-      select: { status: true, slotId: true, slot: { select: { clinicId: true, doctorId: true, startsAt: true, clinic: { select: { departmentId: true } } } } },
+      select: { patientId: true, status: true, slotId: true, slot: { select: { clinicId: true, doctorId: true, startsAt: true, clinic: { select: { departmentId: true } } } } },
     });
     if (!booking || !(await this.isAssigned(caller.id, booking.slot.clinicId))) {
       throw await this.denied(caller, 'appointment.reassign', 'appointment', appointmentId);

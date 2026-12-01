@@ -2346,6 +2346,10 @@ export interface components {
         };
         /** @enum {string} */
         AppointmentStatus: "BOOKED" | "CHECKED_IN" | "IN_CONSULTATION" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+        RescheduleAppointmentRequest: {
+            /** Format: uuid */
+            slotId: string;
+        };
         /** @description No medical details. Receptionists see exactly this. */
         Appointment: {
             /** Format: uuid */

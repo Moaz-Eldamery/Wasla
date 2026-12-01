@@ -5,7 +5,6 @@ import { AuditService } from '../audit.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { OtpService, type SentCode } from '../authentication/otp.service.js';
 import { hashPassword } from '../authentication/password.js';
-import type { SessionUser } from '../authentication/session.service.js';
 import { PrismaService } from '../prisma.service.js';
 
 /** A patient registered at the desk, as the contract shows it (`WalkInPatient`). */

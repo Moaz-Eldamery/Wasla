@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiClientError, registerPatient } from '../../lib/api';
 import {
   getAppLanguage,
@@ -20,6 +21,7 @@ import {
 
 export default function SignUpScreen() {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const lang = getAppLanguage();
   const rtl = isRtlLanguage(lang);
@@ -61,7 +63,10 @@ export default function SignUpScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[
+        styles.container,
+        { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 },
+      ]}
       keyboardShouldPersistTaps="handled"
     >
       <View style={[styles.topBar, rtl ? styles.rowReverse : styles.row]}>
@@ -77,11 +82,18 @@ export default function SignUpScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={[styles.title, rtl && styles.textRtl]}>{t('auth.signUpTitle')}</Text>
+        <Text style={[styles.title, rtl && styles.textRtl]} accessibilityRole="header">
+          {t('auth.signUpTitle')}
+        </Text>
         <Text style={[styles.subtitle, rtl && styles.textRtl]}>{t('auth.signUpSubtitle')}</Text>
 
         {errorMessage ? (
-          <View style={styles.errorBox} testID="signup-error">
+          <View
+            style={styles.errorBox}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            testID="signup-error"
+          >
             <Text style={[styles.errorText, rtl && styles.textRtl]}>{errorMessage}</Text>
           </View>
         ) : null}
@@ -89,6 +101,7 @@ export default function SignUpScreen() {
         <Text style={[styles.label, rtl && styles.textRtl]}>{t('auth.nameLabel')}</Text>
         <TextInput
           testID="signup-name-input"
+          accessibilityLabel={t('auth.nameLabel')}
           value={name}
           onChangeText={setName}
           placeholder={t('auth.namePlaceholder')}
@@ -98,6 +111,7 @@ export default function SignUpScreen() {
         <Text style={[styles.label, rtl && styles.textRtl]}>{t('auth.phoneLabel')}</Text>
         <TextInput
           testID="signup-phone-input"
+          accessibilityLabel={t('auth.phoneLabel')}
           value={phone}
           onChangeText={setPhone}
           placeholder={t('auth.phonePlaceholder')}
@@ -109,6 +123,7 @@ export default function SignUpScreen() {
         <Text style={[styles.label, rtl && styles.textRtl]}>{t('auth.passwordLabel')}</Text>
         <TextInput
           testID="signup-password-input"
+          accessibilityLabel={t('auth.passwordLabel')}
           value={password}
           onChangeText={setPassword}
           placeholder={t('auth.passwordPlaceholder')}
@@ -119,6 +134,7 @@ export default function SignUpScreen() {
 
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ disabled: submitting }}
           testID="signup-submit-button"
           onPress={() => void handleSignUp()}
           disabled={submitting}
@@ -137,6 +153,7 @@ export default function SignUpScreen() {
             accessibilityRole="button"
             testID="go-to-login-button"
             onPress={() => router.replace('/(auth)/login')}
+            style={styles.linkButton}
           >
             <Text style={styles.linkText}>{t('auth.loginLink')}</Text>
           </Pressable>
@@ -164,6 +181,7 @@ const styles = StyleSheet.create({
     writingDirection: 'rtl',
   },
   topBar: {
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 24,
@@ -174,10 +192,16 @@ const styles = StyleSheet.create({
     color: '#0B5CAB',
   },
   langButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
     backgroundColor: '#E3EEF9',
     borderRadius: 8,
+  },
+  linkButton: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   langButtonText: {
     color: '#0B5CAB',
@@ -223,6 +247,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   input: {
+    minHeight: 48,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 8,
@@ -235,6 +260,7 @@ const styles = StyleSheet.create({
   primaryButton: {
     backgroundColor: '#0B5CAB',
     borderRadius: 8,
+    minHeight: 48,
     paddingVertical: 13,
     alignItems: 'center',
     marginTop: 20,

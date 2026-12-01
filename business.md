@@ -35,6 +35,9 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
 
 ## Accounts
 - Patients register with name, phone number and password. The phone is verified with a 6-digit code. SMS is **simulated** in the prototype: the code is shown on screen and never written to logs (KAN-35).
+- Patients can edit their name and optional emergency contact. Emergency-contact name and phone must be set or cleared together; the contact phone is an Egyptian mobile number.
+- Password recovery is requested by phone and gives the same response for registered and unknown numbers. A valid, verified patient number receives a one-time reset code; applying it changes the password and revokes every active session. In the simulated-SMS prototype the response includes a six-digit code, including a decoy for ineligible numbers; a real SMS delivery provider is not configured.
+- Changing a phone requires an authenticated patient session and a code sent to the new number. The stored phone remains unchanged until the code is verified; a number already assigned to any account cannot be claimed.
 - Patients are identified by an internal ID, **not** a National ID.
 - Staff accounts are created by an admin, with a name, the staff member's work email, an optional phone number and one or more roles. Wasla makes a temporary password that the admin sees once, to hand over in person; it is never shown or sent again.
 - Deactivating a staff member logs them out immediately. Reactivating them lets them log in again with the password they had.
@@ -69,6 +72,8 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
 - **Patient cancellation/rescheduling (KAN-25):** allowed only while the appointment is `BOOKED`, until check-in, even when its original time has passed. Cancellation keeps the appointment in history as `CANCELLED` and frees its slot if that slot is otherwise bookable; staff cancellation still permanently closes the slot. Repeating a cancellation returns the existing cancelled appointment without changing its reason.
 - Rescheduling moves the same appointment ID to any available future slot of an active doctor, clinic and department, and releases the old slot in the same transaction. If the target is taken/unavailable or the visit has changed concurrently, the original booking stays intact. Asking for the current slot again returns the existing `BOOKED` appointment. Its original booking time is preserved; the audit log records the move.
 - Cancelling a linked follow-up makes its request pending again. Rescheduling with the same doctor preserves the link; changing doctor makes the original doctor's follow-up pending and can fulfil the oldest pending follow-up with the new doctor. The affected patient and staff screens receive live updates for both the old and new clinics.
+- KAN-29 exposes these existing patient-owned appointment actions in the app; the UI follows the KAN-25 eligibility and slot rules and does not introduce a narrower policy.
+- A durable patient notification is created for booking, cancellation, rescheduling and result release. The inbox is newest first, tracks read state and localizes the saved generic text in Arabic and English. Live updates contain IDs only and cause the app to reload its inbox and unread count.
 - Staff create, block and cancel a doctor's slots. Patients affected by a staff cancellation are told why.
 
 ### Doctor schedules (receptionist, KAN-28)

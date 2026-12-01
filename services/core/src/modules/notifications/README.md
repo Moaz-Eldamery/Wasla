@@ -11,6 +11,7 @@ KAN-61 adds opt-in generic Expo Push and one previous-day 09:00 Cairo reminder p
 Core joins the outbound egress network for provider access. The authoritative inbox works while push is disabled. Native opt-in requires configured Expo project/APNs/FCM credentials; no actual credentials or external sends are used in tests. See the root README for setup.
 
 The in-app inbox and alerts: booking confirmed, appointment cancelled, result ready, your turn is close.
+KAN-45 uses this same durable inbox for newest-first listing, unread counts, first-read state and live refresh; it does not add a competing notification table or type.
 
 **Rule:** Other modules use this one only through its public service.
 

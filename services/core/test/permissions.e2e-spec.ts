@@ -50,7 +50,12 @@ const CORE_ROUTES: readonly RoutePermission[] = [
   // Appointments & schedules
   route('post', '/appointments', ['PATIENT']),
   route('get', '/me/appointments', ['PATIENT']),
+  route('get', '/me/notifications', ['PATIENT']),
+  route('get', '/me/notifications/unread-count', ['PATIENT']),
+  route('patch', '/me/notifications/:notificationId/read', ['PATIENT']),
   route('get', '/appointments/:appointmentId', ['PATIENT', 'RECEPTIONIST', 'DOCTOR']),
+  route('post', '/appointments/:appointmentId/cancel', ['PATIENT']),
+  route('post', '/appointments/:appointmentId/reschedule', ['PATIENT']),
   route('get', '/me/clinics', ['RECEPTIONIST', 'DOCTOR', 'LAB']),
   route('get', '/clinics/:clinicId/appointments', ['RECEPTIONIST']),
   route('get', '/doctors/me/appointments', ['DOCTOR']),

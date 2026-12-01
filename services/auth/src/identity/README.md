@@ -4,7 +4,7 @@ KAN-61: `push-device.controller.ts` and `push-device.service.ts` implement GET/P
 
 Accounts: patient registration, profile and emergency contact, phone change, staff accounts.
 
-**Rule:** Staff routes are for admins only; walk-in registration is for receptionists only. `/auth/*` comes through the gateway without its auth check, so `AdminGuard` and `ReceptionistGuard` check the session and the role themselves (401, then an audited 403) before any validation runs.
+**Rule:** Staff routes are for admins only; walk-in registration is for receptionists only; patient self-service routes validate the session and patient type themselves because `/auth/*` bypasses gateway auth.
 
 ## Files
 

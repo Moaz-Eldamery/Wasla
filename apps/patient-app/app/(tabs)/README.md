@@ -16,6 +16,8 @@ The logged-in screens, shown as the bottom tabs. Each one starts with the shared
 
 Every screen pads its top by the device's safe-area inset (`react-native-safe-area-context`), so content clears the notch and status bar. All of them work in Arabic (RTL) and English.
 
-Still to come: profile (KAN-29).
-
 - `notifications.tsx`: KAN-38 saved bilingual inbox, total unread count, older-page loading, first-read status and links to visit/results/booking screens. Refreshes on focus, pull-to-refresh, inbox live updates, reconnection and every minute; late responses from an earlier refresh/focus are ignored. Read failures retain the unread card and offer retry; double submission is blocked.
+- `profile.tsx`: reads and edits the authenticated patient's name and paired emergency-contact details through the existing `/auth/me/profile` API, changes the phone only after OTP verification, and links to password recovery.
+- `(auth)/forgot-password.tsx`: requests and confirms password reset through the existing purpose-bound recovery API. The simulated-SMS response displays the six-digit code for the prototype; production delivery requires a real SMS provider.
+- `visit.tsx`: patient cancellation and rescheduling use the existing KAN-25 rules and routes. The screen does not narrow eligibility or restrict the destination doctor beyond backend validation.
+- `_layout.tsx` shows the live unread inbox badge and opens the inbox for generic push taps; the profile remains a header-opened, hidden route.

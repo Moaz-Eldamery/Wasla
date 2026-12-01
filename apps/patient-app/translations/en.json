@@ -59,6 +59,13 @@
     "haveAccountPrompt": "Already have an account?",
     "loginLink": "Log in",
     "goToVerifyLink": "Have a verification code?"
+    ,"forgotPasswordLink": "Forgot password?"
+    ,"forgotPasswordTitle": "Reset password"
+    ,"forgotPasswordDescription": "Enter your registered mobile number to request a reset code."
+    ,"requestResetButton": "Request reset code"
+    ,"passwordResetRequested": "If a verified patient account exists, a code will be sent. SMS delivery is not configured in this prototype yet."
+    ,"newPasswordLabel": "New password"
+    ,"resetPasswordButton": "Set new password"
   },
   "booking": {
     "tabTitle": "Book",
@@ -112,7 +119,15 @@
     "waitEstimate": "About {{minutes}} min wait (an estimate, it may change)",
     "whatToDoLabel": "What to do",
     "whereToGoLabel": "Where to go",
-    "moved": "Your visit was moved to this time: {{reason}}"
+    "moved": "Your visit was moved to this time: {{reason}}",
+    "cancelButton": "Cancel appointment",
+    "confirmCancel": "Cancel this future appointment?",
+    "confirmCancelButton": "Confirm cancellation",
+    "keepAppointmentButton": "Keep appointment",
+    "rescheduleButton": "Choose another time",
+    "rescheduleConfirmButton": "Confirm new time",
+    "reschedulePickerLabel": "Available times with the same doctor",
+    "noRescheduleSlots": "No suitable times are available with this doctor and clinic."
   },
   "results": {
     "tabTitle": "Results",
@@ -128,6 +143,8 @@
     "downloadButton": "Open result",
     "downloadedBanner": "Saved {{fileName}} on this phone",
     "shareResultButton": "Share",
+    "openNamedResult": "Open {{testName}} result",
+    "shareNamedResult": "Share {{testName}} result",
     "openFailed": "This phone couldn't open the result file. Try sharing it to another app.",
     "summaryCompletedAtLabel": "Completed",
     "summaryHeading": "Visit Summary",
@@ -138,6 +155,43 @@
     "noSummaryForVisit": "This visit has no summary because it did not take place.",
     "explanationTitle": "Your doctor's explanation",
     "explanationNote": "Approved by your doctor. Not medical advice: ask your doctor what the result means for you."
+  },
+  "profile": {
+    "screenTitle": "Profile",
+    "openProfile": "Profile",
+    "openProfileHint": "View your account details",
+    "nameLabel": "Name",
+    "nameValue": "Name: {{value}}",
+    "phoneLabel": "Mobile number",
+    "phoneValue": "Mobile number: {{value}}",
+    "readOnlyNote": "Profile editing is not currently available in the app."
+    ,"emergencyContactNameLabel": "Emergency contact name"
+    ,"emergencyContactPhoneLabel": "Emergency contact mobile number"
+    ,"saveButton": "Save profile"
+    ,"saved": "Profile updated."
+    ,"changePhoneTitle": "Change mobile number"
+    ,"newPhoneLabel": "New mobile number"
+    ,"sendPhoneCode": "Send verification code"
+    ,"phoneCodeSent": "A code was sent to the new number."
+    ,"verifyPhoneButton": "Verify new number"
+    ,"phoneChanged": "Mobile number updated."
+    ,"forgotPasswordLink": "Forgot password?"
+  },
+  "notifications": {
+    "tabTitle": "Inbox",
+    "tabUnread": "Inbox, {{count}} unread",
+    "countUnavailable": "Unread count unavailable",
+    "screenTitle": "Notifications",
+    "empty": "You have no notifications.",
+    "read": "Read",
+    "unread": "Unread",
+    "countError": "Unread count could not be refreshed.",
+    "types": {
+      "APPOINTMENT_BOOKED": "Appointment booked",
+      "APPOINTMENT_CANCELLED": "Appointment cancelled",
+      "APPOINTMENT_RESCHEDULED": "Appointment rescheduled",
+      "RESULT_READY": "A test result is ready"
+    }
   },
   "assistant": {
     "tabTitle": "Assistant",

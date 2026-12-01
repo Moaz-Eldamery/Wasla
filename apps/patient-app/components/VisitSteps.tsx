@@ -100,6 +100,7 @@ export function VisitSteps({ journey, hasTests, peopleAhead, estimatedWaitMinute
           <View
             key={key}
             testID={`visit-step-${key}`}
+            accessible
             accessibilityLabel={`${index + 1}. ${t(`visit.steps.${key}`)}: ${t(`visit.stepState.${state}`)}`}
             style={[styles.stepRow, rtl ? styles.rowReverse : styles.row]}
           >
@@ -158,7 +159,11 @@ export function VisitSteps({ journey, hasTests, peopleAhead, estimatedWaitMinute
                   ) : null}
 
                   {key === 'checkedIn' && peopleAhead !== null ? (
-                    <View style={styles.queueBox} testID="visit-queue">
+                    <View
+                      style={styles.queueBox}
+                      accessibilityLiveRegion="polite"
+                      testID="visit-queue"
+                    >
                       <Text style={styles.queueNumber} testID="people-ahead-count">
                         {peopleAhead}
                       </Text>

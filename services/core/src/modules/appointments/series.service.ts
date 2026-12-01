@@ -197,7 +197,7 @@ export class SeriesService {
     return this.prisma.$transaction(async (tx) => {
       const upcoming = await tx.appointment.findMany({
         where: { seriesId, status: 'BOOKED', slot: { startsAt: { gt: now } } },
-        select: { id: true },
+        select: { id: true, patientId: true },
       });
       const ids = upcoming.map((a) => a.id);
       await tx.appointment.updateMany({

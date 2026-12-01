@@ -2,8 +2,8 @@ import { ApiError } from '../../shared/api-error.js';
 import type { AuditService } from '../../shared/audit.service.js';
 import type { Caller } from '../../shared/caller.js';
 import type { PrismaService } from '../../shared/prisma.service.js';
-import { ScheduleService } from './schedule.service.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
+import { ScheduleService } from './schedule.service.js';
 
 // 06:00 UTC on 24 Nov 2026 is 08:00 in Cairo (UTC+2 in winter).
 const NOW = new Date('2026-11-24T06:00:00Z');
@@ -40,7 +40,10 @@ function setup() {
       createManyAndReturn: vi.fn(({ data }: { data: unknown[] }) => Promise.resolve(data.map((_, i) => ({ id: `slot-${i}` })))),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
-    appointment: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+    appointment: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      findUniqueOrThrow: vi.fn().mockResolvedValue({ patientId: 'p1' }),
+    },
     followUpRequest: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     referral: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
     $executeRaw: vi.fn().mockResolvedValue(1),
@@ -48,9 +51,13 @@ function setup() {
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
-  const service = new ScheduleService(prisma as unknown as PrismaService, audit as unknown as AuditService,
-    { cancelled: vi.fn() } as unknown as NotificationsService);
-  return { prisma, audit, service };
+  const notifications = { cancelled: vi.fn().mockResolvedValue(undefined) };
+  const service = new ScheduleService(
+    prisma as unknown as PrismaService,
+    audit as unknown as AuditService,
+    notifications as unknown as NotificationsService,
+  );
+  return { prisma, audit, notifications, service };
 }
 
 async function apiError(promise: Promise<unknown>): Promise<ApiError> {
@@ -164,11 +171,12 @@ describe('ScheduleService.block, unblock and cancel', () => {
   });
 
   it('cancels a booked slot and its appointment with the same reason, and frees a linked follow-up', async () => {
-    const { prisma, audit, service } = setup();
+    const { prisma, audit, notifications, service } = setup();
     prisma.slot.findUnique.mockResolvedValue({ ...live, appointments: [{ id: APPT, status: 'BOOKED' }] });
 
     await service.cancel(receptionist, SLOT, 'Doctor is away', NOW);
 
+    expect(notifications.cancelled).toHaveBeenCalledWith(prisma, APPT);
     expect(prisma.appointment.updateMany).toHaveBeenCalledWith({
       where: { id: APPT, status: 'BOOKED' },
       data: { status: 'CANCELLED', cancelledAt: NOW, cancelReason: 'Doctor is away' },

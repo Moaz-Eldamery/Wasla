@@ -3,8 +3,8 @@ import { ApiError } from '../../shared/api-error.js';
 import type { AuditService } from '../../shared/audit.service.js';
 import type { Caller } from '../../shared/caller.js';
 import type { PrismaService } from '../../shared/prisma.service.js';
-import { AppointmentsService } from './appointments.service.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
+import { AppointmentsService } from './appointments.service.js';
 
 const NOW = new Date('2026-11-05T10:00:00Z');
 const LATER = new Date('2026-11-06T10:00:00Z');
@@ -75,18 +75,23 @@ function setup() {
       findUnique: vi.fn(),
       findUniqueOrThrow: vi.fn(),
       findMany: vi.fn(),
+      updateMany: vi.fn(),
     },
     staffClinic: { findUnique: vi.fn() },
     outboxEvent: { create: vi.fn().mockResolvedValue({}) },
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
+  const notifications = {
+    confirmed: vi.fn().mockResolvedValue(undefined),
+    queueChanged: vi.fn().mockResolvedValue(undefined),
+  };
   const service = new AppointmentsService(
     prisma as unknown as PrismaService,
     audit as unknown as AuditService,
-    { confirmed: vi.fn(), queueChanged: vi.fn() } as unknown as NotificationsService,
+    notifications as unknown as NotificationsService,
   );
-  return { prisma, audit, service };
+  return { prisma, audit, notifications, service };
 }
 
 async function apiErrorCode(promise: Promise<unknown>): Promise<string> {
@@ -97,7 +102,7 @@ async function apiErrorCode(promise: Promise<unknown>): Promise<string> {
 
 describe('AppointmentsService.book', () => {
   it('books a free slot and audits it in the same transaction', async () => {
-    const { prisma, audit, service } = setup();
+    const { prisma, audit, notifications, service } = setup();
     prisma.slot.findUnique.mockResolvedValue(openSlot());
     prisma.appointment.create.mockResolvedValue(appointmentRow(alice.id));
 
@@ -111,6 +116,10 @@ describe('AppointmentsService.book', () => {
     expect(audit.record).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'appointment.book', outcome: 'SUCCESS' }),
       prisma,
+    );
+    expect(notifications.confirmed).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ id: APPT }),
     );
   });
 

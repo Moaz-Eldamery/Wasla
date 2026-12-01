@@ -1,7 +1,6 @@
 import type { AuditService } from '../audit.service.js';
 import type { OtpService } from '../authentication/otp.service.js';
 import { verifyPassword } from '../authentication/password.js';
-import type { SessionUser } from '../authentication/session.service.js';
 import type { PrismaService } from '../prisma.service.js';
 import { IdentityService } from './identity.service.js';
 
@@ -18,6 +17,7 @@ function setup(existing: object | null) {
   const prisma = {
     account: {
       findUnique: vi.fn().mockResolvedValue(existing),
+      findFirst: vi.fn().mockResolvedValue(existing),
       create: vi.fn().mockResolvedValue(saved),
       createMany: vi.fn().mockResolvedValue({ count: 1 }),
       findUniqueOrThrow: vi.fn().mockResolvedValue(saved),
@@ -29,6 +29,7 @@ function setup(existing: object | null) {
     send: vi
       .fn()
       .mockResolvedValue({ expiresAt: new Date(), simulatedCode: '123456' }),
+    verify: vi.fn(),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
   const service = new IdentityService(

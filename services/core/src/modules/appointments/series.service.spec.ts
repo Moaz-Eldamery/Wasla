@@ -118,13 +118,16 @@ describe('SeriesService.book (KAN-60)', () => {
 describe('SeriesService.cancel (KAN-60)', () => {
   it('cancels the upcoming booked visits with the reason, and frees what was linked to them', async () => {
     const { prisma, notifications, service } = setup();
-    prisma.appointment.findMany.mockResolvedValue([{ id: 'a2' }, { id: 'a3' }]);
+    prisma.appointment.findMany.mockResolvedValue([
+      { id: 'a2', patientId: 'p1' },
+      { id: 'a3', patientId: 'p1' },
+    ]);
 
     await service.cancel(receptionist, SERIES, { reason: 'Treatment finished early' }, NOW);
 
     expect(prisma.appointment.findMany).toHaveBeenCalledWith({
       where: { seriesId: SERIES, status: 'BOOKED', slot: { startsAt: { gt: NOW } } },
-      select: { id: true },
+      select: { id: true, patientId: true },
     });
     expect(prisma.appointment.updateMany).toHaveBeenCalledWith({
       where: { id: { in: ['a2', 'a3'] }, status: 'BOOKED' },

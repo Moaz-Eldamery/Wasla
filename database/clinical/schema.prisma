@@ -71,8 +71,8 @@ model Account {
   createdAt             DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime    @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  sessions Session[]
-  otpCodes OtpCode[]
+  sessions      Session[]
+  otpCodes      OtpCode[]
 
   staffClinics         StaffClinic[]
   slotsAsDoctor        Slot[]
@@ -151,6 +151,7 @@ model OtpCode {
   account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
 
   @@index([accountId, purpose, createdAt])
+  @@index([purpose, targetPhone, createdAt])
   @@map("otp_codes")
   @@schema("auth")
 }
@@ -193,6 +194,16 @@ enum AppointmentStatus {
   COMPLETED
   CANCELLED
   NO_SHOW
+
+  @@schema("core")
+}
+
+enum NotificationKind {
+  BOOKING_CONFIRMED
+  APPOINTMENT_CANCELLED
+  RESULT_READY
+  TURN_CLOSE
+  APPOINTMENT_REMINDER
 
   @@schema("core")
 }
@@ -439,6 +450,32 @@ model TestOrder {
   @@schema("core")
 }
 
+model Notification {
+  id               String           @id @default(uuid()) @db.Uuid
+  patientId        String           @map("patient_id") @db.Uuid
+  appointmentId    String           @map("appointment_id") @db.Uuid
+  testId           String?          @map("test_id") @db.Uuid
+  kind             NotificationKind
+  titleAr          String           @map("title_ar")
+  titleEn          String           @map("title_en")
+  bodyAr           String           @map("body_ar")
+  bodyEn           String           @map("body_en")
+  dedupeKey        String?          @unique @map("dedupe_key")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  readAt           DateTime?        @map("read_at") @db.Timestamptz(3)
+  reminderStartsAt DateTime?        @map("reminder_starts_at") @db.Timestamptz(3)
+
+  patient     Account        @relation(fields: [patientId], references: [id])
+  appointment Appointment    @relation(fields: [appointmentId], references: [id])
+  test        TestOrder?     @relation(fields: [testId], references: [id], onDelete: Restrict)
+  deliveries  PushDelivery[]
+
+  @@index([patientId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([appointmentId, reminderStartsAt])
+  @@map("notifications")
+  @@schema("core")
+}
+
 model TestResultFile {
   id           String   @id @default(uuid()) @db.Uuid
   testOrderId  String   @unique @map("test_order_id") @db.Uuid
@@ -492,42 +529,6 @@ model JourneyStage {
   location   JourneyLocation
 
   @@map("journey_stages")
-  @@schema("core")
-}
-
-enum NotificationKind {
-  BOOKING_CONFIRMED
-  APPOINTMENT_CANCELLED
-  RESULT_READY
-  TURN_CLOSE
-  APPOINTMENT_REMINDER
-
-  @@schema("core")
-}
-
-model Notification {
-  id               String           @id @default(uuid()) @db.Uuid
-  patientId        String           @map("patient_id") @db.Uuid
-  appointmentId    String           @map("appointment_id") @db.Uuid
-  testId           String?          @map("test_id") @db.Uuid
-  kind             NotificationKind
-  titleAr          String           @map("title_ar")
-  titleEn          String           @map("title_en")
-  bodyAr           String           @map("body_ar")
-  bodyEn           String           @map("body_en")
-  dedupeKey        String?          @unique @map("dedupe_key")
-  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
-  readAt           DateTime?        @map("read_at") @db.Timestamptz(3)
-  reminderStartsAt DateTime?        @map("reminder_starts_at") @db.Timestamptz(3)
-
-  patient     Account        @relation(fields: [patientId], references: [id])
-  appointment Appointment    @relation(fields: [appointmentId], references: [id])
-  test        TestOrder?     @relation(fields: [testId], references: [id], onDelete: Restrict)
-  deliveries  PushDelivery[]
-
-  @@index([patientId, createdAt(sort: Desc), id(sort: Desc)])
-  @@index([appointmentId, reminderStartsAt])
-  @@map("notifications")
   @@schema("core")
 }
 

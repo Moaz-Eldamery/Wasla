@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ApiClientError,
   getPendingVerification,
@@ -25,6 +26,7 @@ import {
 
 export default function VerifyCodeScreen() {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const lang = getAppLanguage();
   const rtl = isRtlLanguage(lang);
@@ -95,7 +97,10 @@ export default function VerifyCodeScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[
+        styles.container,
+        { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 },
+      ]}
       keyboardShouldPersistTaps="handled"
     >
       <View style={[styles.topBar, rtl ? styles.rowReverse : styles.row]}>
@@ -111,7 +116,9 @@ export default function VerifyCodeScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={[styles.title, rtl && styles.textRtl]}>{t('auth.verifyTitle')}</Text>
+        <Text style={[styles.title, rtl && styles.textRtl]} accessibilityRole="header">
+          {t('auth.verifyTitle')}
+        </Text>
         <Text style={[styles.subtitle, rtl && styles.textRtl]}>{t('auth.verifySubtitle')}</Text>
 
         {simulatedCode ? (
@@ -123,13 +130,23 @@ export default function VerifyCodeScreen() {
         ) : null}
 
         {errorMessage ? (
-          <View style={styles.errorBox} testID="verify-error">
+          <View
+            style={styles.errorBox}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            testID="verify-error"
+          >
             <Text style={[styles.errorText, rtl && styles.textRtl]}>{errorMessage}</Text>
           </View>
         ) : null}
 
         {infoMessage ? (
-          <View style={styles.infoBox} testID="verify-info">
+          <View
+            style={styles.infoBox}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            testID="verify-info"
+          >
             <Text style={[styles.infoText, rtl && styles.textRtl]}>{infoMessage}</Text>
           </View>
         ) : null}
@@ -137,6 +154,7 @@ export default function VerifyCodeScreen() {
         <Text style={[styles.label, rtl && styles.textRtl]}>{t('auth.phoneLabel')}</Text>
         <TextInput
           testID="verify-phone-input"
+          accessibilityLabel={t('auth.phoneLabel')}
           value={phone}
           onChangeText={setPhone}
           placeholder={t('auth.phonePlaceholder')}
@@ -148,6 +166,7 @@ export default function VerifyCodeScreen() {
         <Text style={[styles.label, rtl && styles.textRtl]}>{t('auth.codeLabel')}</Text>
         <TextInput
           testID="verify-code-input"
+          accessibilityLabel={t('auth.codeLabel')}
           value={code}
           onChangeText={setCode}
           placeholder={t('auth.codePlaceholder')}
@@ -158,6 +177,7 @@ export default function VerifyCodeScreen() {
 
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ disabled: submitting }}
           testID="verify-submit-button"
           onPress={() => void handleVerify()}
           disabled={submitting}
@@ -172,6 +192,7 @@ export default function VerifyCodeScreen() {
 
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ disabled: resending }}
           testID="resend-code-button"
           onPress={() => void handleResend()}
           disabled={resending}
@@ -211,6 +232,7 @@ const styles = StyleSheet.create({
     writingDirection: 'rtl',
   },
   topBar: {
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 24,
@@ -221,6 +243,8 @@ const styles = StyleSheet.create({
     color: '#0B5CAB',
   },
   langButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
     backgroundColor: '#E3EEF9',
@@ -295,6 +319,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   input: {
+    minHeight: 48,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 8,
@@ -307,6 +332,7 @@ const styles = StyleSheet.create({
   primaryButton: {
     backgroundColor: '#0B5CAB',
     borderRadius: 8,
+    minHeight: 48,
     paddingVertical: 13,
     alignItems: 'center',
     marginTop: 20,
@@ -314,6 +340,7 @@ const styles = StyleSheet.create({
   secondaryButton: {
     backgroundColor: '#E3EEF9',
     borderRadius: 8,
+    minHeight: 48,
     paddingVertical: 12,
     alignItems: 'center',
     marginTop: 12,
@@ -333,6 +360,7 @@ const styles = StyleSheet.create({
   },
   backLink: {
     alignItems: 'center',
+    minHeight: 44,
     marginTop: 16,
   },
   linkText: {

@@ -59,6 +59,13 @@
     "haveAccountPrompt": "لديك حساب بالفعل؟",
     "loginLink": "تسجيل الدخول",
     "goToVerifyLink": "لديك كود تأكيد؟"
+    ,"forgotPasswordLink": "هل نسيت كلمة المرور؟"
+    ,"forgotPasswordTitle": "إعادة تعيين كلمة المرور"
+    ,"forgotPasswordDescription": "أدخل رقم هاتفك المسجل لطلب كود إعادة التعيين."
+    ,"requestResetButton": "طلب كود إعادة التعيين"
+    ,"passwordResetRequested": "إذا كان هناك حساب مريض مؤكد، فسيتم إرسال كود. خدمة الرسائل القصيرة غير مهيأة في هذا النموذج الأولي."
+    ,"newPasswordLabel": "كلمة المرور الجديدة"
+    ,"resetPasswordButton": "تعيين كلمة مرور جديدة"
   },
   "booking": {
     "tabTitle": "الحجز",
@@ -112,7 +119,15 @@
     "waitEstimate": "الانتظار حوالي {{minutes}} دقيقة (تقدير، وقد يتغير)",
     "whatToDoLabel": "ماذا تفعل",
     "whereToGoLabel": "إلى أين تتجه",
-    "moved": "تم نقل زيارتك إلى هذا الموعد: {{reason}}"
+    "moved": "تم نقل زيارتك إلى هذا الموعد: {{reason}}",
+    "cancelButton": "إلغاء الموعد",
+    "confirmCancel": "هل تريد إلغاء هذا الموعد القادم؟",
+    "confirmCancelButton": "تأكيد الإلغاء",
+    "keepAppointmentButton": "الاحتفاظ بالموعد",
+    "rescheduleButton": "اختيار موعد آخر",
+    "rescheduleConfirmButton": "تأكيد الموعد الجديد",
+    "reschedulePickerLabel": "المواعيد المتاحة مع الطبيب نفسه",
+    "noRescheduleSlots": "لا توجد مواعيد مناسبة متاحة مع هذا الطبيب والعيادة."
   },
   "results": {
     "tabTitle": "النتائج",
@@ -128,6 +143,8 @@
     "downloadButton": "فتح النتيجة",
     "downloadedBanner": "تم حفظ {{fileName}} على هذا الهاتف",
     "shareResultButton": "مشاركة",
+    "openNamedResult": "فتح نتيجة {{testName}}",
+    "shareNamedResult": "مشاركة نتيجة {{testName}}",
     "openFailed": "تعذّر فتح ملف النتيجة على هذا الهاتف. جرّب مشاركته مع تطبيق آخر.",
     "summaryCompletedAtLabel": "تاريخ الانتهاء",
     "summaryHeading": "ملخص الزيارة",
@@ -138,6 +155,43 @@
     "noSummaryForVisit": "لا يوجد ملخص لهذه الزيارة لأنها لم تتم.",
     "explanationTitle": "شرح طبيبك",
     "explanationNote": "وافق عليه طبيبك. ليس نصيحة طبية: اسأل طبيبك عمّا تعنيه النتيجة بالنسبة لك."
+  },
+  "profile": {
+    "screenTitle": "الملف الشخصي",
+    "openProfile": "الملف الشخصي",
+    "openProfileHint": "عرض بيانات حسابك",
+    "nameLabel": "الاسم",
+    "nameValue": "الاسم: {{value}}",
+    "phoneLabel": "رقم الهاتف المحمول",
+    "phoneValue": "رقم الهاتف المحمول: {{value}}",
+    "readOnlyNote": "لا يتوفر تعديل الملف الشخصي في التطبيق حالياً.",
+    "emergencyContactNameLabel": "اسم جهة الاتصال للطوارئ",
+    "emergencyContactPhoneLabel": "رقم هاتف جهة الاتصال للطوارئ",
+    "saveButton": "حفظ الملف الشخصي",
+    "saved": "تم تحديث الملف الشخصي.",
+    "changePhoneTitle": "تغيير رقم الهاتف المحمول",
+    "newPhoneLabel": "رقم الهاتف المحمول الجديد",
+    "sendPhoneCode": "إرسال كود التأكيد",
+    "phoneCodeSent": "تم إرسال كود إلى الرقم الجديد.",
+    "verifyPhoneButton": "تأكيد الرقم الجديد",
+    "phoneChanged": "تم تحديث رقم الهاتف المحمول.",
+    "forgotPasswordLink": "هل نسيت كلمة المرور؟"
+  },
+  "notifications": {
+    "tabTitle": "الإشعارات",
+    "tabUnread": "الإشعارات، {{count}} غير مقروء",
+    "countUnavailable": "تعذر تحديث عدد الإشعارات",
+    "screenTitle": "الإشعارات",
+    "empty": "لا توجد إشعارات.",
+    "read": "مقروء",
+    "unread": "غير مقروء",
+    "countError": "تعذر تحديث عدد الإشعارات غير المقروءة.",
+    "types": {
+      "APPOINTMENT_BOOKED": "تم حجز الموعد",
+      "APPOINTMENT_CANCELLED": "تم إلغاء الموعد",
+      "APPOINTMENT_RESCHEDULED": "تم تغيير موعد الزيارة",
+      "RESULT_READY": "نتيجة الفحص جاهزة"
+    }
   },
   "assistant": {
     "tabTitle": "المساعد",

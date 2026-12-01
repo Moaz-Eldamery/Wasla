@@ -258,4 +258,77 @@ describe.skipIf(!enabled)('Booking (e2e, real database)', () => {
       }
     },
   );
+
+  it('reschedules, cancels and tracks patient-owned appointment notifications', async () => {
+    const owner = patient(winner);
+    const otherPatient = patient((winner + 1) % PATIENTS);
+    const otherDoctor = await seed.account.create({
+      data: {
+        type: 'STAFF',
+        name: `Other Doctor ${randomUUID().slice(0, 8)}`,
+        email: `${randomUUID()}@e2e.test`,
+        passwordHash: 'fake',
+        roles: ['DOCTOR'],
+      },
+    });
+    await seed.staffClinic.create({ data: { staffId: otherDoctor.id, clinicId: ids.clinic } });
+    const otherDoctorSlot = await seed.slot.create({
+      data: {
+        doctorId: otherDoctor.id,
+        clinicId: ids.clinic,
+        startsAt: new Date(Date.now() + 5 * 3_600_000),
+        endsAt: new Date(Date.now() + 5 * 3_600_000 + 15 * 60_000),
+      },
+    });
+
+    await http()
+      .post(`/appointments/${appointmentId}/reschedule`)
+      .set(owner)
+      .send({ slotId: otherDoctorSlot.id })
+      .expect(200);
+    const inbox = await http().get('/me/notifications').set(owner).expect(200);
+    expect(inbox.body.items).toHaveLength(2);
+    expect(inbox.body.items.map((item: { kind: string }) => item.kind)).toEqual([
+      'BOOKING_CONFIRMED',
+      'BOOKING_CONFIRMED',
+    ]);
+    expect(inbox.body.unreadCount).toBe(2);
+    const [newest, oldest] = inbox.body.items as { id: string; createdAt: string }[];
+    expect(new Date(newest.createdAt).getTime()).toBeGreaterThanOrEqual(
+      new Date(oldest.createdAt).getTime(),
+    );
+    const rescheduledNoticeId = newest.id;
+    const otherInbox = await http().get('/me/notifications').set(otherPatient).expect(200);
+    expect(otherInbox.body.items).toEqual([]);
+    expect(otherInbox.body.unreadCount).toBe(0);
+    await http()
+      .post(`/notifications/${rescheduledNoticeId}/read`)
+      .set(otherPatient)
+      .expect(404);
+    await http()
+      .post(`/notifications/${rescheduledNoticeId}/read`)
+      .set(owner)
+      .expect(200)
+      .expect(({ body }) => expect(body.readAt).toBeTruthy());
+    expect(
+      (await http().get('/me/notifications').set(owner).expect(200)).body.unreadCount,
+    ).toBe(1);
+
+    await http().post(`/appointments/${appointmentId}/cancel`).set(otherPatient).expect(404);
+    await http().post(`/appointments/${appointmentId}/cancel`).set(owner).expect(200);
+    const cancelledInbox = await http().get('/me/notifications').set(owner).expect(200);
+    expect(cancelledInbox.body.items[0]).toMatchObject({
+      kind: 'APPOINTMENT_CANCELLED',
+      appointmentId,
+      readAt: null,
+    });
+    const cancelledNoticeId = cancelledInbox.body.items[0].id as string;
+    await http()
+      .post(`/notifications/${cancelledNoticeId}/read`)
+      .set(owner)
+      .expect(200);
+    expect(
+      (await http().get('/me/notifications').set(owner).expect(200)).body.unreadCount,
+    ).toBe(1);
+  });
 });

@@ -104,7 +104,9 @@ export default function NotificationsScreen() {
       void load();
       const disconnect = connectLive({
         onChange: (event) => {
-          if (event.type === 'notifications.changed') void load();
+          if (event.type === 'notifications.changed' || event.type === 'notification.changed') {
+            void load();
+          }
         },
         onReconnect: () => {
           void load();
@@ -143,26 +145,39 @@ export default function NotificationsScreen() {
     finally { pushPending.current = false; if (focused.current) setPushBusy(false); }
   };
 
-  const mark = async (item: Notification) => {
-    if (pendingReads.current.has(item.id)) return;
+  const mark = async (item: Notification): Promise<boolean> => {
+    if (pendingReads.current.has(item.id)) return false;
     pendingReads.current.add(item.id);
     const version = generation.current;
     setBusy((old) => [...old, item.id]);
     try {
       const saved = await markMyNotificationRead(item.id);
-      if (!focused.current) return;
+      if (!focused.current) return false;
       if (version !== generation.current) {
         void load();
-        return;
+        return true;
       }
       setItems((old) => old.map((n) => (n.id === item.id ? saved : n)));
       if (!item.readAt) setUnread((old) => Math.max(0, old - 1));
       setError(null);
+      return true;
     } catch (err) {
       if (focused.current) fail(err);
+      return false;
     } finally {
       pendingReads.current.delete(item.id);
       if (focused.current) setBusy((old) => old.filter((id) => id !== item.id));
+    }
+  };
+  const open = async (item: Notification) => {
+    if (!item.readAt && !(await mark(item))) return;
+    setError(null);
+    if (item.kind === 'RESULT_READY' && item.testId) {
+      router.push({ pathname: '/(tabs)/results', params: { testId: item.testId } });
+    } else if (item.kind === 'APPOINTMENT_CANCELLED') {
+      router.push('/(tabs)/book');
+    } else {
+      router.push({ pathname: '/(tabs)/visit', params: { appointmentId: item.appointmentId } });
     }
   };
   const text = [styles.text, rtl && styles.rtl];
@@ -217,50 +232,26 @@ export default function NotificationsScreen() {
               key={item.id}
               style={[styles.card, !item.readAt && styles.unread]}
             >
-              <Text style={[...text, styles.title]} accessibilityRole="header">
-                {pickLocalized(item.title, lang)}
-              </Text>
-              <Text style={text}>{pickLocalized(item.body, lang)}</Text>
-              <Text style={[...text, styles.date]}>
-                {formatCairoDateTime(item.createdAt, lang)}
-              </Text>
-              <Text style={[...text, styles.date]}>
-                {t(item.readAt ? 'inbox.read' : 'inbox.new')}
-              </Text>
-              {!item.readAt && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('inbox.markReadItem', {
-                    title: pickLocalized(item.title, lang),
-                  })}
-                  disabled={busy.includes(item.id)}
-                  onPress={() => {
-                    void mark(item);
-                  }}
-                  style={styles.action}
-                >
-                  <Text style={styles.link}>
-                    {t(
-                      busy.includes(item.id)
-                        ? 'inbox.saving'
-                        : 'inbox.markRead',
-                    )}
-                  </Text>
-                </Pressable>
-              )}
               <Pressable
                 accessibilityRole="button"
-                onPress={() =>
-                  router.push(
-                    item.kind === 'RESULT_READY'
-                      ? '/(tabs)/results'
-                      : item.kind === 'APPOINTMENT_CANCELLED'
-                        ? '/(tabs)/book'
-                        : '/(tabs)/visit',
-                  )
-                }
-                style={styles.action}
+                accessibilityLabel={`${pickLocalized(item.title, lang)}, ${pickLocalized(item.body, lang)}, ${formatCairoDateTime(item.createdAt, lang)}, ${t(item.readAt ? 'inbox.read' : 'inbox.new')}`}
+                accessibilityState={{ disabled: busy.includes(item.id) }}
+                disabled={busy.includes(item.id)}
+                onPress={() => {
+                  void open(item);
+                }}
+                style={styles.openArea}
               >
+                <Text style={[...text, styles.title]} accessibilityRole="header">
+                  {pickLocalized(item.title, lang)}
+                </Text>
+                <Text style={text}>{pickLocalized(item.body, lang)}</Text>
+                <Text style={[...text, styles.date]}>
+                  {formatCairoDateTime(item.createdAt, lang)}
+                </Text>
+                <Text style={[...text, styles.date]}>
+                  {t(item.readAt ? 'inbox.read' : 'inbox.new')}
+                </Text>
                 <Text style={styles.link}>
                   {t(
                     item.kind === 'RESULT_READY'
@@ -271,6 +262,23 @@ export default function NotificationsScreen() {
                   )}
                 </Text>
               </Pressable>
+            {!item.readAt && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('inbox.markReadItem', {
+                  title: pickLocalized(item.title, lang),
+                })}
+                disabled={busy.includes(item.id)}
+                onPress={() => {
+                  void mark(item);
+                }}
+                style={styles.action}
+              >
+                <Text style={styles.link}>
+                  {t(busy.includes(item.id) ? 'inbox.saving' : 'inbox.markRead')}
+                </Text>
+              </Pressable>
+            )}
             </View>
           ))
         )}
@@ -303,6 +311,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     gap: 8,
   },
+  openArea: { gap: 8, minHeight: 44 },
   unread: { borderColor: '#0B5CAB', borderStartWidth: 4 },
   text: { fontSize: 16, color: '#0F172A', lineHeight: 24 },
   rtl: { textAlign: 'right', writingDirection: 'rtl' },

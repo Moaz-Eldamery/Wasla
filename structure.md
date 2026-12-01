@@ -96,11 +96,11 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 ├── apps/                        the frontends. They talk ONLY to the gateway
 │   ├── patient-app/             Expo (expo-router)
 │   │   ├── app/                 _layout.tsx + one file per screen (index.tsx redirects to (auth) or (tabs))
-│   │   ├── app/(auth)/          screens before login: _layout.tsx, sign-up, verify-code, login
-│   │   ├── app/(tabs)/          screens after login: _layout.tsx, book, visit (My Visit), results, assistant
-│   │   │                        (AI placeholder), notifications (saved inbox, KAN-38), follow-ups
-│   │   │                        (hidden route from booking, KAN-40); profile planned (KAN-29)
-│   │   │                        dependents.tsx (hidden appointment-management route, KAN-53)
+│   │   ├── app/(auth)/          screens before login: _layout.tsx, sign-up, verify-code, login,
+│   │   │                        forgot-password
+│   │   ├── app/(tabs)/          screens after login: _layout.tsx, book, visit, results, assistant,
+│   │   │                        notifications (saved inbox, KAN-38/45), follow-ups (hidden, KAN-40),
+│   │   │                        dependents (hidden appointment management, KAN-53), profile (hidden, KAN-29)
 │   │   ├── components/          UI pieces several screens share: Dropdown, ScreenHeader, VisitSteps
 │   │   ├── lib/                 api.ts, socket.ts, push.ts, api-types.ts: the ONLY backend calls
 │   │   └── translations/        ar.json, en.json, i18n.ts
@@ -117,15 +117,15 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 └── services/                    the backend: each one runs as its own program, with its own Dockerfile
     ├── auth/                    the Auth Layer (NestJS)
     │   └── src/
-    │       ├── authentication/  login, OTP + simulated SMS, sessions, logout,
-    │       │                    recovery, lockout, rate limits
+    │       ├── authentication/  login, purpose-bound OTP + simulated SMS, sessions, logout,
+    │       │                    password recovery, lockout, rate limits
     │       │                    recovery.controller.ts, recovery.service.ts,
-    │       │                    rate-limit.service.ts, dto/recovery.dto.ts (KAN-24)
+    │       │                    rate-limit.service.ts, dto/recovery.dto.ts (KAN-24/29)
     │       ├── authorization/   the check Traefik calls on every request (fails closed)
     │       └── identity/        registration, walk-in patients (receptionists), profiles,
-    │                            staff accounts
+    │                            emergency contacts and verified phone changes, staff accounts
     │                            profile.controller.ts, profile.service.ts,
-    │                            patient.guard.ts, dto/profile.dto.ts (KAN-24)
+    │                            patient.guard.ts, dto/profile.dto.ts (KAN-24/29)
     │                            dependents.controller.ts, dependents.service.ts (KAN-53)
     │                            push-device.controller.ts, push-device.service.ts (KAN-61)
     ├── core/                    the Core Backend (NestJS)

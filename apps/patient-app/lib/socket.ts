@@ -7,9 +7,17 @@ import { getApiBaseUrl, getSessionToken } from './api';
  * The screen asks the API again for the details.
  */
 export interface LiveChange {
-  type: 'appointment.changed' | 'test.changed' | 'queue.changed' | 'notifications.changed';
+  type:
+    | 'appointment.changed'
+    | 'test.changed'
+    | 'slots.changed'
+    | 'notification.changed'
+    | 'notifications.changed'
+    | 'queue.changed';
   appointmentId?: string;
   testId?: string;
+  clinicId?: string;
+  notificationId?: string;
 }
 
 export interface LiveHandlers {

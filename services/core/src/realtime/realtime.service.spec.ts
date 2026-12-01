@@ -87,6 +87,21 @@ describe('audienceOf', () => {
     expect(messages).toEqual([{ room: 'clinic:c1', payload: { type: 'slots.changed', clinicId: 'c1' } }]);
   });
 
+  it('sends notification changes only to the owning patient room', async () => {
+    const messages = await audienceOf(prismaMock() as unknown as PrismaService, {
+      type: 'notification.changed',
+      patientId: PATIENT,
+      notificationId: 'n1',
+    });
+
+    expect(messages).toEqual([
+      {
+        room: `patient:${PATIENT}`,
+        payload: { type: 'notification.changed', notificationId: 'n1' },
+      },
+    ]);
+  });
+
   it('tells no one about a record that is gone', async () => {
     const prisma = prismaMock();
     prisma.appointment.findUnique.mockResolvedValue(null);

@@ -5,7 +5,7 @@
 // Use a throwaway database: the audit log is append-only, so test rows stay.
 import { Test } from '@nestjs/testing';
 import type { INestApplication } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { PrismaPg } from '@prisma/adapter-pg';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
@@ -217,6 +217,89 @@ describe.skipIf(!enabled)('Auth (e2e, real database)', () => {
       'password',
       'phone',
     ]);
+  });
+
+  it('integrates patient profile, emergency contact, phone change and password recovery', async () => {
+    const phone = fakePhone();
+    const newPhone = fakePhone();
+    const signUp = await register(phone).expect(201);
+    await http()
+      .post('/auth/verify-phone')
+      .send({ phone, code: signUp.body.simulatedCode })
+      .expect(204);
+    const login = await http()
+      .post('/auth/login')
+      .send({ phone, password: 'a long password' })
+      .expect(200);
+    const token = login.body.token as string;
+
+    await http()
+      .get('/auth/profile')
+      .set(bearer(token))
+      .expect(200)
+      .expect(({ body }) => expect(body).toMatchObject({ name: 'Test Patient', phone }));
+    await http()
+      .patch('/auth/profile')
+      .set(bearer(token))
+      .send({
+        name: 'Profile Updated',
+        emergencyContactName: 'Trusted Person',
+        emergencyContactPhone: '+201234567890',
+      })
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body).toMatchObject({
+          name: 'Profile Updated',
+          emergencyContactName: 'Trusted Person',
+          emergencyContactPhone: '+201234567890',
+        }),
+      );
+
+    const phoneChange = await http()
+      .post('/auth/phone-change')
+      .set(bearer(token))
+      .send({ phone: newPhone })
+      .expect(201);
+    expect(phoneChange.body.simulatedCode).toMatch(/^\d{6}$/);
+    const changed = await http()
+      .post('/auth/phone-change/verify')
+      .set(bearer(token))
+      .send({ code: phoneChange.body.simulatedCode })
+      .expect(201);
+    expect(changed.body.phone).toBe(newPhone);
+
+    const resetRequest = await http()
+      .post('/auth/password-reset/request')
+      .send({ phone: newPhone })
+      .expect(202);
+    expect(resetRequest.body).toEqual({ accepted: true });
+    expect(resetRequest.body).not.toHaveProperty('simulatedCode');
+    const account = await seed.account.findUniqueOrThrow({ where: { phone: newPhone } });
+    const resetCode = '654321';
+    const now = new Date();
+    await seed.otpCode.create({
+      data: {
+        accountId: account.id,
+        purpose: 'PASSWORD_RESET',
+        codeHash: createHash('sha256').update(resetCode).digest('hex'),
+        createdAt: now,
+        expiresAt: new Date(now.getTime() + 10 * 60_000),
+      },
+    });
+
+    await http()
+      .post('/auth/password-reset/confirm')
+      .send({ phone: newPhone, code: resetCode, password: 'a newer password 123' })
+      .expect(204);
+    await http().get('/auth/check').set(bearer(token)).expect(401);
+    await http()
+      .post('/auth/login')
+      .send({ phone: newPhone, password: 'a long password' })
+      .expect(401);
+    await http()
+      .post('/auth/login')
+      .send({ phone: newPhone, password: 'a newer password 123' })
+      .expect(200);
   });
 
   it('connects as a user that can only insert into the audit log, and sees no core tables', async () => {

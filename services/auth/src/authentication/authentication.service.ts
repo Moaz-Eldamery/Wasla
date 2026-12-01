@@ -268,7 +268,28 @@ export class AuthenticationService {
 
     const actor = { id: account.id, type: account.type };
     try {
-      await this.otp.verify(account.id, code);
+      await this.otp.verify(
+        account.id,
+        code,
+        new Date(),
+        'PHONE_VERIFICATION',
+        async (tx) => {
+          await tx.account.update({
+            where: { id: account.id },
+            data: { phoneVerifiedAt: new Date() },
+            select: { id: true },
+          });
+          await this.audit.record(
+            {
+              actor,
+              action: 'auth.verify_phone',
+              outcome: 'SUCCESS',
+              ip,
+            },
+            tx,
+          );
+        },
+      );
     } catch (error) {
       await this.audit.record({
         actor,
@@ -278,17 +299,6 @@ export class AuthenticationService {
       });
       throw error;
     }
-    await this.prisma.account.update({
-      where: { id: account.id },
-      data: { phoneVerifiedAt: new Date() },
-      select: { id: true },
-    });
-    await this.audit.record({
-      actor,
-      action: 'auth.verify_phone',
-      outcome: 'SUCCESS',
-      ip,
-    });
   }
 
   /**

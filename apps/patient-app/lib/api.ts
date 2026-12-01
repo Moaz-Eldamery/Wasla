@@ -18,6 +18,19 @@ export type Doctor = components['schemas']['Doctor'];
 export type Slot = components['schemas']['Slot'];
 export type Appointment = components['schemas']['Appointment'];
 export type AppointmentStatus = components['schemas']['AppointmentStatus'];
+export interface PatientProfile {
+  id: string;
+  name: string;
+  phone: string;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+}
+export interface PatientProfileUpdate {
+  name: string;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+}
+export type Notification = components['schemas']['Notification'];
 export type QueuePosition = components['schemas']['QueuePosition'];
 export type Journey = components['schemas']['Journey'];
 export type JourneyStageCode = components['schemas']['JourneyStageCode'];
@@ -36,18 +49,10 @@ export type PatientFollowUp = components['schemas']['PatientFollowUp'];
 export function listMyFollowUps(): Promise<PatientFollowUp[]> {
   return request('/me/follow-ups');
 }
-export type Notification = components['schemas']['Notification'];
 export type NotificationPage = components['schemas']['NotificationPage'];
 export const getPushDeviceStatus = (): Promise<components['schemas']['PushDeviceStatus']> => request('/auth/me/push-device');
 export const registerPushDevice = (token: string, language: 'ar' | 'en'): Promise<components['schemas']['PushDeviceStatus']> => request('/auth/me/push-device', { method: 'PUT', body: { token, language } });
 export const unregisterPushDevice = (): Promise<components['schemas']['PushDeviceStatus']> => request('/auth/me/push-device', { method: 'DELETE' });
-
-export function listMyNotifications(cursor?: string): Promise<NotificationPage> {
-  return request(`/me/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
-}
-export function markMyNotificationRead(id: string): Promise<Notification> {
-  return request(`/notifications/${encodeURIComponent(id)}/read`, { method: 'POST' });
-}
 
 /** A released result file saved in the app's private cache, ready to open or share. */
 export interface DownloadedResultFile {
@@ -304,6 +309,100 @@ export async function fetchMe(): Promise<User> {
   return user;
 }
 
+export async function getPatientProfile(): Promise<PatientProfile> {
+  const profile = await request<components['schemas']['PatientProfile']>('/auth/me/profile', {
+    method: 'GET',
+    authenticated: true,
+  });
+  return toPatientProfile(profile);
+}
+
+export async function updatePatientProfile(
+  input: PatientProfileUpdate,
+): Promise<PatientProfile> {
+  const contactName = input.emergencyContactName?.trim() ?? '';
+  const contactPhone = input.emergencyContactPhone?.trim() ?? '';
+  if (Boolean(contactName) !== Boolean(contactPhone)) {
+    throw new ApiClientError(
+      400,
+      'VALIDATION_FAILED',
+      'Emergency contact name and phone must be provided together.',
+    );
+  }
+  const profile = await request<components['schemas']['PatientProfile']>('/auth/me/profile', {
+    method: 'PUT',
+    body: {
+      name: input.name.trim(),
+      emergencyContact: contactName ? { name: contactName, phone: contactPhone } : null,
+    },
+    authenticated: true,
+  });
+  const mapped = toPatientProfile(profile);
+  if (currentUser) {
+    currentUser = { ...currentUser, name: mapped.name, phone: mapped.phone };
+    notifyAuthListeners();
+  }
+  return mapped;
+}
+
+export async function requestPatientPhoneChange(phone: string): Promise<CodeSent> {
+  return request<CodeSent>('/auth/me/phone-change/request', {
+    method: 'POST',
+    body: { phone },
+    authenticated: true,
+  });
+}
+
+export async function verifyPatientPhoneChange(
+  phone: string,
+  code: string,
+): Promise<PatientProfile> {
+  const profile = await request<components['schemas']['PatientProfile']>(
+    '/auth/me/phone-change/confirm',
+    {
+      method: 'POST',
+      body: { phone, code },
+      authenticated: true,
+    },
+  );
+  const mapped = toPatientProfile(profile);
+  if (currentUser) {
+    currentUser = { ...currentUser, phone: mapped.phone };
+    notifyAuthListeners();
+  }
+  return mapped;
+}
+
+function toPatientProfile(profile: components['schemas']['PatientProfile']): PatientProfile {
+  return {
+    id: profile.id,
+    name: profile.name,
+    phone: profile.phone,
+    emergencyContactName: profile.emergencyContact?.name ?? null,
+    emergencyContactPhone: profile.emergencyContact?.phone ?? null,
+  };
+}
+
+export async function requestPasswordReset(phone: string): Promise<CodeSent> {
+  return request<CodeSent>('/auth/password-reset/request', {
+    method: 'POST',
+    body: { phone },
+    authenticated: false,
+  });
+}
+
+export async function confirmPasswordReset(input: {
+  phone: string;
+  code: string;
+  password: string;
+}): Promise<void> {
+  await request<void>('/auth/password-reset/confirm', {
+    method: 'POST',
+    body: input,
+    authenticated: false,
+  });
+}
+
 /** Booking and appointment endpoints */
 export async function listDepartments(
   kind: components['schemas']['DepartmentKind'] = 'CLINICAL',
@@ -367,6 +466,38 @@ export async function checkSymptoms(symptoms: string, history: SymptomTurn[] = [
     body: history.length > 0 ? { symptoms, history } : { symptoms },
     authenticated: true,
   });
+}
+
+export async function cancelMyAppointment(appointmentId: string): Promise<Appointment> {
+  return request<Appointment>(
+    `/appointments/${encodeURIComponent(appointmentId)}/cancel`,
+    { method: 'POST', authenticated: true },
+  );
+}
+
+export async function rescheduleMyAppointment(
+  appointmentId: string,
+  slotId: string,
+): Promise<Appointment> {
+  return request<Appointment>(
+    `/appointments/${encodeURIComponent(appointmentId)}/reschedule`,
+    { method: 'POST', body: { slotId }, authenticated: true },
+  );
+}
+
+export async function listMyNotifications(cursor?: string): Promise<NotificationPage> {
+  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+  return request<NotificationPage>(`/me/notifications${query}`, {
+    method: 'GET',
+    authenticated: true,
+  });
+}
+
+export async function markMyNotificationRead(notificationId: string): Promise<Notification> {
+  return request<Notification>(
+    `/notifications/${encodeURIComponent(notificationId)}/read`,
+    { method: 'POST', authenticated: true },
+  );
 }
 
 /** Queue position and patient journey endpoints */

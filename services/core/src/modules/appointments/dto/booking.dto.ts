@@ -20,6 +20,12 @@ export class BookAppointmentDto {
   slotId: string;
 }
 
+/** Body of `POST /appointments/{appointmentId}/reschedule`. */
+export class RescheduleAppointmentDto {
+  @IsUUID()
+  slotId: string;
+}
+
 /** Query of `GET /departments`. */
 export class DepartmentsQuery {
   @IsOptional()

@@ -24,6 +24,10 @@ async function account(change: object = {}) {
 }
 
 function setup(found: object | null) {
+  const transaction = {
+    account: { update: vi.fn().mockResolvedValue({ id: 'acc-1' }) },
+    session: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
+  };
   const prisma = {
     $transaction: vi.fn(),
     $queryRaw: vi.fn(),
@@ -37,7 +41,21 @@ function setup(found: object | null) {
   const sessions = {
     create: vi.fn().mockResolvedValue({ token: 't', expiresAt: new Date() }),
   };
-  const otp = { verify: vi.fn(), send: vi.fn() };
+  const otp = {
+    verify: vi.fn(
+      async (
+        _accountId: string,
+        _code: string,
+        _now: Date,
+        _purpose: string,
+        onVerified?: (tx: typeof transaction, targetPhone: string | null) => Promise<void>,
+      ) => {
+        if (onVerified) await onVerified(transaction, null);
+        return { targetPhone: null };
+      },
+    ),
+    send: vi.fn(),
+  };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
   prisma.$transaction.mockImplementation((work: (db: unknown) => unknown) =>
     work(prisma),
@@ -53,7 +71,7 @@ function setup(found: object | null) {
     audit as unknown as AuditService,
     limits as unknown as RateLimitService,
   );
-  return { prisma, sessions, otp, audit, service };
+  return { prisma, sessions, otp, audit, transaction, service };
 }
 
 describe('AuthenticationService.login', () => {
@@ -215,7 +233,7 @@ describe('AuthenticationService.staffLogin', () => {
 
 describe('AuthenticationService.verifyPhone', () => {
   it('marks the phone verified when the code is right', async () => {
-    const { service, prisma, otp } = setup({
+    const { service, otp, transaction } = setup({
       id: 'acc-1',
       type: 'PATIENT',
       phone: '+201000000001',
@@ -223,8 +241,14 @@ describe('AuthenticationService.verifyPhone', () => {
 
     await service.verifyPhone('+201000000001', '123456');
 
-    expect(otp.verify).toHaveBeenCalledWith('acc-1', '123456');
-    expect(prisma.account.update).toHaveBeenCalled();
+    expect(otp.verify).toHaveBeenCalledWith(
+      'acc-1',
+      '123456',
+      expect.any(Date),
+      'PHONE_VERIFICATION',
+      expect.any(Function),
+    );
+    expect(transaction.account.update).toHaveBeenCalled();
   });
 
   it("doesn't reveal whether a number is registered", async () => {

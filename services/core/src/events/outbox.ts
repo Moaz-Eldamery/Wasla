@@ -12,7 +12,9 @@ export type LiveEvent =
   /** A test was ordered, started, given a result or released. */
   | { type: 'test.changed'; testId: string }
   /** A clinic's slots were added, blocked, opened again or cancelled. */
-  | { type: 'slots.changed'; clinicId: string };
+  | { type: 'slots.changed'; clinicId: string }
+  /** A patient's inbox item was created or marked read. */
+  | { type: 'notification.changed'; patientId: string; notificationId: string };
 
 /**
  * Saves the event in the caller's transaction, so it exists exactly when the

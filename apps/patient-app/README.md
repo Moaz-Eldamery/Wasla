@@ -11,11 +11,13 @@ The patient mobile app (React Native + Expo, expo-router), in Arabic and English
 - `package.json`: dependencies (including `expo-file-system` and `expo-sharing` for result files) and scripts (`start`, `android`, `ios`, `web`, `generate:api-types`, `lint`, `test`). `main` points at expo-router.
 - `app.json`: Expo settings: name, icons, the `wasla://` link scheme, the expo-router plugin, and the Expo project it belongs to (`owner`: the `nours_swe-team` organization, `extra.eas.projectId`). Expo Go only opens a project the computer's Expo CLI can sign, so whoever runs the phone server must be logged in (`npx expo login`) as a member of that organization.
 - `tsconfig.json`: TypeScript settings (extends Expo's).
-- `app.test.tsx`: tests for the patient app (sign-up, verification code, login, logout, booking with the four dropdowns (auto-picked single options, a fully booked day, a time someone else took), My Visit (stage-to-step mapping, people ahead, the 30-second refresh, the lab step of a completed visit, the return trip to the doctor, no visits), the assistant placeholder, test results (open, share, deleted at logout, refused downloads), past visits and their summaries (not ready yet, switching visits, cancelled visits), and Arabic/English translations). Mocks `expo-sharing`, the safe-area insets and expo-router (including `useFocusEffect`); My Visit tests answer requests by path.
+- `app.test.tsx`: tests for sign-up, verification, login/logout, editable profile, password recovery, appointment actions, notifications, accessible labels, booking, visit/results/assistant screens, and Arabic/English translation parity. Mocks `expo-sharing`, safe-area insets, expo-router and live updates.
 - `components/`: UI pieces several screens share (see its README).
 - `assets/`: app icons and splash image.
 - `app/_layout.tsx`: the root layout (a stack navigator) around every screen, re-rendering when the language changes.
 - `app/index.tsx`: redirects to `/(tabs)/book` when logged in or `/(auth)/login` when logged out.
+- `app/(auth)/forgot-password.tsx`: requests and confirms password recovery; the API does not expose a reset code, and the prototype has no SMS delivery provider.
+- `app/(tabs)/notifications.tsx`: patient-owned inbox, read state, live unread refresh and related appointment/result navigation.
 - `eas.json`: internal Android preview APK profile.
 - KAN-38 adds the Inbox tab. `app.test.tsx` covers authenticated loading, unread/read state, failed-read retries, older pages, live refresh and stale-page rejection, Arabic text, navigation and expired sessions. KAN-61 adds optional generic native push.
 - KAN-40 adds patient follow-ups through a hidden tab route linked from booking. `app.test.tsx` checks private loading, doctor notes/dates, booking handoff and preselection, unavailable doctors/departments, stale mounted-form selections, live refresh, retries and Arabic text.

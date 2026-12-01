@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,12 +15,16 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 import { VISIT_REFRESH_MS, VisitSteps, isActiveStage } from '../../components/VisitSteps';
 import {
   ApiClientError,
+  cancelMyAppointment,
   getAppointmentJourney,
   getQueuePosition,
+  listDoctorFreeSlots,
   listMyAppointments,
   listMyResults,
+  rescheduleMyAppointment,
   type Appointment,
   type Journey,
+  type Slot,
 } from '../../lib/api';
 import { connectLive } from '../../lib/socket';
 import {
@@ -49,6 +53,9 @@ export default function VisitScreen() {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const params = useLocalSearchParams<{ appointmentId?: string }>();
+  const routeAppointmentId =
+    typeof params.appointmentId === 'string' ? params.appointmentId : null;
   const lang = getAppLanguage();
   const rtl = isRtlLanguage(lang);
 
@@ -59,6 +66,12 @@ export default function VisitScreen() {
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [availableSlots, setAvailableSlots] = useState<Slot[]>([]);
+  const [rescheduleSlotId, setRescheduleSlotId] = useState<string | null>(null);
+  const [showReschedule, setShowReschedule] = useState(false);
+  const [confirmingCancel, setConfirmingCancel] = useState(false);
+  const [confirmingReschedule, setConfirmingReschedule] = useState(false);
+  const [appointmentActionBusy, setAppointmentActionBusy] = useState(false);
 
   const showError = useCallback((err: unknown) => {
     setErrorMessage(
@@ -126,6 +139,8 @@ export default function VisitScreen() {
         const unfinished = completedToday.filter((_, i) => stages[i] && stages[i] !== 'DONE');
 
         const list = [...unfinished, ...upcoming];
+        const requested = [...upcoming, ...past].find((a) => a.id === preferredId);
+        if (requested && !list.some((a) => a.id === requested.id)) list.push(requested);
         setVisits(list);
 
         const preferred =
@@ -135,7 +150,7 @@ export default function VisitScreen() {
           null;
 
         setSelectedId(preferred?.id ?? null);
-        if (preferred) {
+        if (preferred && preferred.status !== 'CANCELLED') {
           await loadDetails(preferred.id, { silent: isPullRefresh });
         } else {
           latestDetailsRequest.current = null;
@@ -157,8 +172,8 @@ export default function VisitScreen() {
   selectedIdRef.current = selectedId;
   useFocusEffect(
     useCallback(() => {
-      void loadVisits(selectedIdRef.current);
-    }, [loadVisits]),
+      void loadVisits(routeAppointmentId ?? selectedIdRef.current);
+    }, [loadVisits, routeAppointmentId]),
   );
 
   const shownDetails = details && details.appointmentId === selectedId ? details : null;
@@ -181,6 +196,58 @@ export default function VisitScreen() {
   );
 
   const selectedVisit = visits.find((v) => v.id === selectedId) ?? null;
+  const canManageAppointment =
+    selectedVisit?.status === 'BOOKED' && new Date(selectedVisit.startsAt).getTime() > Date.now();
+
+  const cancelSelectedAppointment = async () => {
+    if (!selectedVisit) return;
+    setAppointmentActionBusy(true);
+    setErrorMessage(null);
+    try {
+      await cancelMyAppointment(selectedVisit.id);
+      setConfirmingCancel(false);
+      await loadVisits(selectedVisit.id);
+    } catch (error) {
+      showError(error);
+    } finally {
+      setAppointmentActionBusy(false);
+    }
+  };
+
+  const findRescheduleSlots = async () => {
+    if (!selectedVisit) return;
+    setAppointmentActionBusy(true);
+    setErrorMessage(null);
+    try {
+      const slots = (await listDoctorFreeSlots(selectedVisit.doctor.id)).filter(
+        (slot) => slot.clinic.id === selectedVisit.clinic.id,
+      );
+      setAvailableSlots(slots);
+      setRescheduleSlotId(slots[0]?.id ?? null);
+      setShowReschedule(true);
+      setConfirmingReschedule(false);
+    } catch (error) {
+      showError(error);
+    } finally {
+      setAppointmentActionBusy(false);
+    }
+  };
+
+  const confirmSelectedReschedule = async () => {
+    if (!selectedVisit || !rescheduleSlotId) return;
+    setAppointmentActionBusy(true);
+    setErrorMessage(null);
+    try {
+      await rescheduleMyAppointment(selectedVisit.id, rescheduleSlotId);
+      setShowReschedule(false);
+      setConfirmingReschedule(false);
+      await loadVisits(selectedVisit.id);
+    } catch (error) {
+      showError(error);
+    } finally {
+      setAppointmentActionBusy(false);
+    }
+  };
 
   return (
     <ScrollView
@@ -196,7 +263,12 @@ export default function VisitScreen() {
       <ScreenHeader title={t('visit.screenTitle')} />
 
       {errorMessage ? (
-        <View style={styles.errorBox} testID="visit-error">
+        <View
+          style={styles.errorBox}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          testID="visit-error"
+        >
           <Text style={[styles.errorText, rtl && styles.textRtl]}>{errorMessage}</Text>
         </View>
       ) : null}
@@ -208,6 +280,7 @@ export default function VisitScreen() {
           <Text style={[styles.emptyText, rtl && styles.textRtl]}>{t('visit.noVisits')}</Text>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={t('visit.bookVisitButton')}
             testID="visit-go-book"
             onPress={() => router.push('/(tabs)/book')}
             style={styles.primaryButton}
@@ -250,6 +323,126 @@ export default function VisitScreen() {
                   {t('visit.moved', { reason: selectedVisit.rescheduleReason })}
                 </Text>
               ) : null}
+              {canManageAppointment ? (
+                <View style={styles.appointmentActions}>
+                  {confirmingCancel ? (
+                    <>
+                      <Text
+                        style={[styles.confirmText, rtl && styles.textRtl]}
+                        accessibilityLiveRegion="polite"
+                      >
+                        {t('visit.confirmCancel')}
+                      </Text>
+                      <View style={[styles.actionRow, rtl && styles.rowReverse]}>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: appointmentActionBusy }}
+                          disabled={appointmentActionBusy}
+                          onPress={() => void cancelSelectedAppointment()}
+                          testID="visit-confirm-cancel"
+                          style={[styles.actionButton, styles.cancelButton]}
+                        >
+                          <Text style={styles.cancelButtonText}>
+                            {t('visit.confirmCancelButton')}
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => setConfirmingCancel(false)}
+                          testID="visit-keep-appointment"
+                          style={[styles.actionButton, styles.secondaryButton]}
+                        >
+                          <Text style={styles.secondaryButtonText}>
+                            {t('visit.keepAppointmentButton')}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </>
+                  ) : (
+                    <View style={[styles.actionRow, rtl && styles.rowReverse]}>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => setConfirmingCancel(true)}
+                        testID="visit-cancel"
+                        style={[styles.actionButton, styles.cancelButton]}
+                      >
+                        <Text style={styles.cancelButtonText}>{t('visit.cancelButton')}</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: appointmentActionBusy }}
+                        disabled={appointmentActionBusy}
+                        onPress={() => void findRescheduleSlots()}
+                        testID="visit-reschedule"
+                        style={[styles.actionButton, styles.secondaryButton]}
+                      >
+                        <Text style={styles.secondaryButtonText}>{t('visit.rescheduleButton')}</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                  {showReschedule ? (
+                    <>
+                      {availableSlots.length > 0 ? (
+                        <Dropdown
+                          testID="visit-reschedule-slots"
+                          label={t('visit.reschedulePickerLabel')}
+                          placeholder={t('visit.reschedulePickerLabel')}
+                          options={availableSlots.map((slot) => ({
+                            value: slot.id,
+                            label: formatCairoDateTime(slot.startsAt, lang),
+                            sublabel: pickLocalized(slot.clinic.name, lang),
+                          }))}
+                          value={rescheduleSlotId}
+                          onChange={setRescheduleSlotId}
+                        />
+                      ) : (
+                        <Text style={[styles.confirmText, rtl && styles.textRtl]}>
+                          {t('visit.noRescheduleSlots')}
+                        </Text>
+                      )}
+                      {confirmingReschedule ? (
+                        <View style={[styles.actionRow, rtl && styles.rowReverse]}>
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityState={{
+                              disabled: appointmentActionBusy || !rescheduleSlotId,
+                            }}
+                            disabled={appointmentActionBusy || !rescheduleSlotId}
+                            onPress={() => void confirmSelectedReschedule()}
+                            testID="visit-confirm-reschedule"
+                            style={[styles.actionButton, styles.primaryButton]}
+                          >
+                            <Text style={styles.primaryButtonText}>
+                              {t('visit.rescheduleConfirmButton')}
+                            </Text>
+                          </Pressable>
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => setConfirmingReschedule(false)}
+                            testID="visit-keep-reschedule"
+                            style={[styles.actionButton, styles.secondaryButton]}
+                          >
+                            <Text style={styles.secondaryButtonText}>
+                              {t('visit.keepAppointmentButton')}
+                            </Text>
+                          </Pressable>
+                        </View>
+                      ) : availableSlots.length > 0 ? (
+                        <Pressable
+                          accessibilityRole="button"
+                          onPress={() => setConfirmingReschedule(true)}
+                          testID="visit-review-reschedule"
+                          style={[styles.actionButton, styles.primaryButton]}
+                        >
+                          <Text style={styles.primaryButtonText}>
+                            {t('visit.rescheduleConfirmButton')}
+                          </Text>
+                        </Pressable>
+                      ) : null}
+                    </>
+                  ) : null}
+                </View>
+              ) : null}
 
               <View style={styles.divider} />
 
@@ -266,6 +459,7 @@ export default function VisitScreen() {
                   {shownDetails.journey.stage === 'DONE' ? (
                     <Pressable
                       accessibilityRole="button"
+                      accessibilityLabel={t('visit.seeResultsButton')}
                       testID="visit-see-results"
                       onPress={() => router.push('/(tabs)/results')}
                       style={styles.primaryButton}
@@ -343,6 +537,7 @@ const styles = StyleSheet.create({
   primaryButton: {
     backgroundColor: '#0B5CAB',
     borderRadius: 10,
+    minHeight: 48,
     paddingVertical: 13,
     alignItems: 'center',
     marginTop: 4,
@@ -356,5 +551,48 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     marginTop: 4,
+  },
+  appointmentActions: {
+    gap: 10,
+    marginTop: 12,
+  },
+  actionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  rowReverse: {
+    flexDirection: 'row-reverse',
+  },
+  actionButton: {
+    flexGrow: 1,
+    flexBasis: 140,
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    borderRadius: 8,
+  },
+  cancelButton: {
+    backgroundColor: '#B42318',
+  },
+  cancelButtonText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  secondaryButton: {
+    borderWidth: 1,
+    borderColor: '#0B5CAB',
+    backgroundColor: '#FFFFFF',
+  },
+  secondaryButtonText: {
+    color: '#0B5CAB',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  confirmText: {
+    fontSize: 14,
+    color: '#334155',
   },
 });

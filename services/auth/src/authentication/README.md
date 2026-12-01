@@ -1,6 +1,6 @@
 # Authentication
 
-Logging in and out: login, OTP codes and the simulated SMS provider, sessions (Postgres, `auth.sessions`), logout, password recovery, lockout, and rate limits for login and OTP.
+Logging in and out: login, purpose-bound OTP codes and the simulated SMS provider, sessions (Postgres, `auth.sessions`), logout, password recovery, lockout, and rate limits for login and OTP.
 
 ## Files
 
@@ -17,3 +17,5 @@ Logging in and out: login, OTP codes and the simulated SMS provider, sessions (P
 - `recovery.service.ts`: phone-bound, purpose-specific recovery/change challenges (10 minutes, 5 guesses); reset changes the password, consumes challenges, revokes sessions and audits atomically. Invalid guesses commit their counters before returning an error. Unknown/ineligible reset requests return a simulated decoy code. `accountOperation()` redacts unexpected database errors. Also exposes the challenge/locking operations used by patient phone changes.
 - `rate-limit.service.ts`: persistent Postgres counters keyed by a hash of scope and identifier, serialized by advisory locks. Recent timestamps enforce rolling windows: five failed logins in 15 minutes cause a 15-minute cooldown; code sends allow three per phone per hour (and three per requesting patient for phone changes). Expiring the oldest attempt preserves the remaining recent attempts.
 - `dto/recovery.dto.ts`: reset-phone, reset-confirmation and phone-change confirmation validation.
+
+Password reset is handled by `RecoveryController` and `RecoveryService`; the patient app uses the existing purpose-bound, rate-limited flow. A real SMS delivery provider is still required for patients to receive codes.

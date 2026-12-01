@@ -108,7 +108,9 @@ export default function AssistantScreen() {
           onPress={callEmergency}
           style={[styles.emergency, rtl ? styles.rowReverse : styles.row]}
         >
-          <Text style={styles.emergencyIcon}>⚠</Text>
+          <Text style={styles.emergencyIcon} accessible={false}>
+            ⚠
+          </Text>
           <Text style={[styles.emergencyText, rtl && styles.textRtl]}>
             {t('assistant.emergencyBanner', { number: EMERGENCY_NUMBER })}
           </Text>
@@ -124,10 +126,16 @@ export default function AssistantScreen() {
         {turns.map((turn) =>
           turn.kind === 'question' ? (
             <View key={turn.id} style={[styles.mine, rtl ? styles.mineRtl : styles.mineLtr]}>
-              <Text style={styles.mineText}>{turn.text}</Text>
+              <Text style={[styles.mineText, rtl && styles.textRtl]}>{turn.text}</Text>
             </View>
           ) : turn.kind === 'error' ? (
-            <View key={turn.id} style={[styles.bubble, rtl ? styles.bubbleRtl : styles.bubbleLtr]} testID="assistant-error">
+            <View
+              key={turn.id}
+              style={[styles.bubble, rtl ? styles.bubbleRtl : styles.bubbleLtr]}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              testID="assistant-error"
+            >
               <Text style={[styles.bubbleText, rtl && styles.textRtl]}>{turn.text}</Text>
             </View>
           ) : (
@@ -215,7 +223,12 @@ function Answer({
         </Text>
       ) : null}
       {urgent ? (
-        <Pressable accessibilityRole="button" testID="assistant-call" onPress={onCall} style={styles.callButton}>
+        <Pressable
+          accessibilityRole="button"
+          testID="assistant-call"
+          onPress={onCall}
+          style={styles.callButton}
+        >
           <Text style={styles.actionText}>{t('assistant.call', { number: result.emergencyNumber })}</Text>
         </Pressable>
       ) : null}
@@ -248,6 +261,7 @@ const styles = StyleSheet.create({
   emergency: {
     alignItems: 'center',
     gap: 10,
+    flexWrap: 'wrap',
     padding: 12,
     borderRadius: 10,
     backgroundColor: '#FEF2F2',

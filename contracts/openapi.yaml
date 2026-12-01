@@ -3017,6 +3017,8 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
 
+
+
   /tests/{testId}/explanation:
     parameters:
       - $ref: '#/components/parameters/TestId'
@@ -5119,6 +5121,14 @@ components:
     AppointmentStatus:
       type: string
       enum: [BOOKED, CHECKED_IN, IN_CONSULTATION, COMPLETED, CANCELLED, NO_SHOW]
+
+    RescheduleAppointmentRequest:
+      type: object
+      required: [slotId]
+      properties:
+        slotId:
+          type: string
+          format: uuid
 
     Appointment:
       type: object

@@ -12,9 +12,10 @@ import { DoctorToDoController } from './doctor-todo.controller.js';
 import { DoctorToDoService } from './doctor-todo.service.js';
 import { VisitNotesController } from './visit-notes.controller.js';
 import { VisitNotesService } from './visit-notes.service.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 
 @Module({
-  imports: [AppointmentsModule],
+  imports: [AppointmentsModule, NotificationsModule],
   controllers: [ClinicalController, VisitNotesController, DoctorToDoController, DocumentsController, ApprovalsController, ResultExplanationsController],
   providers: [ClinicalService, VisitNotesService, DoctorToDoService, DocumentsService, ApprovalsService, ResultExplanationsService],
   exports: [ClinicalService, VisitNotesService, ApprovalsService],

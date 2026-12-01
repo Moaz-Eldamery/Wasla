@@ -16,10 +16,11 @@ import { ScheduleController } from './schedule.controller.js';
 import { ScheduleService } from './schedule.service.js';
 import { AppointmentChangesService } from './appointment-changes.service.js';
 import { DependentAppointmentsController } from './dependent-appointments.controller.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 
 @Module({
   // The patient assistant answers hospital questions with the live-data tools.
-  imports: [HospitalToolsModule],
+  imports: [HospitalToolsModule, NotificationsModule],
   controllers: [
     CatalogController,
     AppointmentsController,

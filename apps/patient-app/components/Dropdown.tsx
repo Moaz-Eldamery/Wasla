@@ -82,12 +82,11 @@ export function Dropdown({
           <View style={styles.controlText}>
             <Text
               style={[styles.value, !selected && styles.placeholder, rtl && styles.textRtl]}
-              numberOfLines={1}
             >
               {selected?.label ?? placeholder}
             </Text>
             {selected?.sublabel ? (
-              <Text style={[styles.sublabel, rtl && styles.textRtl]} numberOfLines={1}>
+              <Text style={[styles.sublabel, rtl && styles.textRtl]}>
                 {selected.sublabel}
               </Text>
             ) : null}
@@ -105,6 +104,7 @@ export function Dropdown({
         transparent
         animationType="slide"
         onRequestClose={() => setOpen(false)}
+        accessibilityViewIsModal
       >
         <Pressable
           style={styles.backdrop}
@@ -117,9 +117,12 @@ export function Dropdown({
           testID={`${testID}-sheet`}
         >
           <View style={[styles.sheetHeader, rtl ? styles.rowReverse : styles.row]}>
-            <Text style={[styles.sheetTitle, rtl && styles.textRtl]}>{label}</Text>
+            <Text style={[styles.sheetTitle, rtl && styles.textRtl]} accessibilityRole="header">
+              {label}
+            </Text>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={t('common.close')}
               onPress={() => setOpen(false)}
               testID={`${testID}-close`}
             >
@@ -249,6 +252,7 @@ const styles = StyleSheet.create({
   option: {
     alignItems: 'center',
     gap: 10,
+    minHeight: 48,
     paddingVertical: 14,
     paddingHorizontal: 12,
     borderRadius: 10,

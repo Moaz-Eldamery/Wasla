@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiClientError, login, setPendingVerification } from '../../lib/api';
 import {
   getAppLanguage,
@@ -20,6 +21,7 @@ import {
 
 export default function LoginScreen() {
   const { t } = useTranslation();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   const lang = getAppLanguage();
   const rtl = isRtlLanguage(lang);
@@ -57,7 +59,10 @@ export default function LoginScreen() {
 
   return (
     <ScrollView
-      contentContainerStyle={styles.container}
+      contentContainerStyle={[
+        styles.container,
+        { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 },
+      ]}
       keyboardShouldPersistTaps="handled"
     >
       <View style={[styles.topBar, rtl ? styles.rowReverse : styles.row]}>
@@ -73,11 +78,18 @@ export default function LoginScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={[styles.title, rtl && styles.textRtl]}>{t('auth.loginTitle')}</Text>
+        <Text style={[styles.title, rtl && styles.textRtl]} accessibilityRole="header">
+          {t('auth.loginTitle')}
+        </Text>
         <Text style={[styles.subtitle, rtl && styles.textRtl]}>{t('auth.loginSubtitle')}</Text>
 
         {errorMessage ? (
-          <View style={styles.errorBox} testID="login-error">
+          <View
+            style={styles.errorBox}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            testID="login-error"
+          >
             <Text style={[styles.errorText, rtl && styles.textRtl]}>{errorMessage}</Text>
           </View>
         ) : null}
@@ -85,6 +97,7 @@ export default function LoginScreen() {
         <Text style={[styles.label, rtl && styles.textRtl]}>{t('auth.phoneLabel')}</Text>
         <TextInput
           testID="login-phone-input"
+          accessibilityLabel={t('auth.phoneLabel')}
           value={phone}
           onChangeText={setPhone}
           placeholder={t('auth.phonePlaceholder')}
@@ -96,6 +109,7 @@ export default function LoginScreen() {
         <Text style={[styles.label, rtl && styles.textRtl]}>{t('auth.passwordLabel')}</Text>
         <TextInput
           testID="login-password-input"
+          accessibilityLabel={t('auth.passwordLabel')}
           value={password}
           onChangeText={setPassword}
           placeholder={t('auth.passwordPlaceholder')}
@@ -106,6 +120,16 @@ export default function LoginScreen() {
 
         <Pressable
           accessibilityRole="button"
+          testID="forgot-password-link"
+          onPress={() => router.push('/(auth)/forgot-password')}
+          style={styles.secondaryLink}
+        >
+          <Text style={styles.linkText}>{t('auth.forgotPasswordLink')}</Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: submitting }}
           testID="login-submit-button"
           onPress={() => void handleLogin()}
           disabled={submitting}
@@ -124,6 +148,7 @@ export default function LoginScreen() {
             accessibilityRole="button"
             testID="go-to-sign-up-button"
             onPress={() => router.push('/(auth)/sign-up')}
+            style={styles.linkButton}
           >
             <Text style={styles.linkText}>{t('auth.createAccountLink')}</Text>
           </Pressable>
@@ -165,6 +190,7 @@ const styles = StyleSheet.create({
     writingDirection: 'rtl',
   },
   topBar: {
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 24,
@@ -175,10 +201,16 @@ const styles = StyleSheet.create({
     color: '#0B5CAB',
   },
   langButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 14,
     paddingVertical: 8,
     backgroundColor: '#E3EEF9',
     borderRadius: 8,
+  },
+  linkButton: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   langButtonText: {
     color: '#0B5CAB',
@@ -224,6 +256,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   input: {
+    minHeight: 48,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 8,
@@ -236,6 +269,7 @@ const styles = StyleSheet.create({
   primaryButton: {
     backgroundColor: '#0B5CAB',
     borderRadius: 8,
+    minHeight: 48,
     paddingVertical: 13,
     alignItems: 'center',
     marginTop: 20,
@@ -265,6 +299,7 @@ const styles = StyleSheet.create({
   },
   secondaryLink: {
     alignItems: 'center',
+    minHeight: 44,
     marginTop: 10,
   },
 });

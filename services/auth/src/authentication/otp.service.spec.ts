@@ -12,8 +12,9 @@ function setup() {
       findMany: vi.fn().mockResolvedValue([]),
       findFirst: vi.fn(),
       create: vi.fn().mockResolvedValue({ id: 'otp-1' }),
-      update: vi.fn().mockResolvedValue({ id: 'otp-1' }),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(prisma)),
   };
   return { prisma, otp: new OtpService(prisma as unknown as PrismaService) };
 }
@@ -64,7 +65,7 @@ describe('OtpService.verify', () => {
 
     await otp.verify(account.id, '123456', NOW);
 
-    expect(prisma.otpCode.update).toHaveBeenCalledWith(
+    expect(prisma.otpCode.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: { consumedAt: NOW } }),
     );
   });
@@ -76,9 +77,22 @@ describe('OtpService.verify', () => {
     await expect(otp.verify(account.id, '000000', NOW)).rejects.toMatchObject({
       code: 'CODE_INVALID',
     });
-    expect(prisma.otpCode.update).toHaveBeenCalledWith(
+    expect(prisma.otpCode.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: { attempts: { increment: 1 } } }),
     );
+  });
+
+  it('runs the verified action in the same transaction that consumes the code', async () => {
+    const { prisma, otp } = setup();
+    prisma.otpCode.findFirst.mockResolvedValue(
+      storedCode('123456', { targetPhone: '+201000000002' }),
+    );
+    const action = vi.fn(async () => undefined);
+
+    await otp.verify(account.id, '123456', NOW, 'PHONE_CHANGE', action);
+
+    expect(prisma.$transaction).toHaveBeenCalled();
+    expect(action).toHaveBeenCalledWith(prisma, '+201000000002');
   });
 
   it.each([

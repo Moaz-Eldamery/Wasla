@@ -104,6 +104,127 @@ Changes: 2026-12-01 16:16
 Changes: 2026-12-01 15:59, 2026-12-01 16:00, 2026-12-01 16:01
 
 > merge just reems commits
+## 2026-12-01 17:21 +0200 · Omaima Mokhtar Sayed Elshaib
+Changes: 2026-12-01 17:27
+
+> Continue the existing Wasla work. My only tasks are KAN-29, KAN-30, and KAN-45.
+> Finish these three tasks end-to-end. Do not add features or work outside their acceptance criteria.
+> 1.
+> Review the existing changes and preserve all kept edits.
+> 2.
+> Fix only issues directly related to my three tasks.
+> 3.
+> Run the necessary tests and builds.
+> 4.
+> Complete any missing implementation required by these tasks.
+> 5.
+> Do not modify unrelated DevOps, CI, Docker, backup, or load-testing files.
+> 6.
+> Do not create branches, commit, push, merge, reset, stash, or discard changes.
+> 7.
+> At the end, report what is complete, what failed, and what still blocks completion.
+> Do not stop at a plan. Continue implementing and verifying the three tasks only.
+
+## 2026-12-01 16:22 +0200 · Omaima Mokhtar Sayed Elshaib
+Changes: 2026-12-01 17:26
+
+> I am now explicitly authorizing you to implement ANY missing backend functionality required to fully complete my three Jira tasks: KAN-29, KAN-30, and KAN-45.
+> I do NOT want partial frontend-only implementations. I want complete, working, end-to-end features.
+> Your responsibilities:
+> 1.
+> KAN-29 — Patient Profile and Appointment Management
+> •
+> Complete patient profile viewing and editing.
+> •
+> Implement emergency contact details.
+> •
+> Implement secure forgot-password and password-reset functionality.
+> •
+> Implement phone-number change with verification.
+> •
+> Implement patient appointment cancellation.
+> •
+> Implement appointment rescheduling using valid available slots and the same doctor where required.
+> •
+> Add any necessary backend endpoints, database fields, validation, authorization, and migrations.
+> 2.
+> KAN-30 — Accessibility and Localization
+> •
+> Complete accessibility improvements across the entire Patient App.
+> •
+> Support screen readers, accessible labels, logical focus order, touch targets, and text scaling.
+> •
+> Ensure Arabic RTL and English LTR work consistently across all screens.
+> •
+> Add automated accessibility and localization tests where possible.
+> •
+> Clearly identify any manual Android/iOS testing that still requires physical devices.
+> 3.
+> KAN-45 — Patient Notifications Inbox
+> •
+> Implement a real notification system, not mock notifications.
+> •
+> Add backend notification storage and APIs.
+> •
+> Display notifications newest first.
+> •
+> Track read/unread status.
+> •
+> Show an unread badge on the notification tab and update it live.
+> •
+> Tapping a notification must navigate to the correct related screen.
+> •
+> Integrate with the existing real-time communication architecture.
+> Implementation rules:
+> •
+> Inspect the existing architecture, database schema, API contracts, business.md, and related Jira requirements before making changes.
+> •
+> Reuse existing services and patterns wherever possible.
+> •
+> Implement missing backend functionality when necessary. Database changes and migrations are explicitly allowed.
+> •
+> Do not invent inconsistent APIs or duplicate existing functionality.
+> •
+> Enforce authentication, patient ownership, authorization, input validation, and secure handling of sensitive data.
+> •
+> Update API documentation and generated client types if the project uses them.
+> •
+> Add backend and frontend tests, including integration tests for the complete workflows.
+> •
+> Preserve all existing changes from the previous implementation. Do not discard or overwrite them.
+> •
+> Do not create branches, commit, push, merge, or reset anything.
+> •
+> Record prompts using the configured Git author: [REDACTED].
+> Do not stop after writing a plan or documenting limitations. Implement the features, run the relevant tests, fix failures, and report exactly what is complete and what remains.
+> Work on all three tasks together and integrate the frontend and backend properly.
+
+## 2026-12-01 16:04 +0200 · Omaima
+Changes: 2026-12-01 16:15
+
+> I want you to finish KAN-29, KAN-30, and KAN-45 together using the existing backend APIs and current project architecture ONLY.
+> Important instructions:
+> •
+> Do NOT create new backend APIs, database models, migrations, or backend features.
+> •
+> Do NOT invent endpoints or fake successful responses.
+> •
+> Reuse the existing backend functionality wherever possible.
+> •
+> Focus on completing the frontend and integrating it with the existing backend.
+> •
+> If a requirement cannot be implemented because the existing backend does not support it, clearly identify that limitation and implement only what is genuinely supported.
+> •
+> Do not stop to ask me about optional product decisions. Use the safest reasonable behavior supported by the existing implementation.
+> •
+> Do not create branches, commit, push, merge, or reset anything.
+> •
+> Work on all three tasks as one integrated implementation.
+> •
+> Preserve existing functionality and follow the project's coding conventions.
+> •
+> Add or update tests for the implemented functionality.
+> Start implementing now. First inspect the existing APIs and then make the necessary frontend changes. Do not just give me a plan or investigation report. I want working code.
 
 ## 2026-12-01 15:34 +0200 · NourElghaly
 Changes: none
@@ -1500,3 +1621,42 @@ Changes: none
 > IMPORTANT FINAL RULES:
 > •
 > Work in one continuous run and complete all feasible Sprint 1 work.
+## 2026-12-01 19:28 +0200 · Omaima Mokhtar Sayed Elshaib
+Changes: 2026-12-01 19:51
+
+> I need you to resolve ALL Git rebase conflicts in my Wasla repository in one pass because the deadline is very close.
+> First, inspect the complete current Git status and identify every unresolved conflict, not just the four files previously reported.
+> For every conflicted file:
+> 1.
+> Inspect the common base, current branch changes, and incoming changes.
+> 2.
+> Understand the purpose of both sides before resolving.
+> 3.
+> Merge compatible changes from both sides.
+> 4.
+> Preserve all existing functionality and avoid deleting working features.
+> 5.
+> Pay special attention to patient app navigation, booking, notifications, authentication, and profile functionality.
+> 6.
+> Preserve all work related to KAN-29, KAN-30, and KAN-45, as well as other team members' compatible changes.
+> 7.
+> Resolve conflicts in a way that keeps imports, types, components, routes, and dependencies consistent.
+> Previously identified conflicted files:
+> • apps/patient-app/app/(tabs)/README.md
+> • apps/patient-app/app/(tabs)/_layout.tsx
+> • apps/patient-app/app/(tabs)/book.tsx
+> • apps/patient-app/app/(tabs)/notifications.tsx
+> Check whether there are additional conflicts.
+> After resolving:
+> • Check that no conflict markers remain.
+> • Review the changes in every resolved file.
+> • Run appropriate non-destructive checks or tests if possible.
+> • Report any errors or decisions that need my attention.
+> STRICT RESTRICTIONS:
+> • Do not run git add.
+> • Do not stage any files.
+> • Do not commit or push.
+> • Do not abort or continue the rebase.
+> • Do not reset, clean, revert, or discard changes.
+> • Do not modify unrelated files.
+> • Do not overwrite other team members' work.

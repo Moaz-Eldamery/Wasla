@@ -7,10 +7,11 @@ interface ScreenHeaderProps {
   title: string;
   /** A smaller line under the title, for example the patient's name. */
   subtitle?: string;
+  showProfileLink?: boolean;
 }
 
 /** The header every tab shares: the screen title, the language switch and logout. */
-export function ScreenHeader({ title, subtitle }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, showProfileLink = true }: ScreenHeaderProps) {
   const { t } = useTranslation();
   const router = useRouter();
   const rtl = isRtlLanguage(getAppLanguage());
@@ -33,6 +34,17 @@ export function ScreenHeader({ title, subtitle }: ScreenHeaderProps) {
         ) : null}
       </View>
       <View style={[styles.actions, rtl ? styles.rowReverse : styles.row]}>
+        {showProfileLink ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityHint={t('profile.openProfileHint')}
+            testID="profile-link-button"
+            onPress={() => router.push('/(tabs)/profile')}
+            style={styles.profileButton}
+          >
+            <Text style={styles.profileButtonText}>{t('profile.openProfile')}</Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           testID="language-toggle-button"
@@ -58,6 +70,7 @@ const styles = StyleSheet.create({
   header: {
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 12,
     marginBottom: 16,
   },
@@ -69,6 +82,7 @@ const styles = StyleSheet.create({
   },
   titleBlock: {
     flexShrink: 1,
+    minWidth: 0,
   },
   title: {
     fontSize: 24,
@@ -82,9 +96,25 @@ const styles = StyleSheet.create({
   },
   actions: {
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
   },
+  profileButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    backgroundColor: '#E3EEF9',
+    borderRadius: 8,
+  },
+  profileButtonText: {
+    color: '#0B5CAB',
+    fontWeight: '600',
+    fontSize: 13,
+  },
   langButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
     backgroundColor: '#E3EEF9',
@@ -96,6 +126,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
   },
   logoutButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: 12,
     paddingVertical: 8,
     backgroundColor: '#FEE2E2',

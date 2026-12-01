@@ -1,19 +1,24 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import ForgotPasswordScreen from './app/(auth)/forgot-password';
 import LoginScreen from './app/(auth)/login';
 import SignUpScreen from './app/(auth)/sign-up';
 import VerifyCodeScreen from './app/(auth)/verify-code';
 import { Linking } from 'react-native';
 import AssistantScreen from './app/(tabs)/assistant';
 import BookScreen from './app/(tabs)/book';
-import ResultsScreen from './app/(tabs)/results';
-import VisitScreen from './app/(tabs)/visit';
 import NotificationsScreen from './app/(tabs)/notifications';
+import ProfileScreen from './app/(tabs)/profile';
+import ResultsScreen from './app/(tabs)/results';
+import TabsLayout from './app/(tabs)/_layout';
+import VisitScreen from './app/(tabs)/visit';
 import FollowUpsScreen from './app/(tabs)/follow-ups';
 import DependentsScreen from './app/(tabs)/dependents';
 import Index from './app/index';
 import { VISIT_REFRESH_MS, getVisitSteps } from './components/VisitSteps';
+import { Dropdown } from './components/Dropdown';
+import { ScreenHeader } from './components/ScreenHeader';
 import {
   clearSession,
   getSessionToken,
@@ -80,7 +85,33 @@ jest.mock('expo-router', () => ({
     }, [effect, refocus]);
   },
   Stack: () => null,
-  Tabs: Object.assign(() => null, { Screen: () => null }),
+  Tabs: Object.assign(
+    ({ children }: { children?: import('react').ReactNode }) => {
+      const { View } = jest.requireActual('react-native');
+      const React = jest.requireActual('react');
+      return React.createElement(View, null, children);
+    },
+    {
+      Screen: ({
+        name,
+        options,
+      }: {
+        name: string;
+        options?: { tabBarAccessibilityLabel?: string; tabBarBadge?: string | number };
+      }) => {
+        const { Text } = jest.requireActual('react-native');
+        const React = jest.requireActual('react');
+        return React.createElement(
+          Text,
+          {
+            testID: `tab-${name}`,
+            accessibilityLabel: options?.tabBarAccessibilityLabel,
+          },
+          options?.tabBarBadge == null ? '' : String(options.tabBarBadge),
+        );
+      },
+    },
+  ),
 }));
 
 jest.mock('react-native-safe-area-context', () => {
@@ -249,7 +280,10 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
       expect(await screen.findByText('Read')).toBeTruthy();
       expect(screen.getByText('No unread notifications')).toBeTruthy();
       await fireEvent.press(screen.getByText('Open My Visit'));
-      expect(mockPush).toHaveBeenCalledWith('/(tabs)/visit');
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/(tabs)/visit',
+        params: { appointmentId: item.appointmentId },
+      });
     });
     it('shows empty history and updates it live without opening other patients data', async () => {
       const routes = { 'GET /me/notifications': { items: [] as typeof item[], nextCursor: null, unreadCount: 0 } };
@@ -304,11 +338,14 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
     });
     it('renders Arabic saved messages and sends result notifications to Results', async () => {
       await setAppLanguage('ar');
-      routeFetch({ 'GET /me/notifications': { items: [{ ...item, kind: 'RESULT_READY' }], nextCursor: null, unreadCount: 1 } });
+      routeFetch({ 'GET /me/notifications': { items: [{ ...item, kind: 'RESULT_READY', testId: 'test-1', readAt: '2026-12-01T07:01:00Z' }], nextCursor: null, unreadCount: 0 } });
       await render(<NotificationsScreen />);
       expect(await screen.findByText('تم حفظ موعدك.')).toBeTruthy();
-      await fireEvent.press(screen.getByText('فتح النتائج'));
-      expect(mockPush).toHaveBeenCalledWith('/(tabs)/results');
+      await fireEvent.press(screen.getByLabelText(/تم تأكيد الموعد/));
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/(tabs)/results',
+        params: { testId: 'test-1' },
+      });
     });
     it('expires the local session when the inbox request is unauthorized', async () => {
       routeFetch({ 'GET /me/notifications': () => jsonResponse({ error: { code: 'UNAUTHENTICATED', message: 'Expired' } }, 401) });
@@ -615,6 +652,244 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
     });
   });
 
+  it('labels login fields for assistive technology and announces validation errors', async () => {
+    await render(<LoginScreen />);
+
+    expect(screen.getByTestId('login-phone-input').props.accessibilityLabel).toBe('Mobile Number');
+    expect(screen.getByTestId('login-password-input').props.accessibilityLabel).toBe('Password');
+
+    await fireEvent.press(screen.getByTestId('login-submit-button'));
+    expect((await screen.findByTestId('login-error')).props.accessibilityRole).toBe('alert');
+  });
+
+  it('updates the patient profile through the authenticated profile API', async () => {
+    setSession('profile-session-token');
+    const profile = {
+      id: patientUser.id,
+      name: patientUser.name,
+      phone: patientUser.phone,
+      emergencyContact: null,
+    };
+    const updatedProfile = {
+      ...profile,
+      name: 'Salma Hassan Updated',
+      emergencyContact: { name: 'Hana Hassan', phone: '+201000000007' },
+    };
+    routeFetch({
+      'GET /auth/me/profile': profile,
+      'PUT /auth/me/profile': updatedProfile,
+    });
+
+    await render(<ProfileScreen />);
+
+    expect((await screen.findByTestId('profile-name')).props.value).toBe('Salma Hassan');
+    expect(screen.getByTestId('profile-phone').props.children).toBe('+201000000006');
+    await fireEvent.changeText(screen.getByTestId('profile-name'), 'Salma Hassan Updated');
+    await fireEvent.changeText(screen.getByTestId('profile-emergency-name'), 'Hana Hassan');
+    await fireEvent.press(screen.getByTestId('profile-save'));
+    expect(await screen.findByText(en.errors.VALIDATION_FAILED)).toBeTruthy();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    await fireEvent.changeText(
+      screen.getByTestId('profile-emergency-phone'),
+      '+201000000007',
+    );
+    await fireEvent.press(screen.getByTestId('profile-save'));
+
+    expect(await screen.findByText('Profile updated.')).toBeTruthy();
+    const updateCall = (globalThis.fetch as jest.Mock).mock.calls[1];
+    expect(updateCall[0]).toMatch(/\/auth\/me\/profile$/);
+    expect(JSON.parse(updateCall[1].body)).toEqual({
+      name: 'Salma Hassan Updated',
+      emergencyContact: { name: 'Hana Hassan', phone: '+201000000007' },
+    });
+  });
+
+  it('changes the patient phone only after confirming the code for the requested number', async () => {
+    setSession('phone-change-session-token');
+    const profile = {
+      id: patientUser.id,
+      name: patientUser.name,
+      phone: patientUser.phone,
+      emergencyContact: null,
+    };
+    routeFetch({
+      'GET /auth/me/profile': profile,
+      'POST /auth/me/phone-change/request': {
+        expiresAt: '2026-12-01T08:00:00Z',
+        simulatedCode: '234567',
+      },
+      'POST /auth/me/phone-change/confirm': {
+        ...profile,
+        phone: '+201000000007',
+      },
+    });
+
+    await render(<ProfileScreen />);
+    await fireEvent.changeText(screen.getByLabelText('New mobile number'), '+201000000007');
+    await fireEvent.press(screen.getByTestId('profile-send-phone-code'));
+    expect(await screen.findByText('Simulated SMS code: 234567')).toBeTruthy();
+    expect(screen.getByTestId('profile-phone').props.children).toBe(patientUser.phone);
+
+    await fireEvent.changeText(screen.getByLabelText('6-Digit Verification Code'), '234567');
+    await fireEvent.press(screen.getByTestId('profile-verify-phone-code'));
+    await waitFor(() =>
+      expect(screen.getByTestId('profile-phone').props.children).toBe('+201000000007'),
+    );
+
+    const calls = (globalThis.fetch as jest.Mock).mock.calls;
+    expect(JSON.parse(calls[1][1].body)).toEqual({ phone: '+201000000007' });
+    expect(JSON.parse(calls[2][1].body)).toEqual({
+      phone: '+201000000007',
+      code: '234567',
+    });
+  });
+
+  it('requests and confirms password recovery using the simulated reset code', async () => {
+    routeFetch({
+      'POST /auth/password-reset/request': {
+        expiresAt: '2026-12-01T08:00:00Z',
+        simulatedCode: '123456',
+      },
+      'POST /auth/password-reset/confirm': {},
+    });
+    await render(<ForgotPasswordScreen />);
+
+    await fireEvent.changeText(screen.getByTestId('password-reset-phone'), patientUser.phone);
+    await fireEvent.press(screen.getByTestId('password-reset-request'));
+
+    expect(await screen.findByTestId('password-reset-notice')).toBeTruthy();
+    expect(await screen.findByText('Simulated SMS code: 123456')).toBeTruthy();
+    expect(screen.getByTestId('password-reset-code').props.value).toBe('');
+    const [url, init] = (globalThis.fetch as jest.Mock).mock.calls[0];
+    expect(url).toMatch(/\/auth\/password-reset\/request$/);
+    expect(JSON.parse(init.body)).toEqual({ phone: patientUser.phone });
+    await fireEvent.changeText(screen.getByTestId('password-reset-code'), '123456');
+    await fireEvent.changeText(screen.getByTestId('password-reset-password'), 'a-new-password');
+    await fireEvent.press(screen.getByTestId('password-reset-submit'));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/(auth)/login'));
+    const [confirmUrl, confirmInit] = (globalThis.fetch as jest.Mock).mock.calls[1];
+    expect(confirmUrl).toMatch(/\/auth\/password-reset\/confirm$/);
+    expect(JSON.parse(confirmInit.body)).toEqual({
+      phone: patientUser.phone,
+      code: '123456',
+      password: 'a-new-password',
+    });
+  });
+
+  it('marks inbox notifications read and routes to their related visit or result', async () => {
+    setSession('notifications-session-token', patientUser);
+    const appointmentNotification = {
+      id: 'notification-appointment',
+      kind: 'BOOKING_CONFIRMED',
+      title: { en: 'Appointment confirmed', ar: 'تم تأكيد الموعد' },
+      body: { en: 'Your appointment is saved.', ar: 'تم حفظ موعدك.' },
+      appointmentId: 'appointment-1',
+      testId: null,
+      createdAt: '2026-11-06T10:00:00Z',
+      readAt: null,
+    };
+    const resultNotification = {
+      id: 'notification-result',
+      kind: 'RESULT_READY',
+      title: { en: 'Result ready', ar: 'نتيجة التحليل جاهزة' },
+      body: { en: 'A result is available.', ar: 'تتوفر نتيجة.' },
+      appointmentId: 'appointment-2',
+      testId: 'test-2',
+      createdAt: '2026-11-07T10:00:00Z',
+      readAt: null,
+    };
+    routeFetch({
+      'GET /me/notifications': { items: [resultNotification, appointmentNotification], nextCursor: null, unreadCount: 2 },
+      'POST /notifications/notification-appointment/read': {
+        ...appointmentNotification,
+        readAt: '2026-11-08T10:00:00Z',
+      },
+      'POST /notifications/notification-result/read': {
+        ...resultNotification,
+        readAt: '2026-11-08T10:00:00Z',
+      },
+    });
+
+    await render(<NotificationsScreen />);
+    const appointmentButton = await screen.findByRole('button', {
+      name: /^Appointment confirmed,/,
+    });
+    await fireEvent.press(appointmentButton);
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/(tabs)/visit',
+        params: { appointmentId: 'appointment-1' },
+      }),
+    );
+    await fireEvent.press(await screen.findByRole('button', { name: /^Result ready,/ }));
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/(tabs)/results',
+        params: { testId: 'test-2' },
+      }),
+    );
+  });
+
+  it('updates the accessible unread badge when a notification arrives live', async () => {
+    setSession('notifications-session-token', patientUser);
+    let unread = 2;
+    routeFetch({
+      'GET /me/notifications': () => jsonResponse({ items: [], nextCursor: null, unreadCount: unread }),
+    });
+
+    await render(<TabsLayout />);
+    await waitFor(() => expect(screen.getByTestId('tab-notifications').props.children).toBe('2'));
+    expect(screen.getByTestId('tab-notifications').props.accessibilityLabel).toBe(
+      'Inbox, 2 unread',
+    );
+
+    unread = 0;
+    await act(async () => {
+      liveSend({ type: 'notifications.changed' });
+    });
+    await waitFor(() => expect(screen.getByTestId('tab-notifications').props.children).toBe(''));
+    expect(screen.getByTestId('tab-notifications').props.accessibilityLabel).toBe(
+      'Inbox, 0 unread',
+    );
+  });
+
+  it('provides an accessible route from the shared header to the profile', async () => {
+    await render(<ScreenHeader title="My Visit" />);
+
+    const profileButton = screen.getByTestId('profile-link-button');
+    expect(profileButton.props.accessibilityRole).toBe('button');
+    expect(profileButton.props.accessibilityHint).toBe('View your account details');
+    await fireEvent.press(profileButton);
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/profile');
+  });
+
+  it('exposes dropdown selection state and keeps long option text available', async () => {
+    await render(
+      <Dropdown
+        label="Choose a clinic"
+        placeholder="Choose a clinic"
+        options={[
+          {
+            value: 'clinic',
+            label: 'A deliberately long clinic name that must remain readable',
+          },
+        ]}
+        value="clinic"
+        onChange={jest.fn()}
+        testID="accessible-dropdown"
+      />,
+    );
+
+    const field = screen.getByTestId('accessible-dropdown');
+    expect(field.props.accessibilityRole).toBe('button');
+    expect(field.props.accessibilityLabel).toBe('Choose a clinic: A deliberately long clinic name that must remain readable');
+    await fireEvent.press(field);
+
+    const option = await screen.findByTestId('accessible-dropdown-option-clinic');
+    expect(option.props.accessibilityState.selected).toBe(true);
+    expect(screen.getByText('A deliberately long clinic name that must remain readable').props.numberOfLines).toBeUndefined();
+  });
+
   describe('booking with dropdowns', () => {
     beforeEach(() => {
       setSession('live-token-abc', patientUser);
@@ -795,6 +1070,78 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
         'Your visit was moved to this time: Dr. Kareem is away at a conference',
       );
       expect(screen.getByTestId('visit-doctor').props.children).toBe('Dr. Karim Hassan');
+    });
+
+    it('requires confirmation before cancelling a future booked appointment', async () => {
+      const visit = appointmentWith(appointmentId, 'BOOKED', '2030-01-03T08:00:00Z');
+      let cancelled = false;
+      routeFetch({
+        'GET /me/appointments?when=upcoming': () =>
+          jsonResponse(cancelled ? [] : [visit]),
+        'GET /me/appointments?when=past': [],
+        [`GET /appointments/${appointmentId}/journey`]: journeyAt(
+          appointmentId,
+          'BOOKED',
+          'Come at your time',
+        ),
+        'GET /me/results': [],
+        [`POST /appointments/${appointmentId}/cancel`]: () => {
+          cancelled = true;
+          return jsonResponse({ ...visit, status: 'CANCELLED' });
+        },
+      });
+
+      await render(<VisitScreen />);
+      await fireEvent.press(await screen.findByTestId('visit-cancel'));
+      expect(screen.getByTestId('visit-confirm-cancel')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('visit-confirm-cancel'));
+
+      expect(await screen.findByTestId('visit-empty')).toBeTruthy();
+      const cancelCall = (globalThis.fetch as jest.Mock).mock.calls.find(
+        ([url, init]) => url.endsWith(`/appointments/${appointmentId}/cancel`) && init.method === 'POST',
+      );
+      expect(cancelCall).toBeTruthy();
+    });
+
+    it('reschedules only with a listed same-doctor clinic slot', async () => {
+      const visit = appointmentWith(appointmentId, 'BOOKED', '2030-01-03T08:00:00Z');
+      const newSlot = slotAt(
+        '55555555-0000-0000-0000-000000000001',
+        visit.doctor.id,
+        '2030-01-05T08:00:00Z',
+      );
+      const movedVisit = { ...visit, startsAt: newSlot.startsAt };
+      let rescheduled = false;
+      routeFetch({
+        'GET /me/appointments?when=upcoming': () =>
+          jsonResponse([rescheduled ? movedVisit : visit]),
+        'GET /me/appointments?when=past': [],
+        [`GET /appointments/${appointmentId}/journey`]: journeyAt(
+          appointmentId,
+          'BOOKED',
+          'Come at your time',
+        ),
+        'GET /me/results': [],
+        [`GET /doctors/${visit.doctor.id}/slots`]: [newSlot],
+        [`POST /appointments/${appointmentId}/reschedule`]: () => {
+          rescheduled = true;
+          return jsonResponse(movedVisit);
+        },
+      });
+
+      await render(<VisitScreen />);
+      await fireEvent.press(await screen.findByTestId('visit-reschedule'));
+      await screen.findByTestId('visit-reschedule-slots');
+      await fireEvent.press(screen.getByTestId('visit-review-reschedule'));
+      await fireEvent.press(screen.getByTestId('visit-confirm-reschedule'));
+
+      await waitFor(() => {
+        const request = (globalThis.fetch as jest.Mock).mock.calls.find(
+          ([url, init]) => url.endsWith(`/appointments/${appointmentId}/reschedule`) && init.method === 'POST',
+        );
+        expect(request).toBeTruthy();
+        expect(JSON.parse(request[1].body)).toEqual({ slotId: newSlot.id });
+      });
     });
 
     it('shows the checked-in step with people ahead and where to go, and keeps it current live and every minute', async () => {

@@ -74,6 +74,7 @@ Indexes / constraints:
 - check `accounts_login_identifier`: an independent patient has a phone and no email; a managed patient may have no phone; staff have email (updated by `20261201125400_dependents`)
 - check `accounts_managed_profile`: managed_only implies PATIENT, null phone/email/phone_verified_at (KAN-53). Session validation refuses managed-only accounts even if a session row exists.
 - check `accounts_email_lowercase`: `email = lower(email)` (same migration)
+- check `accounts_emergency_contact_pair`: both emergency-contact columns are null or both are set, with a nonblank name and Egyptian mobile number when set (raw SQL, migration `20261201030000_account_recovery`)
 
 `wasla_core` can't read `email` (its column grant is `id, type, name, phone, roles, active`).
 
@@ -107,7 +108,9 @@ Phone verification codes. Rate limits for sending and checking codes are counted
 | expires_at | timestamptz | no | |
 | consumed_at | timestamptz | yes | set when the code is used |
 
-Indexes: (`account_id`, `purpose`, `created_at`).
+Indexes: (`account_id`, `purpose`, `created_at`); (`purpose`, `target_phone`, `created_at`).
+
+Check `otp_codes_phone_change_target`: `target_phone` is set exactly for `PHONE_CHANGE` codes (raw SQL, migration `20261201162900_patient_self_service_notifications`).
 
 ### auth.rate_limits
 Persistent login failure and recovery-send counters (KAN-24). The key is SHA-256 of scope and normalized identifier; raw phone numbers and emails are not stored here. Only `wasla_auth` has runtime access. Updates are serialized by a transaction-level advisory lock on the key.
@@ -504,8 +507,8 @@ Live-update events (KAN-27). Each is written in the same transaction as the chan
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | id | bigint | no | primary key, auto-increment; delivery order |
-| type | text | no | `appointment.changed`, `test.changed`, `slots.changed` or `notifications.changed` |
-| payload | jsonb | no | the IDs: `appointmentId`, `testId`, `clinicId` or (inbox audience only) `patientId` |
+| type | text | no | `appointment.changed`, `test.changed`, `slots.changed`, `notifications.changed` or `notification.changed` |
+| payload | jsonb | no | only IDs: appointment/test/clinic, or the inbox owner's patient ID and optional notification ID |
 | created_at | timestamptz | no | default now |
 | published_at | timestamptz | yes | set when the poller delivers it; null while new. Delivered rows are deleted after a day |
 
@@ -619,6 +622,8 @@ Prisma can't express these, so they are written by hand at the end of `database/
 - `20261130231500_appointment_series`: checks `appointment_series_every_weeks` and `appointment_series_visits` on `core.appointment_series` (see that table).
 - `20261130230000_service_approvals`: check `service_approvals_decision` on `core.service_approvals` (see that table).
 - `20261130223000_document_templates`: revokes `UPDATE` and `DELETE` on `core.issued_documents` from `wasla_core`.
+- `20261201162800_auth_recovery_otp_purposes`: idempotently adds the `PASSWORD_RESET` and `PHONE_CHANGE` OTP purposes, which are already present from `20261201030000_account_recovery`.
+- `20261201162900_patient_self_service_notifications`: adds the remaining OTP target-phone constraint/index only. Emergency contacts and the patient-owned notifications table are already created by `20261201030000_account_recovery` and `20261201093800_notifications`, respectively.
 
 - `20261201093800_notifications`: check `notifications_result_test` on `core.notifications`; test IDs are present exactly for released-result notifications.
 - `20261201125400_dependents`: managed-only account/login checks, dependency relationship checks and ownership validation trigger; auth SELECT/INSERT and core SELECT-only grants on core.dependents.

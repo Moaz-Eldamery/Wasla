@@ -263,14 +263,27 @@ export default function BookScreen() {
       </Pressable>}
 
       {errorMessage ? (
-        <View style={styles.errorBox} testID="booking-error">
+        <View
+          style={styles.errorBox}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          testID="booking-error"
+        >
           <Text style={[styles.errorText, rtl && styles.textRtl]}>{errorMessage}</Text>
         </View>
       ) : null}
 
       {booked ? (
-        <View style={styles.successBox} testID="booking-success">
-          <Text style={[styles.successText, rtl && styles.textRtl]}>
+        <View
+          style={styles.successBox}
+          accessibilityLiveRegion="polite"
+          testID="booking-success"
+        >
+          <Text
+            style={[styles.successText, rtl && styles.textRtl]}
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
             {t(changeAppointmentId ? 'dependents.changed' : 'booking.bookingSuccess')}
           </Text>
           <Pressable
@@ -451,6 +464,7 @@ const styles = StyleSheet.create({
   bookButton: {
     backgroundColor: '#0B5CAB',
     borderRadius: 10,
+    minHeight: 48,
     paddingVertical: 14,
     alignItems: 'center',
   },

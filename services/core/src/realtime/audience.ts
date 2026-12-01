@@ -9,7 +9,13 @@ export const patientRoom = (patientId: string) => `patient:${patientId}`;
 /** What a screen is told: only that something changed, and which of its own records. */
 export interface LiveMessage {
   room: string;
-  payload: { type: LiveEvent['type'] | 'queue.changed'; appointmentId?: string; testId?: string; clinicId?: string };
+  payload: {
+    type: LiveEvent['type'] | 'queue.changed';
+    appointmentId?: string;
+    testId?: string;
+    clinicId?: string;
+    notificationId?: string;
+  };
 }
 
 /**
@@ -26,6 +32,12 @@ export async function audienceOf(prisma: PrismaService, event: LiveEvent): Promi
       return [{ room: patientRoom(event.patientId), payload: { type: event.type } }];
     case 'slots.changed':
       return [{ room: clinicRoom(event.clinicId), payload: { type: event.type, clinicId: event.clinicId } }];
+
+    case 'notification.changed':
+      return [{
+        room: patientRoom(event.patientId),
+        payload: { type: event.type, notificationId: event.notificationId },
+      }];
 
     case 'test.changed': {
       const test = await prisma.testOrder.findUnique({
