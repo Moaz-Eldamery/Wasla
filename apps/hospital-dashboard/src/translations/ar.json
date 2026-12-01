@@ -816,7 +816,8 @@
       "PENDING": "بانتظار الحجز",
       "BOOKED": "محجوز",
       "COMPLETED": "تم الكشف",
-      "CANCELLED": "ملغاة"
+      "CANCELLED": "ملغاة",
+      "PATIENT_CANCELLED": "ألغاها المريض"
     },
     "notYet": "يمكنك تحويل المريض بعد دخوله إليك.",
     "referTitle": "تحويل إلى قسم آخر",

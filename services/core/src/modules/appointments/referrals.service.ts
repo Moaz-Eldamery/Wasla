@@ -5,12 +5,23 @@ import { ApiError, notFound } from '../../shared/api-error.js';
 import { AuditService } from '../../shared/audit.service.js';
 import type { Caller } from '../../shared/caller.js';
 import { PrismaService } from '../../shared/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { appointmentSelect, toAppointmentView, type AppointmentView } from './appointment.views.js';
 import { HOLDS_SLOT, isUniqueViolation } from './appointments.service.js';
 import type { BookReferralDto, ReferralDto } from './dto/referral.dto.js';
 import { linkFollowUp } from './follow-ups.service.js';
 
-export type ReferralStatus = 'PENDING' | 'BOOKED' | 'COMPLETED' | 'CANCELLED';
+export type ReferralStatus = 'PENDING' | 'BOOKED' | 'COMPLETED' | 'CANCELLED' | 'PATIENT_CANCELLED';
+
+/**
+ * Waiting for reception: nothing booked yet, or the patient cancelled the visit booked for it
+ * (KAN-25). Staff cancelling the slot or a no-show unlink the visit instead, so a linked
+ * cancelled visit always means the patient cancelled it.
+ */
+const TO_BOOK = {
+  cancelledAt: null,
+  OR: [{ bookedAppointmentId: null }, { bookedAppointment: { status: 'CANCELLED' } }],
+} satisfies Prisma.ReferralWhereInput;
 
 /** `Referral` in the contract. `reason` is null for receptionists, who see no medical details. */
 export interface ReferralView {
@@ -53,6 +64,7 @@ type ReferralRow = Prisma.ReferralGetPayload<{ select: typeof referralSelect }>;
 export function referralStatus(r: { cancelledAt: Date | null; bookedAppointment: { status: string } | null }): ReferralStatus {
   if (r.cancelledAt) return 'CANCELLED';
   if (!r.bookedAppointment) return 'PENDING';
+  if (r.bookedAppointment.status === 'CANCELLED') return 'PATIENT_CANCELLED';
   return r.bookedAppointment.status === 'COMPLETED' ? 'COMPLETED' : 'BOOKED';
 }
 
@@ -86,6 +98,7 @@ export class ReferralsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** By the visit's own doctor, while the visit is in consultation or completed. */
@@ -127,13 +140,13 @@ export class ReferralsService {
     return { made: made.map((r) => toReferralView(r, true)), bookedFor: bookedFor && toReferralView(bookedFor, true) };
   }
 
-  /** By the referring doctor, while nothing is booked for it yet. */
+  /** By the referring doctor, while nothing is booked for it (or the patient cancelled that visit). */
   async cancel(caller: Caller, referralId: string, now: Date = new Date()): Promise<ReferralView> {
     const referral = await this.prisma.referral.findUnique({ where: { id: referralId }, select: { doctorId: true } });
     if (!referral || referral.doctorId !== caller.id) throw await this.denied(caller, 'referral.cancel', referralId);
     return this.prisma.$transaction(async (tx) => {
       const { count } = await tx.referral.updateMany({
-        where: { id: referralId, cancelledAt: null, bookedAppointmentId: null },
+        where: { id: referralId, ...TO_BOOK },
         data: { cancelledAt: now },
       });
       if (count === 0) throw new ApiError(409, 'INVALID_TRANSITION', 'Only a referral that is not booked yet can be cancelled.');
@@ -143,13 +156,13 @@ export class ReferralsService {
   }
 
   /**
-   * Pending referrals to the departments of the receptionist's clinics,
-   * oldest first. Without the reason: receptionists see no medical details.
+   * Referrals to book (pending, or the patient cancelled the visit booked for
+   * them) in the departments of the receptionist's clinics, oldest first. Without the reason: receptionists see no medical details.
    */
   async pendingForReceptionist(caller: Caller): Promise<ReferralView[]> {
     const departments = await this.receptionDepartments(caller.id);
     const rows = await this.prisma.referral.findMany({
-      where: { departmentId: { in: departments }, cancelledAt: null, bookedAppointmentId: null },
+      where: { departmentId: { in: departments }, ...TO_BOOK },
       orderBy: { createdAt: 'asc' },
       select: referralSelect,
     });
@@ -165,7 +178,7 @@ export class ReferralsService {
   async book(caller: Caller, referralId: string, input: BookReferralDto, now: Date = new Date()): Promise<AppointmentView> {
     const referral = await this.prisma.referral.findUnique({
       where: { id: referralId },
-      select: { patientId: true, departmentId: true, cancelledAt: true, bookedAppointmentId: true },
+      select: { patientId: true, departmentId: true, cancelledAt: true, bookedAppointmentId: true, bookedAppointment: { select: { status: true } } },
     });
     const slot = await this.prisma.slot.findUnique({
       where: { id: input.slotId },
@@ -182,7 +195,7 @@ export class ReferralsService {
     if (!referral || !(await this.receptionDepartments(caller.id)).includes(referral.departmentId)) {
       throw await this.denied(caller, 'referral.book', referralId);
     }
-    if (referral.cancelledAt || referral.bookedAppointmentId) {
+    if (referral.cancelledAt || (referral.bookedAppointmentId && referral.bookedAppointment?.status !== 'CANCELLED')) {
       throw new ApiError(409, 'INVALID_TRANSITION', 'This referral is already booked or cancelled.');
     }
     if (!slot || slot.clinic.departmentId !== referral.departmentId || !(await this.isAssigned(caller.id, slot.clinicId))) {
@@ -201,13 +214,15 @@ export class ReferralsService {
           data: { patientId: referral.patientId, slotId: input.slotId },
           select: appointmentSelect,
         });
+        // Only if nobody booked it in between: still unlinked, or still linked to the visit the patient cancelled.
         const { count } = await tx.referral.updateMany({
-          where: { id: referralId, cancelledAt: null, bookedAppointmentId: null },
+          where: { id: referralId, cancelledAt: null, bookedAppointmentId: referral.bookedAppointmentId },
           data: { bookedAppointmentId: created.id },
         });
         if (count === 0) throw new ApiError(409, 'INVALID_TRANSITION', 'This referral was just booked or cancelled.');
         await linkFollowUp(tx, referral.patientId, slot.doctorId, created.id);
         await publishEvent(tx, { type: 'appointment.changed', appointmentId: created.id });
+        await this.notifications.confirmed(tx, created);
         await this.audit.record(
           { caller, action: 'appointment.book', entityType: 'appointment', entityId: created.id, outcome: 'SUCCESS', details: { slotId: input.slotId, referralId } },
           tx,

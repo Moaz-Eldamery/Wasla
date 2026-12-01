@@ -61,6 +61,18 @@ const CORE_ROUTES: readonly RoutePermission[] = [
   route('post', '/slots/:slotId/block', ['RECEPTIONIST']),
   route('post', '/slots/:slotId/unblock', ['RECEPTIONIST']),
   route('post', '/slots/:slotId/cancel', ['RECEPTIONIST']),
+  // Patient cancel/reschedule (KAN-25), follow-ups (KAN-40), dependents (KAN-53)
+  route('post', '/appointments/:appointmentId/cancel', ['PATIENT']),
+  route('post', '/appointments/:appointmentId/reschedule', ['PATIENT']),
+  route('get', '/me/follow-ups', ['PATIENT']),
+  route('get', '/dependents/:dependentId/appointments', ['PATIENT']),
+  route('post', '/dependents/:dependentId/appointments', ['PATIENT']),
+  route('post', '/dependents/:dependentId/appointments/:appointmentId/cancel', ['PATIENT']),
+  route('post', '/dependents/:dependentId/appointments/:appointmentId/reschedule', ['PATIENT']),
+
+  // Notifications inbox (KAN-38)
+  route('get', '/me/notifications', ['PATIENT']),
+  route('post', '/notifications/:notificationId/read', ['PATIENT']),
 
   // Queue & check-in
   route('post', '/appointments/:appointmentId/check-in', ['RECEPTIONIST']),

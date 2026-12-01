@@ -8,6 +8,7 @@ import { AuditService } from '../../shared/audit.service.js';
 import { cairoToday } from '../../shared/cairo-time.js';
 import type { Caller } from '../../shared/caller.js';
 import { PrismaService } from '../../shared/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import {
   AppointmentsService,
   type AppointmentView,
@@ -104,6 +105,7 @@ export class QueueService {
     private readonly audit: AuditService,
     private readonly appointments: AppointmentsService,
     private readonly ai: AiClientService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   // ---------------------------------------------------------------- moving through the visit
@@ -121,6 +123,7 @@ export class QueueService {
       where: { id: appointmentId },
       select: {
         status: true,
+        slotId: true,
         slot: { select: { clinicId: true, startsAt: true } },
       },
     });
@@ -154,6 +157,7 @@ export class QueueService {
         'CHECKED_IN',
         { checkedInAt: now },
         'appointment.check_in',
+        appointment.slotId,
       ),
     );
     return this.appointments.view(appointmentId);
@@ -350,6 +354,8 @@ export class QueueService {
         },
         tx,
       );
+      const current = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId }, select: { slot: { select: { clinicId: true, doctorId: true } } } });
+      await this.notifications.queueChanged(tx, current.slot.clinicId, current.slot.doctorId);
     });
     return this.appointments.view(appointmentId);
   }
@@ -366,9 +372,10 @@ export class QueueService {
     to: AppointmentStatus,
     times: Prisma.AppointmentUpdateManyMutationInput,
     action: string,
+    expectedSlotId?: string,
   ): Promise<void> {
     const { count } = await tx.appointment.updateMany({
-      where: { id: appointmentId, status: from },
+      where: { id: appointmentId, status: from, ...(expectedSlotId ? { slotId: expectedSlotId } : {}) },
       data: { ...times, status: to },
     });
     if (count === 0) {
@@ -377,6 +384,8 @@ export class QueueService {
       );
     }
     await publishEvent(tx, { type: 'appointment.changed', appointmentId });
+    const current = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId }, select: { slot: { select: { clinicId: true, doctorId: true } } } });
+    await this.notifications.queueChanged(tx, current.slot.clinicId, current.slot.doctorId);
     await this.audit.record(
       {
         caller,
@@ -405,8 +414,11 @@ export class QueueService {
     const peopleAhead = await this.prisma.appointment.count({
       where: {
         ...line(clinicId, appointment.doctor.id),
-        id: { not: appointment.id },
-        checkedInAt: { lte: now },
+        OR: aheadOf({
+          id: appointment.id,
+          checkedInAt: appointment.checkedInAt!,
+          movedUpAt: null,
+        }),
       },
     });
     return { appointment, queueNumber: peopleAhead + 1, peopleAhead };

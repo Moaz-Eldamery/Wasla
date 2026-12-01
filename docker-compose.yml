@@ -101,13 +101,15 @@ services:
       AI_SERVICE_URL: http://ai:8000
       # A local model answers slower than Claude: raise this when LLM_PROVIDER=ollama.
       AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-15000}
+      PUSH_ENABLED: ${PUSH_ENABLED:-false}
+      EXPO_ACCESS_TOKEN: ${EXPO_ACCESS_TOKEN:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
       minio-init:
         condition: service_completed_successfully
     # Deliberately not waiting for the AI service: the core must work without it.
-    networks: [edge, data, ai]
+    networks: [edge, data, ai, egress]
     restart: unless-stopped
     labels:
       - traefik.enable=true

@@ -4,7 +4,9 @@ import { OutboxPoller } from './outbox.poller.js';
 
 const NOW = new Date('2026-11-30T20:00:00Z');
 
-function setup(rows: { id: bigint; type: string; payload: Record<string, unknown> }[] = []) {
+function setup(
+  rows: { id: bigint; type: string; payload: Record<string, unknown> }[] = [],
+) {
   const prisma = {
     $queryRaw: vi.fn().mockResolvedValue(rows),
     outboxEvent: {
@@ -20,7 +22,10 @@ function setup(rows: { id: bigint; type: string; payload: Record<string, unknown
 describe('publishEvent', () => {
   it('saves only the IDs, in the transaction it is given', async () => {
     const tx = { outboxEvent: { create: vi.fn() } };
-    await publishEvent(tx as never, { type: 'appointment.changed', appointmentId: 'a1' });
+    await publishEvent(tx as never, {
+      type: 'appointment.changed',
+      appointmentId: 'a1',
+    });
     expect(tx.outboxEvent.create).toHaveBeenCalledWith({
       data: { type: 'appointment.changed', payload: { appointmentId: 'a1' } },
     });
@@ -28,6 +33,18 @@ describe('publishEvent', () => {
 });
 
 describe('OutboxPoller.tick', () => {
+  it('leaves events for the active server when this process is passive', async () => {
+    const { prisma, poller } = setup([
+      { id: 1n, type: 'appointment.changed', payload: { appointmentId: 'a1' } },
+    ]);
+    vi.stubEnv('BACKGROUND_WORKERS_ENABLED', 'false');
+    try {
+      expect(await poller.tick(NOW)).toBe(0);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it('marks new events as published and hands each to every handler, in order', async () => {
     const { prisma, poller } = setup([
       { id: 1n, type: 'appointment.changed', payload: { appointmentId: 'a1' } },

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { publishEvent } from '../../events/outbox.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { ApiError, notFound } from '../../shared/api-error.js';
@@ -18,6 +19,7 @@ import {
   type CreateSlotsResultView,
   type ScheduleSlotView,
 } from './schedule.views.js';
+import { lockSlots } from './slot-locks.js';
 
 /** Default and longest window of the schedule view, in Cairo days. */
 const DEFAULT_DAYS = 7;
@@ -52,6 +54,7 @@ export class ScheduleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** Every slot of the clinic between two Cairo days (both included), with its booking. */
@@ -196,21 +199,39 @@ export class ScheduleService {
    * cancelled too, with the same reason, so the patient sees why. A patient
    * who has already checked in can't have their slot cancelled.
    */
-  async cancel(caller: Caller, slotId: string, reason: string, now: Date = new Date()): Promise<ScheduleSlotView> {
-    const slot = await this.loadForChange(caller, slotId, 'slot.cancel', now);
-    if (slot.status === 'CANCELLED') throw transition('This slot is already cancelled.');
-    const holder = slot.appointments[0];
-    if (holder && holder.status !== 'BOOKED') {
-      throw transition('The patient has already checked in, so this slot can no longer be cancelled.');
-    }
-
+  async cancel(
+    caller: Caller,
+    slotId: string,
+    reason: string,
+    now: Date = new Date(),
+  ): Promise<ScheduleSlotView> {
     await this.prisma.$transaction(async (tx) => {
+      await lockSlots(tx, [slotId]);
+      const slot = await this.loadForChange(
+        caller,
+        slotId,
+        'slot.cancel',
+        now,
+        tx,
+      );
+      if (slot.status === 'CANCELLED')
+        throw transition('This slot is already cancelled.');
+      const holder = slot.appointments[0];
+      if (holder && holder.status !== 'BOOKED') {
+        throw transition(
+          'The patient has already checked in, so this slot can no longer be cancelled.',
+        );
+      }
+
       if (holder) {
         const { count } = await tx.appointment.updateMany({
           where: { id: holder.id, status: 'BOOKED' },
           data: { status: 'CANCELLED', cancelledAt: now, cancelReason: reason },
         });
-        if (count === 0) throw transition('This appointment was changed by someone else. Reload and try again.');
+        if (count === 0)
+          throw transition(
+            'This appointment was changed by someone else. Reload and try again.',
+          );
         // A follow-up booked into this slot is waiting to be booked again.
         await tx.followUpRequest.updateMany({
           where: { bookedAppointmentId: holder.id },
@@ -221,7 +242,11 @@ export class ScheduleService {
           where: { bookedAppointmentId: holder.id },
           data: { bookedAppointmentId: null },
         });
-        await publishEvent(tx, { type: 'appointment.changed', appointmentId: holder.id });
+        await publishEvent(tx, {
+          type: 'appointment.changed',
+          appointmentId: holder.id,
+        });
+        await this.notifications.cancelled(tx, holder.id);
         await this.audit.record(
           {
             caller,
@@ -238,10 +263,23 @@ export class ScheduleService {
         where: { id: slotId, status: slot.status },
         data: { status: 'CANCELLED', statusReason: reason },
       });
-      if (count === 0) throw transition('This slot was changed by someone else. Reload and try again.');
-      await publishEvent(tx, { type: 'slots.changed', clinicId: slot.clinicId });
+      if (count === 0)
+        throw transition(
+          'This slot was changed by someone else. Reload and try again.',
+        );
+      await publishEvent(tx, {
+        type: 'slots.changed',
+        clinicId: slot.clinicId,
+      });
       await this.audit.record(
-        { caller, action: 'slot.cancel', entityType: 'slot', entityId: slotId, outcome: 'SUCCESS', details: { booked: Boolean(holder) } },
+        {
+          caller,
+          action: 'slot.cancel',
+          entityType: 'slot',
+          entityId: slotId,
+          outcome: 'SUCCESS',
+          details: { booked: Boolean(holder) },
+        },
         tx,
       );
     });
@@ -251,8 +289,14 @@ export class ScheduleService {
   // ---------------------------------------------------------------- helpers
 
   /** The slot, if the caller works in its clinic and it hasn't ended yet. */
-  private async loadForChange(caller: Caller, slotId: string, action: string, now: Date) {
-    const slot = await this.prisma.slot.findUnique({
+  private async loadForChange(
+    caller: Caller,
+    slotId: string,
+    action: string,
+    now: Date,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    const slot = await db.slot.findUnique({
       where: { id: slotId },
       select: {
         clinicId: true,
@@ -262,11 +306,18 @@ export class ScheduleService {
       },
     });
     if (!slot) throw notFound();
-    if (!(await this.isAssigned(caller.id, slot.clinicId))) {
-      await this.audit.record({ caller, action, entityType: 'slot', entityId: slotId, outcome: 'DENIED' });
+    if (!(await this.isAssigned(caller.id, slot.clinicId, db))) {
+      await this.audit.record({
+        caller,
+        action,
+        entityType: 'slot',
+        entityId: slotId,
+        outcome: 'DENIED',
+      });
       throw notFound();
     }
-    if (slot.endsAt <= now) throw transition('This slot is over and can no longer be changed.');
+    if (slot.endsAt <= now)
+      throw transition('This slot is over and can no longer be changed.');
     return slot;
   }
 
@@ -280,10 +331,26 @@ export class ScheduleService {
     data: Prisma.SlotUpdateManyMutationInput,
   ): Promise<ScheduleSlotView> {
     await this.prisma.$transaction(async (tx) => {
-      const { count } = await tx.slot.updateMany({ where: { id: slotId, ...where }, data });
-      if (count === 0) throw transition('This slot was changed by someone else. Reload and try again.');
+      await lockSlots(tx, [slotId]);
+      const { count } = await tx.slot.updateMany({
+        where: { id: slotId, ...where },
+        data,
+      });
+      if (count === 0)
+        throw transition(
+          'This slot was changed by someone else. Reload and try again.',
+        );
       await publishEvent(tx, { type: 'slots.changed', clinicId });
-      await this.audit.record({ caller, action, entityType: 'slot', entityId: slotId, outcome: 'SUCCESS' }, tx);
+      await this.audit.record(
+        {
+          caller,
+          action,
+          entityType: 'slot',
+          entityId: slotId,
+          outcome: 'SUCCESS',
+        },
+        tx,
+      );
     });
     return this.view(slotId);
   }
@@ -299,8 +366,12 @@ export class ScheduleService {
     throw notFound();
   }
 
-  private async isAssigned(staffId: string, clinicId: string): Promise<boolean> {
-    const assignment = await this.prisma.staffClinic.findUnique({
+  private async isAssigned(
+    staffId: string,
+    clinicId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<boolean> {
+    const assignment = await db.staffClinic.findUnique({
       where: { staffId_clinicId: { staffId, clinicId } },
       select: { clinicId: true },
     });

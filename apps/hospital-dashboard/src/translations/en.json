@@ -816,7 +816,8 @@
       "PENDING": "Waiting to be booked",
       "BOOKED": "Booked",
       "COMPLETED": "Seen",
-      "CANCELLED": "Cancelled"
+      "CANCELLED": "Cancelled",
+      "PATIENT_CANCELLED": "Patient cancelled"
     },
     "notYet": "You can refer the patient once they are with you.",
     "referTitle": "Refer to another department",

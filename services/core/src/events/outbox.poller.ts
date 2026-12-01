@@ -39,6 +39,7 @@ export class OutboxPoller implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   onApplicationBootstrap(): void {
+    if (process.env.BACKGROUND_WORKERS_ENABLED === 'false') return;
     this.timer = setInterval(() => void this.tick(), POLL_MS);
     this.timer.unref();
   }
@@ -49,7 +50,7 @@ export class OutboxPoller implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** One read: delivers what's new and returns how many events it delivered. */
   async tick(now: Date = new Date()): Promise<number> {
-    if (this.busy) return 0;
+    if (this.busy || process.env.BACKGROUND_WORKERS_ENABLED === 'false') return 0;
     this.busy = true;
     try {
       const rows = await this.prisma.$transaction(async (tx) => {

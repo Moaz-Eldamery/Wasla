@@ -4,6 +4,17 @@ Everything about the database. See `schema.md` for the databases, schemas, DB us
 
 ## Files
 
+KAN-63 adds optional HA scripts, used only by `docker-compose.ha.yml` and the root `ha.sh`:
+
+- `ha-primary.sh`: refuses startup after the persistent primary fence, then delegates to the normal PostgreSQL entry point.
+- `ha-replication.sh`: idempotent privileged replication role/password, physical slot and same-network SCRAM rule; also works on an existing primary volume.
+- `ha-standby.sh`: creates a password file, takes a physical base backup only into an empty standby volume, streams with the slot and refuses conflicting promoted/routing state. Never clears data.
+- `ha-state.sh`: narrow state operations on a private named volume; maintains active server/writer selections and the primary fence.
+- `ha-gateway.sh`: validates persisted selections, generates one active auth/core route set with all gateway protections and an unexposed database TCP route. Uses Traefik's file provider, without the Docker socket.
+- `ha-core.sh`: enables outbox/push consumers only on the selected core process before starting Node.
+
+Full operation, asynchronous-loss limits, post-promotion recovery and synthetic crash verification: `../HA.md`.
+
 - `init.sh`: runs once, when Postgres starts on an empty volume. It creates:
   - the `wasla_clinical` database, with the `auth` and `core` schemas
   - the `wasla_ai` database, with pgvector

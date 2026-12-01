@@ -24,7 +24,8 @@
     },
     "scheme": "wasla",
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-notifications"
     ]
   }
 }

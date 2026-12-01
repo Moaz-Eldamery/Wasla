@@ -6,6 +6,7 @@ import type { PrismaService } from '../../shared/prisma.service.js';
 import type { RecordAccessService } from '../../shared/record-access.service.js';
 import type { ResultExplanationsService } from './result-explanations.service.js';
 import { ClinicalService } from './clinical.service.js';
+import type { NotificationsService } from '../notifications/notifications.service.js';
 
 const caller: Caller = { id: 'staff', type: 'STAFF', roles: ['LAB'] };
 const file = {
@@ -80,6 +81,7 @@ function setup(status = 'IN_PROGRESS') {
     access as unknown as RecordAccessService,
     storage as unknown as FileStorageService,
     explanations as unknown as ResultExplanationsService,
+    { resultReady: vi.fn() } as unknown as NotificationsService,
   );
   return { prisma, audit, access, storage, service, explanations };
 }

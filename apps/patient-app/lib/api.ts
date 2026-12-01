@@ -25,6 +25,29 @@ export type PatientResult = components['schemas']['PatientResult'];
 export type ResultFile = components['schemas']['ResultFile'];
 export type VisitSummary = components['schemas']['VisitSummary'];
 export type SymptomCheck = components['schemas']['SymptomCheck'];
+export type DependentProfile = components['schemas']['DependentProfile'];
+export const listMyDependents = (): Promise<DependentProfile[]> => request('/auth/me/dependents');
+export const createMyDependent = (name: string, relationship: string): Promise<DependentProfile> => request('/auth/me/dependents', { method: 'POST', body: { name, relationship } });
+export const listDependentAppointments = (id: string): Promise<Appointment[]> => request(`/dependents/${encodeURIComponent(id)}/appointments`);
+export const bookDependentAppointment = (id: string, slotId: string): Promise<Appointment> => request(`/dependents/${encodeURIComponent(id)}/appointments`, { method: 'POST', body: { slotId } });
+export const cancelDependentAppointment = (id: string, appointmentId: string): Promise<Appointment> => request(`/dependents/${encodeURIComponent(id)}/appointments/${encodeURIComponent(appointmentId)}/cancel`, { method: 'POST' });
+export const rescheduleDependentAppointment = (id: string, appointmentId: string, slotId: string): Promise<Appointment> => request(`/dependents/${encodeURIComponent(id)}/appointments/${encodeURIComponent(appointmentId)}/reschedule`, { method: 'POST', body: { slotId } });
+export type PatientFollowUp = components['schemas']['PatientFollowUp'];
+export function listMyFollowUps(): Promise<PatientFollowUp[]> {
+  return request('/me/follow-ups');
+}
+export type Notification = components['schemas']['Notification'];
+export type NotificationPage = components['schemas']['NotificationPage'];
+export const getPushDeviceStatus = (): Promise<components['schemas']['PushDeviceStatus']> => request('/auth/me/push-device');
+export const registerPushDevice = (token: string, language: 'ar' | 'en'): Promise<components['schemas']['PushDeviceStatus']> => request('/auth/me/push-device', { method: 'PUT', body: { token, language } });
+export const unregisterPushDevice = (): Promise<components['schemas']['PushDeviceStatus']> => request('/auth/me/push-device', { method: 'DELETE' });
+
+export function listMyNotifications(cursor?: string): Promise<NotificationPage> {
+  return request(`/me/notifications${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`);
+}
+export function markMyNotificationRead(id: string): Promise<Notification> {
+  return request(`/notifications/${encodeURIComponent(id)}/read`, { method: 'POST' });
+}
 
 /** A released result file saved in the app's private cache, ready to open or share. */
 export interface DownloadedResultFile {

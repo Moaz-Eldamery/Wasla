@@ -224,4 +224,38 @@ describe.skipIf(!enabled)('Booking (e2e, real database)', () => {
       /append-only/,
     );
   });
+
+  it.each(['UPDATE', 'DELETE', 'TRUNCATE'] as const)(
+    'keeps the audit log append-only against %s, even for the table owner',
+    async (operation) => {
+      const marker = await seed.auditLog.create({
+        data: { action: 'access.integrity_test', outcome: 'SUCCESS' },
+        select: { id: true },
+      });
+      // These statements are fixed test strings. Always roll back, even if a
+      // broken grant/trigger lets a statement through, so a failing test cannot
+      // erase or change any other test's audit entries.
+      const sql = {
+        UPDATE: "UPDATE core.audit_log SET action = 'tampered' WHERE id = $1",
+        DELETE: 'DELETE FROM core.audit_log WHERE id = $1',
+        TRUNCATE: 'TRUNCATE core.audit_log',
+      }[operation];
+      for (const [client, reason] of [
+        [app.get(PrismaService), /permission denied/],
+        [seed, /append-only/],
+      ] as const) {
+        await expect(
+          client.$transaction(async (tx) => {
+            await tx.$executeRawUnsafe(
+              sql,
+              ...(operation === 'TRUNCATE' ? [] : [marker.id]),
+            );
+            throw new Error(
+              'Audit mutation unexpectedly permitted; rolled back.',
+            );
+          }),
+        ).rejects.toThrow(reason);
+      }
+    },
+  );
 });

@@ -2,6 +2,7 @@ import { ApiError } from '../../shared/api-error.js';
 import type { AuditService } from '../../shared/audit.service.js';
 import type { Caller } from '../../shared/caller.js';
 import type { PrismaService } from '../../shared/prisma.service.js';
+import type { NotificationsService } from '../notifications/notifications.service.js';
 import { closestSlot, SeriesService } from './series.service.js';
 
 // Monday 30 November 2026, 12:00 in Cairo.
@@ -45,8 +46,13 @@ function setup() {
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
-  const service = new SeriesService(prisma as unknown as PrismaService, audit as unknown as AuditService);
-  return { prisma, audit, service };
+  const notifications = { confirmed: vi.fn().mockResolvedValue(undefined), cancelled: vi.fn().mockResolvedValue(undefined) };
+  const service = new SeriesService(
+    prisma as unknown as PrismaService,
+    audit as unknown as AuditService,
+    notifications as unknown as NotificationsService,
+  );
+  return { prisma, audit, notifications, service };
 }
 
 async function apiError(promise: Promise<unknown>): Promise<ApiError> {
@@ -67,7 +73,7 @@ describe('closestSlot (KAN-60)', () => {
 
 describe('SeriesService.book (KAN-60)', () => {
   it('books every N weeks at the free slot closest to the first visit\'s time, and skips days with none', async () => {
-    const { prisma, audit, service } = setup();
+    const { prisma, audit, notifications, service } = setup();
     // 14 Dec: two free slots; 28 Dec: none; 11 Jan: one.
     prisma.slot.findMany
       .mockResolvedValueOnce([at('2026-12-14T06:00:00Z', 's-early'), at('2026-12-14T08:45:00Z', 's-close')])
@@ -83,6 +89,9 @@ describe('SeriesService.book (KAN-60)', () => {
     expect(booked).toEqual(['s-close', 's-jan']);
     expect(prisma.appointment.create).toHaveBeenCalledWith(expect.objectContaining({ data: { patientId: 'p1', slotId: 's-close', seriesId: SERIES } }));
     expect(result.skipped).toEqual(['2026-12-28']);
+    // One inbox item per visit booked (KAN-38).
+    expect(notifications.confirmed).toHaveBeenCalledTimes(2);
+    expect(notifications.confirmed).toHaveBeenCalledWith(prisma, expect.objectContaining({ patient: { id: 'p1' } }));
     // Only the doctor's free slots in the same clinic, on that Cairo day.
     expect(prisma.slot.findMany.mock.calls[0][0]).toMatchObject({
       where: { doctorId: 'd1', clinicId: 'c1', status: 'OPEN', startsAt: { gte: new Date('2026-12-13T22:00:00Z'), lt: new Date('2026-12-14T22:00:00Z') } },
@@ -108,7 +117,7 @@ describe('SeriesService.book (KAN-60)', () => {
 
 describe('SeriesService.cancel (KAN-60)', () => {
   it('cancels the upcoming booked visits with the reason, and frees what was linked to them', async () => {
-    const { prisma, service } = setup();
+    const { prisma, notifications, service } = setup();
     prisma.appointment.findMany.mockResolvedValue([{ id: 'a2' }, { id: 'a3' }]);
 
     await service.cancel(receptionist, SERIES, { reason: 'Treatment finished early' }, NOW);
@@ -123,6 +132,7 @@ describe('SeriesService.cancel (KAN-60)', () => {
     });
     expect(prisma.followUpRequest.updateMany).toHaveBeenCalledWith({ where: { bookedAppointmentId: { in: ['a2', 'a3'] } }, data: { bookedAppointmentId: null } });
     expect(prisma.outboxEvent.create).toHaveBeenCalledTimes(2);
+    expect(notifications.cancelled.mock.calls.map(([, id]) => id)).toEqual(['a2', 'a3']);
     expect(prisma.appointmentSeries.update).toHaveBeenCalledWith({ where: { id: SERIES }, data: { cancelledAt: NOW, cancelReason: 'Treatment finished early' } });
   });
 

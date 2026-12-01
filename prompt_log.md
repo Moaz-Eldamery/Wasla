@@ -1,3 +1,8 @@
+## 2026-12-01 15:45 +0200 · NourElghaly
+Changes: 2026-12-01 15:59, 2026-12-01 16:00, 2026-12-01 16:01
+
+> merge just reems commits
+
 ## 2026-12-01 15:34 +0200 · NourElghaly
 Changes: none
 
@@ -176,6 +181,92 @@ Changes: none
 Changes: 2026-11-30 23:26
 
 > lets start by 34
+## 2026-12-01 14:25 +0200 · reemeldeib
+Changes: 2026-12-01 14:26
+
+> ensure you have pushed and whether oif there any tasks left 
+
+## 2026-12-01 13:23 +0200 · reemeldeib
+Changes: 2026-12-01 13:36
+
+> Approve the migration folder (Recommended)
+
+## 2026-12-01 13:20 +0200 · reemeldeib
+Changes: 2026-12-01 13:36, 2026-12-01 14:22
+
+> Use these defaults (Recommended)
+> Build this tested HA profile (Recommended)
+
+## 2026-12-01 13:16 +0200 · reemeldeib
+Changes: 2026-12-01 13:36, 2026-12-01 14:22
+
+> push and start on the nextt tasks 
+
+## 2026-12-01 12:55 +0200 · reemeldeib
+Changes: 2026-12-01 13:13
+
+> Approve the migration folder (Recommended)
+
+## 2026-12-01 12:54 +0200 · reemeldeib
+Changes: 2026-12-01 13:13
+
+> Use this scope (Recommended)
+
+## 2026-12-01 12:51 +0200 · reemeldeib
+Changes: 2026-12-01 13:13
+
+> pushed
+
+> push **KAN-40:&#x20;**&#x20; and start on next task 
+
+## 2026-12-01 12:27 +0200 · reemeldeib
+Changes: 2026-12-01 12:45
+
+> push and start on next task 
+
+## 2026-12-01 09:38 +0200 · reemeldeib
+Changes: 2026-12-01 12:24
+
+> Use these defaults (Recommended)
+
+> Approve the migration folder (Recommended)
+
+## 2026-12-01 09:36 +0200 · reemeldeib
+Changes: 2026-12-01 12:24
+
+> push and start on next task 
+
+## 2026-12-01 04:25 +0200 · reemeldeib
+Changes: 2026-12-01 09:35
+
+> push and start on next 
+
+## 2026-12-01 04:08 +0200 · reemeldeib
+Changes: 2026-12-01 04:23
+
+> Until check-in (Recommended)
+
+## 2026-12-01 03:33 +0200 · reemeldeib
+Changes: 2026-12-01 03:45
+
+> push and start on the next task 
+
+## 2026-12-01 03:00 +0200 · reemeldeib
+Changes: 2026-12-01 03:28
+
+> Use these defaults (Recommended)
+>
+> Approve the migration folder (Recommended)
+
+## 2026-12-01 02:56 +0200 · reemeldeib
+Changes: 2026-12-01 02:57
+
+> push to the repo and start with the next
+
+## 2026-12-01 02:26 +0200 · reemeldeib
+Changes: 2026-12-01 02:39
+
+> Start working on the tasks assigned to me in the backlog 
 
 ## 2026-11-30 22:11 +0200 · Moaz Mohamed
 Changes: none
@@ -575,6 +666,36 @@ Changes: 2026-11-06 18:00, 2026-11-06 18:01, 2026-11-06 18:03, 2026-11-06 18:04,
 Changes: none
 
 > what are the 2 ai features that are covered in the sprint backlog?
+## 2026-11-17 23:14 +0200 · reemeldeib
+Changes: none
+
+> you can add some extra details if needed 
+
+## 2026-11-17 23:09 +0200 · reemeldeib
+Changes: none
+
+> Provide me with a script for an introduction that will showcase our jira board and the stories, like the features we impemented in this sprint. Be breif, my teammates will show a demo of the application anyways afterwards. we only have 10 exact minutes
+
+## 2026-11-07 20:01 +0200 · reemeldeib
+Changes: none
+
+> access jira and give the needed information
+
+## 2026-11-07 19:48 +0200 · reemeldeib
+Changes: none
+
+> looking at the context of all resources that you have can you provide me the sprint goal
+
+## 2026-11-07 19:41 +0200 · reemeldeib
+Changes: none
+
+> i am responsible for doing the presenation, untill the rest of the deliverables are done by teammates...Tell me how should i structure my slides starting from the title till the thank you slide
+
+## 2026-11-07 18:54 +0200 · reemeldeib
+Changes: none
+
+> We are currently at milestone 2, look at the deliverables and tell me what have we done so far and what is still missing
+
 ## 2026-11-06 18:17 +0200 · reemeldeib
 Changes: 2026-11-06 18:17
 

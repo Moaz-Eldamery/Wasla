@@ -47,15 +47,28 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
 - A phone code is valid for 10 minutes and allows 5 wrong guesses; after that the patient asks for a new one. At most 3 codes per phone number per hour.
 - Signing up again with a number that was never verified starts over (new name, password and code). A verified number, or a staff member's, can't be used to sign up.
 - Wrong phone or email, wrong password, deactivated account and an account of the other kind (staff in the app, a patient on the website) all get the same "wrong phone number (or email) or password" answer, and asking to resend a code answers the same way for every number, so nobody can find out who is registered.
-- For now, login attempts are limited only by the gateway's per-IP limit. Locking an account after repeated failures comes with KAN-24.
+- KAN-24 adds a per-identifier limit to both patient and staff login: five failed attempts within a rolling 15 minutes cause a 15-minute cooldown from the fifth failure. Unknown identifiers follow the same limit. A successful login clears earlier failures. The gateway's per-IP limit still applies.
+- Patients can reset a password using a code sent to their active, verified phone. Confirmation changes the password and revokes every session in one transaction; the patient then logs in again. Unknown, inactive, unverified and staff phones receive the same request response and the same invalid-code response. SMS remains simulated; request responses include a six-digit simulated code, including a decoy for ineligible numbers.
+- Patients edit their own name and an optional emergency contact (name and Egyptian mobile number together, or neither). Other accounts' profiles are never accepted as input. Staff account maintenance stays with admins.
+- Patients change their login phone only after verifying a code sent to the new number. The old number remains in use until confirmation succeeds; a number already held by any account cannot be used. Codes are bound to the requesting patient, purpose and target phone. Sending another code replaces the previous code for that purpose; reset or phone-change confirmation invalidates outstanding recovery/change codes.
+- Recovery and phone-change codes use the existing 10-minute lifetime, five guesses and three sends per target phone per hour. Phone changes also allow at most three sends per patient per hour. Codes, passwords and contact details never enter the audit log. Profile changes, phone changes and password resets are audited; failed auditing rolls back the change.
 
 ## Booking
+### Caregivers and new dependents (KAN-53)
+- A signed-in patient can create a new managed dependent profile using a name and relationship. Each has one caregiver. Profiles have no phone, email, verified phone or independent login; existing accounts cannot be linked or claimed.
+- The caregiver can list, book, cancel and reschedule only their own dependent's appointments. These use the same slot availability, retry and until-check-in rules as self bookings. Audit entries identify the actual caregiver; the appointment identifies the dependent being seen.
+- This feature gives no access to the dependent's clinical notes, results, summaries or medical journey. Existing self-only clinical endpoints remain self-only. No delegated notifications or account-linking/transfer feature is added.
+
+### Self booking
 - Patients pick a department, then a doctor, then a day, then a free time, then book it. In the app each is a dropdown, and one with a single option is picked for them.
 - Each slot has its own start and end time; there is no fixed slot length.
 - A slot can only ever have one active booking. Two people booking at the same moment: one succeeds, the other is told the slot was taken.
 - A patient's appointments are split into **upcoming** (booked and not over yet, or checked in or with the doctor right now) and **past** (everything else, including cancelled and no-shows).
 - The receptionist's day list shows the clinic's appointments for one Cairo calendar day, without cancelled ones.
 - Patients can cancel (the slot opens again) or move an appointment to another free slot.
+- **Patient cancellation/rescheduling (KAN-25):** allowed only while the appointment is `BOOKED`, until check-in, even when its original time has passed. Cancellation keeps the appointment in history as `CANCELLED` and frees its slot if that slot is otherwise bookable; staff cancellation still permanently closes the slot. Repeating a cancellation returns the existing cancelled appointment without changing its reason.
+- Rescheduling moves the same appointment ID to any available future slot of an active doctor, clinic and department, and releases the old slot in the same transaction. If the target is taken/unavailable or the visit has changed concurrently, the original booking stays intact. Asking for the current slot again returns the existing `BOOKED` appointment. Its original booking time is preserved; the audit log records the move.
+- Cancelling a linked follow-up makes its request pending again. Rescheduling with the same doctor preserves the link; changing doctor makes the original doctor's follow-up pending and can fulfil the oldest pending follow-up with the new doctor. The affected patient and staff screens receive live updates for both the old and new clinics.
 - Staff create, block and cancel a doctor's slots. Patients affected by a staff cancellation are told why.
 
 ### Doctor schedules (receptionist, KAN-28)
@@ -71,14 +84,16 @@ What Wasla does and the rules it follows. If code and this file disagree, ask be
   - If the number already belongs to a patient, that patient is used as they are (their stored name wins).
   - Otherwise Wasla creates a patient account with that name and an **unverified** phone and a password nobody knows, so it can't log in. If the patient later signs up in the app with this number, sign-up starts that unverified account over (their own name and password), and they keep its visits.
   - A number that belongs to a staff member or a deactivated account is refused.
+- Concurrent desk registrations of the same new number create one account and reuse it without replacing its name or credentials. Creating the patient and writing its audit entry are one transaction; a failed audit leaves no account behind.
 - The receptionist then picks one of **today's** free slots in their clinic: open, nobody holds it, and not over yet. It may already have started, since the patient is at the desk.
 - Booking a walk-in checks the patient in at the same moment: the appointment starts as `CHECKED_IN`, and they join the end of that doctor's line.
 - The desk prints a ticket: the patient's queue number (their place in the doctor's line, 1 is next), how many people are ahead, the doctor, the time, and where to go.
+- Ticket positions use the same ordering as the queue board, including moved-up patients and the appointment ID that breaks equal check-in times. The printed position is the position when issued; the live queue can subsequently change.
 
 ### Follow-ups and the doctor's to-do list (doctor, KAN-43)
 - During or after a visit (`IN_CONSULTATION` or `COMPLETED`), the visit's own doctor can ask the patient to come back in about N weeks (1 to 52), with an optional note the patient sees. The due day is the visit's Cairo day plus N weeks. One request per visit; the doctor can change it until the patient books it.
 - The request is **pending** until the patient books a visit with the same doctor. Booking (in the app, or as a walk-in) links that visit to the patient's oldest pending follow-up with that doctor. If staff cancel the linked visit's slot, the follow-up is pending again.
-- Patients seeing and booking their follow-up in the app is part of KAN-40.
+- Patients see their own pending follow-ups in the app (KAN-40), soonest due first, with the doctor's name, due day and patient-facing note. Booking with that doctor fulfils their oldest pending request (due day, creation time, then ID); the app explains this when several requests share a doctor. The booking form preselects an active assigned clinical department and the requested doctor, and never silently substitutes a different doctor. An unavailable doctor leaves the request visible with booking disabled.
 - The doctor's **to-do list** shows only their own work:
   - **Results to review:** tests on their visits that are `AWAITING_REVIEW`.
   - **Notes to finish:** their visits from the last 30 days that are `IN_CONSULTATION` or `COMPLETED` and have no notes, or whose latest notes have no summary for the patient.
@@ -123,6 +138,19 @@ Only these moves are allowed. For example, a visit can't be completed before it 
   - My Visit reloads its list each time the patient opens the tab, so a visit just booked shows up at once.
   - While a visit is active (checked in, with the doctor or at the lab) and My Visit is open, it updates live (see below), and also refreshes every minute as a safety net.
 
+## In-app notifications (KAN-38)
+- Patients have a private bilingual inbox. Booking (including walk-ins), rescheduling, patient/staff cancellation and a doctor's released result save a notification in the same transaction as the change. This includes staff bookings and changes made from the AI-branch features: each visit booked in a repeat series and each visit cancelled with it (KAN-60), a visit moved because its doctor is away (KAN-54, shown as a confirmed booking) and a visit booked for a referral (KAN-58). Unreleased uploads never notify a patient that a result is ready.
+- "Your turn is close" means a CHECKED_IN patient has at most two people ahead in their doctor's clinic queue, using the board's priority and tie-break ordering. Check-in, calling the next patient, no-shows and priority changes refresh these alerts. Each appointment receives this alert once.
+- The inbox keeps history without automatic deletion and lists 50 items per page, newest first. Patients can mark only their own notifications read; repeating this preserves the first read time. Other patients' items look not found.
+- Notification titles and messages are stored in Arabic and English. They contain generic visit updates, without names, phone numbers, diagnoses or result contents. The patient can open visit/results or booking screens in the authenticated app. No SMS is sent.
+- KAN-61 (approved 2026-12-01): patients may opt a native device into Expo Push. Public-channel title/body say only that Wasla has an update, in the selected language; the payload opens the authenticated inbox and carries no appointment, patient, test or clinical identifiers. Permission is optional. Opt-in ends at session expiry, logout, revocation or explicit opt-out; a shared device belongs only to its latest registration. Managed profiles have no delegated push.
+- One saved reminder per appointment/scheduled start is generated at 09:00 Africa/Cairo on the calendar day before a BOOKED appointment. Late bookings on that day are picked up by the next scheduler run. Cancellation, check-in, rescheduling and the reminder day are rechecked before delivery; stale reminders are skipped. Delivery is best effort with bounded retries and provider receipts; the private inbox remains authoritative. Real delivery requires Expo project/platform credentials and an enabled backend worker.
+
+## Reliability (KAN-63)
+- Approved 2026-12-01: an optional local Compose profile runs duplicate auth/core servers, one active pair at a time, plus a PostgreSQL streaming hot standby. Server switching and database promotion are controlled operator actions. A passive core does not consume live-event or push work.
+- Database promotion requires fencing/stopping the former primary before the standby becomes writable. The old primary stays fenced after promotion. Replication is asynchronous and can lose transactions not replicated at failure; this profile does not promise automatic failover or zero data loss.
+- Local tests cover process failures. Surviving a host failure requires deployment across separate hosts with independent storage, gateway redundancy and external fencing. HA.md describes operation and recovery; no production failover or deployment is performed by the backlog implementation.
+
 ## Live updates (KAN-27)
 - Queue and visit changes show on open screens within a few seconds, without reloading: the patient's place in line and journey in My Visit, and on the website the queue board, the day lists, the doctor's day and to-do list, the lab worklist and the doctor schedules.
 - A live message only says what changed (by ID); the screen asks the server again, so it never shows anything the user couldn't already see. No names or medical content go over the live connection.
@@ -155,8 +183,9 @@ Only these moves are allowed. For example, a visit can't be completed before it 
 ### Internal referrals (KAN-58)
 - During or after a visit (`IN_CONSULTATION` or `COMPLETED`), the visit's own doctor can refer the patient to **another active clinical department**, with a reason (1 to 500 characters). Several referrals per visit are allowed.
 - **Receptionists of that department** (assigned to any of its clinics) see it under **Referrals to book**, oldest first, with the patient, the referring doctor and their department, but **not the reason** (no medical details at the desk). They book one of the department's free future slots in a clinic they work in; that visit is linked to the referral.
-- **Status** is worked out, not stored: *waiting to be booked* (pending) → *booked* (a visit is linked) → *seen* (that visit is `COMPLETED`), or *cancelled*. The referring doctor sees it on the visit's Referrals tab, and can cancel a referral only while it is pending.
+- **Status** is worked out, not stored: *waiting to be booked* (pending) → *booked* (a visit is linked) → *seen* (that visit is `COMPLETED`), or *cancelled*, or *patient cancelled* (below). The referring doctor sees it on the visit's Referrals tab, and can cancel a referral only while it is pending or patient cancelled.
 - If staff cancel the booked slot, or the patient is marked a no-show for it, the referral is pending again, as with follow-ups.
+- If the **patient** cancels the visit booked for it (KAN-25, themselves or as caregiver), the referral shows **Patient cancelled** (decided 2026-12-01). It stays linked to the cancelled visit so the doctor and reception can see what happened, comes back under **Referrals to book** with that label, and reception can book a new visit for it, which replaces the link (status *booked* again).
 - The **receiving doctor** sees who referred the patient, from which department and why, on the booked visit. They never see the referring doctor's notes.
 - Creating, booking and cancelling a referral are audited (the reason is not copied into the log).
 - Patients don't see referrals in the app yet; that comes later.

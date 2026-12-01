@@ -60,6 +60,15 @@ docker compose exec ai python -m app.admin_chatbot.sync_knowledge_base   # once 
 
 With real keys, set `LLM_PROVIDER=anthropic` and `EMBEDDING_PROVIDER=gemini` in `.env` and sync again.
 Details in `services/ai/README.md`.
+## Optional controlled standby (KAN-63)
+
+`bash ha.sh up` runs a separate local active/passive auth/core pair with a PostgreSQL streaming standby. See [HA.md](HA.md) for credentials, status, manual server/database switching, required primary fencing and recovery. `bash ha-smoke.sh` verifies crash/promotion with fake data in an isolated project and cleans it up. The profile proves local process failover; host failures require separate hosts and storage. Replication is asynchronous.
+
+## Optional phone push and reminders (KAN-61)
+
+Link `apps/patient-app` to your Expo/EAS project and configure Android FCM v1 / iOS APNs credentials following [Expo's setup guide](https://docs.expo.dev/push-notifications/push-notifications-setup/). Build the native app with its project ID in `extra.eas.projectId` or `EXPO_PUBLIC_EAS_PROJECT_ID`; Expo Go and web use the saved inbox only. Set `PUSH_ENABLED=true` in the backend environment and recreate core. If enhanced push security is enabled in Expo, supply `EXPO_ACCESS_TOKEN` only to core. Nothing sends while the flag is false.
+
+Patients explicitly enable phone alerts in Inbox after granting OS permission. Public messages say only that Wasla has an update, then open the authenticated inbox. Device registrations end with that login; sign in and opt in again after expiry/logout. Reminders are generated at 09:00 Cairo on the previous calendar day, with late-booking catch-up. Delivery retries and receipts follow [Expo's delivery guidance](https://docs.expo.dev/push-notifications/sending-notifications/); provider acceptance cannot guarantee device display. Tests use synthetic tokens and mocks; real device delivery requires operator credentials and a native build.
 
 ## Demo data
 

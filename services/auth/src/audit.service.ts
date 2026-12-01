@@ -19,7 +19,9 @@ export interface AuditEntry {
 /** The client's IP: the first X-Forwarded-For entry (set by the gateway), else the socket's. */
 export function clientIp(req: Request): string | undefined {
   const forwarded = req.headers['x-forwarded-for'];
-  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim();
+  const first = (Array.isArray(forwarded) ? forwarded[0] : forwarded)
+    ?.split(',')[0]
+    ?.trim();
   return first || req.ip;
 }
 
@@ -32,8 +34,11 @@ export function clientIp(req: Request): string | undefined {
 export class AuditService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async record(entry: AuditEntry): Promise<void> {
-    await this.prisma.auditLog.createMany({
+  async record(
+    entry: AuditEntry,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<void> {
+    await db.auditLog.createMany({
       data: [
         {
           actorId: entry.actor?.id ?? null,

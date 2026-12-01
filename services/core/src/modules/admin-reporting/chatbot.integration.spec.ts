@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditService } from '../../shared/audit.service.js';
 import { PrismaService } from '../../shared/prisma.service.js';
 import { SharedModule } from '../../shared/shared.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { AdminReportingModule } from './admin-reporting.module.js';
 
 const ADMIN_ID = '3fa85f64-5717-4562-b3fc-2c963f66afa6';
@@ -35,7 +36,7 @@ describe('Admin chatbot mocked Core-to-AI integration', () => {
     vi.stubEnv('AI_SERVICE_URL', 'http://mock-ai:8000');
 
     const module: TestingModule = await Test.createTestingModule({
-      imports: [SharedModule, AdminReportingModule],
+      imports: [SharedModule, NotificationsModule, AdminReportingModule],
     })
       .overrideProvider(PrismaService)
       .useValue({ department: { findMany: vi.fn().mockResolvedValue([]) } })

@@ -7,6 +7,7 @@ import { addDays, cairoToday, daysBetween, startOfCairoDay } from '../../shared/
 import type { Caller } from '../../shared/caller.js';
 import { clinicSelect, toClinicView, type ClinicView } from '../../shared/clinic.views.js';
 import { PrismaService } from '../../shared/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { appointmentSelect, toAppointmentView, type AppointmentView } from './appointment.views.js';
 import { HOLDS_SLOT, isUniqueViolation } from './appointments.service.js';
 import type { AbsenceDto, ReassignDto } from './dto/absence.dto.js';
@@ -85,6 +86,7 @@ export class AbsencesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async markAway(caller: Caller, clinicId: string, input: AbsenceDto, now: Date = new Date()): Promise<{ absence: AbsenceView; blocked: number }> {
@@ -234,7 +236,10 @@ export class AbsencesService {
           { caller, action: 'appointment.reassign', entityType: 'appointment', entityId: appointmentId, outcome: 'SUCCESS', details: { fromSlotId: booking.slotId, toSlotId: input.slotId, absenceId: absence.id } },
           tx,
         );
-        return tx.appointment.findUniqueOrThrow({ where: { id: appointmentId }, select: appointmentSelect });
+        const moved = await tx.appointment.findUniqueOrThrow({ where: { id: appointmentId }, select: appointmentSelect });
+        // The patient's inbox (KAN-38): the visit was moved, as when they reschedule it themselves.
+        await this.notifications.confirmed(tx, moved);
+        return moved;
       });
       return toAppointmentView(row);
     } catch (error) {

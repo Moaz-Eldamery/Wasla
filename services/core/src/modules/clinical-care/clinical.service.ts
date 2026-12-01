@@ -9,6 +9,7 @@ import type { Caller } from '../../shared/caller.js';
 import { FileStorageService } from '../../shared/file-storage.service.js';
 import { PrismaService } from '../../shared/prisma.service.js';
 import { RecordAccessService } from '../../shared/record-access.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import type { OrderTestDto } from './clinical.dto.js';
 import {
   resultFileSelect,
@@ -42,6 +43,7 @@ export class ClinicalService {
     private readonly access: RecordAccessService,
     private readonly storage: FileStorageService,
     private readonly explanations: ResultExplanationsService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async orderTest(caller: Caller, appointmentId: string, input: OrderTestDto) {
@@ -255,6 +257,7 @@ export class ClinicalService {
       });
       await publishEvent(tx, { type: 'test.changed', testId: testId });
       await this.record(caller, 'result.release', testId, tx);
+      await this.notifications.resultReady(tx, testId);
       return toTestView(updated);
     });
   }

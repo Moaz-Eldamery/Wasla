@@ -34,6 +34,10 @@ info:
     - A record that exists but isn't the caller's returns `404 NOT_FOUND`, the same as one
       that doesn't exist.
     - The wrong role returns `403 FORBIDDEN`.
+    - Patient and staff login allow five failed attempts per normalized identifier
+      within 15 minutes, then return `429 RATE_LIMITED` for 15 minutes from the
+      fifth failure. Successful login clears the counter; unknown identifiers
+      follow the same limit. The `Retry-After` header gives the remaining seconds.
 
 servers:
   - url: http://localhost:8080
@@ -50,6 +54,8 @@ tags:
   - name: Booking
   - name: Schedules
   - name: Walk-ins
+  - name: Notifications
+  - name: Dependents
   - name: Follow-ups
   - name: Documents
   - name: Referrals
@@ -321,6 +327,215 @@ paths:
                 examples: ['DOCTOR']
         '401':
           $ref: '#/components/responses/Unauthorized'
+
+  # ---------------------------------------------------------------- patient recovery and profile (auth)
+  /auth/password-reset/request:
+    post:
+      tags:
+        - Auth
+      summary: Request a patient password reset code (same response for every phone)
+      operationId: requestPasswordReset
+      x-service: auth
+      x-roles:
+        - public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetCodeRequest"
+      responses:
+        "202":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSent"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      description: Patient phone recovery only. Codes expire after 10 minutes, allow 5 guesses and at most
+        3 sends per phone per hour. Reset requests return a simulated code even for ineligible phones;
+        invalid and expired confirmations use CODE_INVALID. No password, code or phone is included in
+        the audit log.
+  /auth/password-reset/confirm:
+    post:
+      tags:
+        - Auth
+      summary: Reset a password and revoke every session atomically
+      operationId: confirmPasswordReset
+      x-service: auth
+      x-roles:
+        - public
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "204":
+          description: Completed
+        "400":
+          description: 'VALIDATION_FAILED for malformed input; CODE_INVALID for any invalid, expired or exhausted code.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      description: Patient phone recovery only. Codes expire after 10 minutes, allow 5 guesses and at most
+        3 sends per phone per hour. Reset requests return a simulated code even for ineligible phones;
+        invalid and expired confirmations use CODE_INVALID. No password, code or phone is included in
+        the audit log.
+  /auth/me/profile:
+    get:
+      tags:
+        - Auth
+      summary: Read the signed-in patient profile
+      operationId: getPatientProfile
+      x-service: auth
+      x-roles:
+        - PATIENT
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatientProfile"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      description: The auth service validates the bearer session and requires a patient account before
+        validating input. Only the current patient can be changed; identity headers and account IDs in
+        the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3
+        sends per phone and requesting patient per hour.
+    put:
+      tags:
+        - Auth
+      summary: Replace the name and optional emergency contact of the signed-in patient
+      operationId: updatePatientProfile
+      x-service: auth
+      x-roles:
+        - PATIENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdatePatientProfileRequest"
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatientProfile"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      description: The auth service validates the bearer session and requires a patient account before
+        validating input. Only the current patient can be changed; identity headers and account IDs in
+        the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3
+        sends per phone and requesting patient per hour.
+  /auth/me/phone-change/request:
+    post:
+      tags:
+        - Auth
+      summary: Send a code to a new phone; keep the current phone until confirmation
+      operationId: requestPhoneChange
+      x-service: auth
+      x-roles:
+        - PATIENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetCodeRequest"
+      responses:
+        "202":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CodeSent"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "PHONE_TAKEN: this number already belongs to an account"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      description: The auth service validates the bearer session and requires a patient account before
+        validating input. Only the current patient can be changed; identity headers and account IDs in
+        the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3
+        sends per phone and requesting patient per hour.
+  /auth/me/phone-change/confirm:
+    post:
+      tags:
+        - Auth
+      summary: Verify and set the new phone on the signed-in patient
+      operationId: confirmPhoneChange
+      x-service: auth
+      x-roles:
+        - PATIENT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyPhoneRequest"
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PatientProfile"
+        "400":
+          description: 'VALIDATION_FAILED for malformed input; CODE_INVALID for any invalid, expired or exhausted code.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: "PHONE_TAKEN: this number already belongs to an account"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+      description: The auth service validates the bearer session and requires a patient account before
+        validating input. Only the current patient can be changed; identity headers and account IDs in
+        the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3
+        sends per phone and requesting patient per hour.
 
   # ---------------------------------------------------------------- staff accounts (auth, admins)
   /auth/staff:
@@ -612,6 +827,194 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /auth/me/push-device:
+    get:
+      tags: [Notifications]
+      summary: Check push opt-in for the current patient session
+      operationId: getPushDevice
+      x-service: auth
+      x-roles: [PATIENT]
+      responses:
+        '200':
+          description: Session opt-in only, never the destination token; private/no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushDeviceStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Notifications]
+      summary: Opt this device into generic push updates for the current session
+      description: The token is bound to the real bearer session until logout, revocation or expiry. Re-registering a shared device replaces its prior owner. No clinical content is sent through Expo.
+      operationId: registerPushDevice
+      x-service: auth
+      x-roles: [PATIENT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, language]
+              properties:
+                token: { type: string, maxLength: 256, pattern: '^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]+\]$' }
+                language: { type: string, enum: [ar, en] }
+      responses:
+        '200':
+          description: Opt-in saved; private/no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushDeviceStatus' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [Notifications]
+      summary: Disable push destinations belonging to the current session
+      operationId: unregisterPushDevice
+      x-service: auth
+      x-roles: [PATIENT]
+      responses:
+        '200':
+          description: Opt-out saved; private/no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PushDeviceStatus' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /auth/me/dependents:
+    get:
+      tags: [Dependents]
+      summary: List the signed-in patient's managed profiles
+      operationId: listMyDependents
+      x-service: auth
+      x-roles: [PATIENT]
+      responses:
+        '200':
+          description: Only the caregiver's profiles; private/no-store
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/DependentProfile' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Dependents]
+      summary: Create a new managed profile without an independent login
+      description: New profile, one caregiver link and audit commit together. Existing account IDs, credentials and caregiver selectors are refused. Grants appointment management only, without clinical access.
+      operationId: createMyDependent
+      x-service: auth
+      x-roles: [PATIENT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, relationship]
+              properties:
+                name: { type: string, minLength: 2, maxLength: 100 }
+                relationship: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        '201':
+          description: Profile without phone, email or credentials; private/no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DependentProfile' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /dependents/{dependentId}/appointments:
+    parameters:
+      - $ref: '#/components/parameters/DependentId'
+    get:
+      tags: [Dependents]
+      summary: List an owned dependent's appointments, newest slot first
+      description: Appointment details only. Clinical endpoints remain self-only. Foreign and missing dependents both return 404. Private/no-store.
+      operationId: listDependentAppointments
+      x-service: core
+      x-roles: [PATIENT]
+      responses:
+        '200':
+          description: Appointment history without clinical records
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Appointment' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Dependents]
+      summary: Book a slot for an owned dependent
+      description: Ordinary availability rules and same-profile retries apply. Audit identifies the actual caregiver. No patient selector is accepted in the body.
+      operationId: bookDependentAppointment
+      x-service: core
+      x-roles: [PATIENT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [slotId], properties: { slotId: { type: string, format: uuid } } }
+      responses:
+        '200': &dependentAppointmentResponse
+          description: The owned dependent's appointment; private/no-store
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Appointment' }
+        '201': *dependentAppointmentResponse
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': &dependentConflict
+          description: SLOT_TAKEN, SLOT_UNAVAILABLE or INVALID_TRANSITION; no partial change
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /dependents/{dependentId}/appointments/{appointmentId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/DependentId'
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      tags: [Dependents]
+      summary: Cancel an owned dependent's BOOKED appointment until check-in
+      operationId: cancelDependentAppointment
+      x-service: core
+      x-roles: [PATIENT]
+      responses:
+        '200': *dependentAppointmentResponse
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': *dependentConflict
+
+  /dependents/{dependentId}/appointments/{appointmentId}/reschedule:
+    parameters:
+      - $ref: '#/components/parameters/DependentId'
+      - $ref: '#/components/parameters/AppointmentId'
+    post:
+      tags: [Dependents]
+      summary: Reschedule an owned dependent's BOOKED appointment until check-in
+      operationId: rescheduleDependentAppointment
+      x-service: core
+      x-roles: [PATIENT]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: false, required: [slotId], properties: { slotId: { type: string, format: uuid } } }
+      responses:
+        '200': *dependentAppointmentResponse
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': *dependentConflict
+
   /auth/walk-in-patients:
     post:
       tags: [Walk-ins]
@@ -621,6 +1024,8 @@ paths:
         unverified phone and no password anyone knows, so it can't log in. If the patient signs up
         in the app later with this phone, sign-up starts that unverified account over and they keep
         its visits. A phone that already belongs to a patient returns that patient unchanged (`200`).
+        Concurrent desk registrations of the same new phone create one account; the other request
+        reuses that patient unchanged. A new account and its audit entry commit together.
         `/auth/*` skips the gateway's auth check, so the auth service checks the session and role itself.
       operationId: registerWalkInPatient
       x-service: auth
@@ -847,6 +1252,138 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+
+  /appointments/{appointmentId}/cancel:
+    post:
+      tags:
+        - Booking
+      summary: Cancel the signed-in patient's booked appointment
+      description: Only its owning patient, while BOOKED, until check-in even if the original time has
+        passed. Keeps the appointment in history, frees its old slot and unlinks a fulfilled follow-up
+        atomically. Repeating an already completed cancellation returns 200 and preserves any staff
+        cancellation reason. No patient ID is accepted as a selector.
+      operationId: cancelMyAppointment
+      x-service: core
+      x-roles:
+        - PATIENT
+      parameters:
+        - $ref: "#/components/parameters/AppointmentId"
+      responses:
+        "200":
+          description: The existing appointment, with its current status and slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "INVALID_TRANSITION: check-in has happened or another change won."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /appointments/{appointmentId}/reschedule:
+    post:
+      tags:
+        - Booking
+      summary: Move the signed-in patient's booked appointment to another free slot
+      description: Only its owning patient, while BOOKED, until check-in even if the original time has
+        passed. Retains the appointment ID and booking time. Any available future slot with an active
+        doctor, clinic and department can be chosen. Target acquisition, old-slot release, follow-up
+        linking, audit and live events commit together. The old booking survives any failed move.
+        Repeating the current slot is a harmless 200.
+      operationId: rescheduleMyAppointment
+      x-service: core
+      x-roles:
+        - PATIENT
+      parameters:
+        - $ref: "#/components/parameters/AppointmentId"
+      responses:
+        "200":
+          description: The existing appointment, with its current status and slot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Appointment"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "INVALID_TRANSITION: check-in has happened or another change won; SLOT_TAKEN or
+            SLOT_UNAVAILABLE: the new slot cannot be booked. The original booking remains intact."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [slotId]
+              properties:
+                slotId:
+                  type: string
+                  format: uuid
+
+  /me/notifications:
+    get:
+      tags: [Notifications]
+      summary: Read the signed-in patient's saved inbox
+      description: Newest first, 50 per page, with opaque UUID cursor pagination. Only the signed-in patient's items are returned. The unread count covers the whole inbox. Responses are private and no-store.
+      operationId: listMyNotifications
+      x-service: core
+      x-roles: [PATIENT]
+      parameters:
+        - name: cursor
+          in: query
+          description: nextCursor from the preceding page; must belong to this patient.
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: A page of private notifications
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NotificationPage' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /notifications/{notificationId}/read:
+    post:
+      tags: [Notifications]
+      summary: Mark one of the signed-in patient's notifications read
+      description: Idempotent; preserves the first read timestamp. Another patient's item and an unknown ID both return 404. No patient selector is accepted. Responses are private and no-store.
+      operationId: markMyNotificationRead
+      x-service: core
+      x-roles: [PATIENT]
+      parameters:
+        - name: notificationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The patient's notification with its first read timestamp
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Notification' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /me/clinics:
     get:
@@ -1244,6 +1781,10 @@ paths:
         (the appointment starts as `CHECKED_IN`). The slot must be open, free and not over yet;
         it may already have started. Returns the ticket to print: the patient's place in their
         doctor's line here. Only for receptionists assigned to this clinic.
+        Ticket positions use the queue board's order, including its appointment-ID tie-breaker
+        for simultaneous check-ins and patients moved to the front. Booking, check-in, follow-up
+        linking, audit and live events commit together; a failed transaction leaves no partial booking
+        or check-in.
       operationId: createWalkIn
       x-service: core
       x-roles: [RECEPTIONIST]
@@ -1393,6 +1934,31 @@ paths:
           $ref: '#/components/responses/NotFound'
 
   # ---------------------------------------------------------------- visit notes (core)
+  /me/follow-ups:
+    get:
+      tags: [Follow-ups]
+      summary: The signed-in patient's pending follow-up requests
+      description: |
+        Only the caller's pending requests, soonest due first, then creation time and ID.
+        Includes the doctor's patient-facing note and an active assigned clinical department
+        to preselect in the booking form (or null if the doctor cannot currently be booked).
+        Booking uses POST /appointments and fulfils the oldest pending request with that doctor;
+        it never accepts another patient's ID or promises to fulfil a newer request first.
+        Private/no-store response. No clinical notes, result contents or other patients are returned.
+      operationId: listMyFollowUps
+      x-service: core
+      x-roles: [PATIENT]
+      responses:
+        '200':
+          description: Pending requests for the signed-in patient
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PatientFollowUp' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /appointments/{appointmentId}/follow-up:
     get:
       tags: [Follow-ups]
@@ -1680,7 +2246,8 @@ paths:
       tags: [Referrals]
       summary: Referrals to book
       description: |
-        Pending referrals to the departments of the calling receptionist's clinics, oldest first.
+        Referrals to book in the departments of the calling receptionist's clinics, oldest first: pending ones,
+        and `PATIENT_CANCELLED` ones (the patient cancelled the visit booked for it).
         `reason` is always null here: receptionists see no medical details.
       operationId: listPendingReferrals
       x-service: core
@@ -1712,8 +2279,9 @@ paths:
       summary: Book the referred patient a visit
       description: |
         A receptionist of the slot's clinic books one of the referred department's free future slots for the
-        patient. The referral becomes `BOOKED`. If staff later cancel that slot, or the patient is a no-show,
-        the referral is pending again. `409 SLOT_TAKEN` when someone else booked the slot first.
+        patient, for a pending or `PATIENT_CANCELLED` referral. The referral becomes `BOOKED`. If staff later
+        cancel that slot, or the patient is a no-show, the referral is pending again; if the patient cancels the
+        visit, it becomes `PATIENT_CANCELLED`. `409 SLOT_TAKEN` when someone else booked the slot first.
       operationId: bookReferral
       x-service: core
       x-roles: [RECEPTIONIST]
@@ -1757,7 +2325,7 @@ paths:
     post:
       tags: [Referrals]
       summary: Cancel a referral
-      description: Only the referring doctor, while nothing is booked for it.
+      description: Only the referring doctor, while nothing is booked for it or the patient cancelled that visit.
       operationId: cancelReferral
       x-service: core
       x-roles: [DOCTOR]
@@ -4019,6 +4587,11 @@ components:
       description: The opaque session token from `POST /auth/login`.
 
   parameters:
+    DependentId:
+      name: dependentId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
     AppointmentId:
       name: appointmentId
       in: path
@@ -4278,6 +4851,15 @@ components:
         user:
           $ref: '#/components/schemas/User'
 
+    DependentProfile:
+      type: object
+      required: [id, name, relationship, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        relationship: { type: string }
+        createdAt: { type: string, format: date-time }
+
     User:
       type: object
       required: [id, type, name, phone, email, roles]
@@ -4303,6 +4885,82 @@ components:
           description: Empty for patients
           items:
             $ref: '#/components/schemas/StaffRole'
+
+    ResetCodeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - phone
+      properties:
+        phone:
+          $ref: "#/components/schemas/Phone"
+    ResetPasswordRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - phone
+        - code
+        - password
+      properties:
+        phone:
+          $ref: "#/components/schemas/Phone"
+        code:
+          type: string
+          pattern: ^[0-9]{6}$
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+    EmergencyContact:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - phone
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        phone:
+          $ref: "#/components/schemas/Phone"
+    PatientProfile:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - phone
+        - emergencyContact
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        phone:
+          $ref: "#/components/schemas/Phone"
+        emergencyContact:
+          oneOf:
+            - $ref: "#/components/schemas/EmergencyContact"
+            - type: "null"
+    UpdatePatientProfileRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - emergencyContact
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        emergencyContact:
+          oneOf:
+            - $ref: "#/components/schemas/EmergencyContact"
+            - type: "null"
 
     # ---- hospital setup
     DepartmentKind:
@@ -4563,6 +5221,39 @@ components:
           type: string
           minLength: 1
           maxLength: 300
+
+    PushDeviceStatus:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+
+    Notification:
+      type: object
+      required: [id, kind, title, body, appointmentId, testId, createdAt, readAt]
+      properties:
+        id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [BOOKING_CONFIRMED, APPOINTMENT_CANCELLED, RESULT_READY, TURN_CLOSE, APPOINTMENT_REMINDER]
+        title: { $ref: '#/components/schemas/LocalizedText' }
+        body: { $ref: '#/components/schemas/LocalizedText' }
+        appointmentId: { type: string, format: uuid }
+        testId: { type: string, format: uuid, nullable: true }
+        createdAt: { type: string, format: date-time }
+        readAt: { type: string, format: date-time, nullable: true }
+
+    NotificationPage:
+      type: object
+      required: [items, nextCursor, unreadCount]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items: { $ref: '#/components/schemas/Notification' }
+        nextCursor: { type: string, format: uuid, nullable: true }
+        unreadCount: { type: integer, minimum: 0 }
 
     # ---- walk-ins
     WalkInPatientRequest:
@@ -4882,8 +5573,10 @@ components:
           description: For the receiving doctor; receptionists never see it
     ReferralStatus:
       type: string
-      enum: [PENDING, BOOKED, COMPLETED, CANCELLED]
-      description: Worked out from the referral and the visit booked for it
+      enum: [PENDING, BOOKED, COMPLETED, CANCELLED, PATIENT_CANCELLED]
+      description: |
+        Worked out from the referral and the visit booked for it. `PATIENT_CANCELLED`: the patient cancelled
+        the visit booked for it; reception sees it again and can book a new one.
     Referral:
       type: object
       required: [id, appointmentId, patient, fromDoctor, fromDepartment, toDepartment, reason, status, createdAt, bookedAppointment]
@@ -5103,6 +5796,17 @@ components:
                 startsAt:
                   type: string
                   format: date-time
+
+    PatientFollowUp:
+      allOf:
+        - $ref: '#/components/schemas/FollowUp'
+        - type: object
+          required: [bookingDepartmentId]
+          properties:
+            bookingDepartmentId:
+              type: [string, 'null']
+              format: uuid
+              description: An active assigned clinical department to preselect for this doctor; null when unavailable.
 
     DoctorToDo:
       type: object

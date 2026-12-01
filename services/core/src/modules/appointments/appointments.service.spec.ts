@@ -4,6 +4,7 @@ import type { AuditService } from '../../shared/audit.service.js';
 import type { Caller } from '../../shared/caller.js';
 import type { PrismaService } from '../../shared/prisma.service.js';
 import { AppointmentsService } from './appointments.service.js';
+import type { NotificationsService } from '../notifications/notifications.service.js';
 
 const NOW = new Date('2026-11-05T10:00:00Z');
 const LATER = new Date('2026-11-06T10:00:00Z');
@@ -63,6 +64,8 @@ function openSlot(holders: { id: string; patientId: string }[] = []) {
 
 function setup() {
   const prisma = {
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    $executeRaw: vi.fn().mockResolvedValue(1),
     slot: { findUnique: vi.fn(), findFirst: vi.fn() },
     account: { findFirst: vi.fn() },
     followUpRequest: { findFirst: vi.fn().mockResolvedValue(null), updateMany: vi.fn() },
@@ -81,6 +84,7 @@ function setup() {
   const service = new AppointmentsService(
     prisma as unknown as PrismaService,
     audit as unknown as AuditService,
+    { confirmed: vi.fn(), queueChanged: vi.fn() } as unknown as NotificationsService,
   );
   return { prisma, audit, service };
 }
@@ -302,8 +306,8 @@ describe('AppointmentsService.bookWalkIn', () => {
     startsAt: new Date('2026-11-05T09:45:00Z'),
     endsAt: new Date('2026-11-05T10:15:00Z'),
     doctorId: 'e0000000-0000-4000-8000-000000000001',
-    clinic: { active: true, department: { active: true } },
-    doctor: { active: true },
+    clinic: { active: true, department: { active: true, kind: 'CLINICAL' } },
+    doctor: { active: true, type: 'STAFF', roles: ['DOCTOR'] },
     appointments: [],
     ...overrides,
   });

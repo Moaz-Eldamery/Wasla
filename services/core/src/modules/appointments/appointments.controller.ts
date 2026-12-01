@@ -1,15 +1,53 @@
-import { Body, Controller, Get, Param, Post, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { IdPipe } from '../../shared/api-error.js';
 import { CurrentCaller, type Caller } from '../../shared/caller.js';
 import { Roles } from '../../shared/roles.guard.js';
 import { AppointmentsService } from './appointments.service.js';
-import { BookAppointmentDto, DayQuery, MyAppointmentsQuery } from './dto/booking.dto.js';
+import { AppointmentChangesService } from './appointment-changes.service.js';
+import {
+  BookAppointmentDto,
+  DayQuery,
+  MyAppointmentsQuery,
+} from './dto/booking.dto.js';
 
 /** Booking a slot and seeing appointments. */
 @Controller()
 export class AppointmentsController {
-  constructor(private readonly appointments: AppointmentsService) {}
+  constructor(
+    private readonly appointments: AppointmentsService,
+    private readonly changes: AppointmentChangesService,
+  ) {}
+
+  @Post('appointments/:appointmentId/cancel')
+  @HttpCode(200)
+  @Roles('PATIENT')
+  cancel(
+    @CurrentCaller() caller: Caller,
+    @Param('appointmentId', IdPipe) id: string,
+  ) {
+    return this.changes.cancel(caller, id);
+  }
+
+  @Post('appointments/:appointmentId/reschedule')
+  @HttpCode(200)
+  @Roles('PATIENT')
+  reschedule(
+    @CurrentCaller() caller: Caller,
+    @Param('appointmentId', IdPipe) id: string,
+    @Body() body: BookAppointmentDto,
+  ) {
+    return this.changes.reschedule(caller, id, body.slotId);
+  }
 
   /** 201 when booked; 200 when the caller already held this slot (a retry). */
   @Post('appointments')
@@ -19,14 +57,20 @@ export class AppointmentsController {
     @Body() body: BookAppointmentDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { appointment, created } = await this.appointments.book(caller, body.slotId);
+    const { appointment, created } = await this.appointments.book(
+      caller,
+      body.slotId,
+    );
     res.status(created ? 201 : 200);
     return appointment;
   }
 
   @Get('me/appointments')
   @Roles('PATIENT')
-  listMine(@CurrentCaller() caller: Caller, @Query() query: MyAppointmentsQuery) {
+  listMine(
+    @CurrentCaller() caller: Caller,
+    @Query() query: MyAppointmentsQuery,
+  ) {
     return this.appointments.listMine(caller, query.when);
   }
 

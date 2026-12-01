@@ -2,6 +2,7 @@ import { ApiError } from '../../shared/api-error.js';
 import type { AuditService } from '../../shared/audit.service.js';
 import type { Caller } from '../../shared/caller.js';
 import type { PrismaService } from '../../shared/prisma.service.js';
+import type { NotificationsService } from '../notifications/notifications.service.js';
 import { AbsencesService } from './absences.service.js';
 
 // Monday 30 November 2026, 12:00 in Cairo.
@@ -66,8 +67,13 @@ function setup() {
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
-  const service = new AbsencesService(prisma as unknown as PrismaService, audit as unknown as AuditService);
-  return { prisma, audit, service };
+  const notifications = { confirmed: vi.fn().mockResolvedValue(undefined), cancelled: vi.fn().mockResolvedValue(undefined) };
+  const service = new AbsencesService(
+    prisma as unknown as PrismaService,
+    audit as unknown as AuditService,
+    notifications as unknown as NotificationsService,
+  );
+  return { prisma, audit, notifications, service };
 }
 
 async function apiError(promise: Promise<unknown>): Promise<ApiError> {
@@ -141,7 +147,7 @@ describe('AbsencesService.forClinic (KAN-54)', () => {
 
 describe('AbsencesService.reassign (KAN-54)', () => {
   it('moves the booking to the chosen slot with the absence reason, and unlinks a follow-up when the doctor changes', async () => {
-    const { prisma, audit, service } = setup();
+    const { prisma, audit, notifications, service } = setup();
     const moved = await service.reassign(receptionist, APPT, { slotId: SLOT }, NOW);
 
     expect(prisma.appointment.updateMany).toHaveBeenCalledWith({
@@ -150,6 +156,8 @@ describe('AbsencesService.reassign (KAN-54)', () => {
     });
     expect(prisma.followUpRequest.updateMany).toHaveBeenCalledWith({ where: { bookedAppointmentId: APPT }, data: { bookedAppointmentId: null } });
     expect(moved.rescheduleReason).toBe('Conference abroad');
+    // The patient's inbox (KAN-38), in the same transaction as the move.
+    expect(notifications.confirmed).toHaveBeenCalledWith(prisma, expect.objectContaining({ id: APPT }));
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'appointment.reassign', outcome: 'SUCCESS' }), prisma);
   });
 

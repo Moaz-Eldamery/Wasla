@@ -7,6 +7,7 @@ import { AuditService } from '../../shared/audit.service.js';
 import { addDays, cairoInstant, cairoToday, startOfCairoDay } from '../../shared/cairo-time.js';
 import type { Caller } from '../../shared/caller.js';
 import { PrismaService } from '../../shared/prisma.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { HOLDS_SLOT, isUniqueViolation } from './appointments.service.js';
 import type { CancelSeriesDto, SeriesDto } from './dto/series.dto.js';
 
@@ -84,6 +85,7 @@ export class SeriesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async book(caller: Caller, appointmentId: string, input: SeriesDto, now: Date = new Date()): Promise<SeriesBookingView> {
@@ -140,6 +142,8 @@ export class SeriesService {
             select: { id: true },
           });
           await publishEvent(tx, { type: 'appointment.changed', appointmentId: created.id });
+          // The patient's inbox (KAN-38), in the same transaction as the booking.
+          await this.notifications.confirmed(tx, { id: created.id, patient: { id: source.patientId } });
           await this.audit.record(
             { caller, action: 'appointment.book', entityType: 'appointment', entityId: created.id, outcome: 'SUCCESS', details: { slotId: slot.id, seriesId: series.id } },
             tx,
@@ -205,6 +209,7 @@ export class SeriesService {
       await tx.referral.updateMany({ where: { bookedAppointmentId: { in: ids } }, data: { bookedAppointmentId: null } });
       for (const id of ids) {
         await publishEvent(tx, { type: 'appointment.changed', appointmentId: id });
+        await this.notifications.cancelled(tx, id);
         await this.audit.record({ caller, action: 'appointment.cancel', entityType: 'appointment', entityId: id, outcome: 'SUCCESS', details: { by: 'staff', seriesId } }, tx);
       }
       await tx.appointmentSeries.update({ where: { id: seriesId }, data: { cancelledAt: now, cancelReason: input.reason } });

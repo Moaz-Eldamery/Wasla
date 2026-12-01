@@ -25,6 +25,8 @@ function row(overrides: Record<string, unknown> = {}) {
 
 function setup(status = 'IN_CONSULTATION') {
   const prisma = {
+    $executeRaw: vi.fn().mockResolvedValue(1),
+    outboxEvent: { create: vi.fn().mockResolvedValue({}) },
     appointment: {
       findUnique: vi.fn().mockResolvedValue({
         status,

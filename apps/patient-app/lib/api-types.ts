@@ -193,6 +193,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/password-reset/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a patient password reset code (same response for every phone)
+         * @description Patient phone recovery only. Codes expire after 10 minutes, allow 5 guesses and at most 3 sends per phone per hour. Reset requests return a simulated code even for ineligible phones; invalid and expired confirmations use CODE_INVALID. No password, code or phone is included in the audit log.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset a password and revoke every session atomically
+         * @description Patient phone recovery only. Codes expire after 10 minutes, allow 5 guesses and at most 3 sends per phone per hour. Reset requests return a simulated code even for ineligible phones; invalid and expired confirmations use CODE_INVALID. No password, code or phone is included in the audit log.
+         */
+        post: operations["confirmPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the signed-in patient profile
+         * @description The auth service validates the bearer session and requires a patient account before validating input. Only the current patient can be changed; identity headers and account IDs in the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3 sends per phone and requesting patient per hour.
+         */
+        get: operations["getPatientProfile"];
+        /**
+         * Replace the name and optional emergency contact of the signed-in patient
+         * @description The auth service validates the bearer session and requires a patient account before validating input. Only the current patient can be changed; identity headers and account IDs in the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3 sends per phone and requesting patient per hour.
+         */
+        put: operations["updatePatientProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/phone-change/request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a code to a new phone; keep the current phone until confirmation
+         * @description The auth service validates the bearer session and requires a patient account before validating input. Only the current patient can be changed; identity headers and account IDs in the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3 sends per phone and requesting patient per hour.
+         */
+        post: operations["requestPhoneChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/phone-change/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify and set the new phone on the signed-in patient
+         * @description The auth service validates the bearer session and requires a patient account before validating input. Only the current patient can be changed; identity headers and account IDs in the body cannot select another account. Phone changes use 10-minute codes, 5 guesses, and 3 sends per phone and requesting patient per hour.
+         */
+        post: operations["confirmPhoneChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/staff": {
         parameters: {
             query?: never;
@@ -282,6 +386,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/me/push-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check push opt-in for the current patient session */
+        get: operations["getPushDevice"];
+        /**
+         * Opt this device into generic push updates for the current session
+         * @description The token is bound to the real bearer session until logout, revocation or expiry. Re-registering a shared device replaces its prior owner. No clinical content is sent through Expo.
+         */
+        put: operations["registerPushDevice"];
+        post?: never;
+        /** Disable push destinations belonging to the current session */
+        delete: operations["unregisterPushDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/me/dependents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the signed-in patient's managed profiles */
+        get: operations["listMyDependents"];
+        put?: never;
+        /**
+         * Create a new managed profile without an independent login
+         * @description New profile, one caregiver link and audit commit together. Existing account IDs, credentials and caregiver selectors are refused. Grants appointment management only, without clinical access.
+         */
+        post: operations["createMyDependent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dependents/{dependentId}/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List an owned dependent's appointments, newest slot first
+         * @description Appointment details only. Clinical endpoints remain self-only. Foreign and missing dependents both return 404. Private/no-store.
+         */
+        get: operations["listDependentAppointments"];
+        put?: never;
+        /**
+         * Book a slot for an owned dependent
+         * @description Ordinary availability rules and same-profile retries apply. Audit identifies the actual caregiver. No patient selector is accepted in the body.
+         */
+        post: operations["bookDependentAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dependents/{dependentId}/appointments/{appointmentId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an owned dependent's BOOKED appointment until check-in */
+        post: operations["cancelDependentAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dependents/{dependentId}/appointments/{appointmentId}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reschedule an owned dependent's BOOKED appointment until check-in */
+        post: operations["rescheduleDependentAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/walk-in-patients": {
         parameters: {
             query?: never;
@@ -297,6 +510,8 @@ export interface paths {
          *     unverified phone and no password anyone knows, so it can't log in. If the patient signs up
          *     in the app later with this phone, sign-up starts that unverified account over and they keep
          *     its visits. A phone that already belongs to a patient returns that patient unchanged (`200`).
+         *     Concurrent desk registrations of the same new phone create one account; the other request
+         *     reuses that patient unchanged. A new account and its audit entry commit together.
          *     `/auth/*` skips the gateway's auth check, so the auth service checks the session and role itself.
          */
         post: operations["registerWalkInPatient"];
@@ -416,6 +631,86 @@ export interface paths {
         get: operations["getAppointment"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{appointmentId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the signed-in patient's booked appointment
+         * @description Only its owning patient, while BOOKED, until check-in even if the original time has passed. Keeps the appointment in history, frees its old slot and unlinks a fulfilled follow-up atomically. Repeating an already completed cancellation returns 200 and preserves any staff cancellation reason. No patient ID is accepted as a selector.
+         */
+        post: operations["cancelMyAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appointments/{appointmentId}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move the signed-in patient's booked appointment to another free slot
+         * @description Only its owning patient, while BOOKED, until check-in even if the original time has passed. Retains the appointment ID and booking time. Any available future slot with an active doctor, clinic and department can be chosen. Target acquisition, old-slot release, follow-up linking, audit and live events commit together. The old booking survives any failed move. Repeating the current slot is a harmless 200.
+         */
+        post: operations["rescheduleMyAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the signed-in patient's saved inbox
+         * @description Newest first, 50 per page, with opaque UUID cursor pagination. Only the signed-in patient's items are returned. The unread count covers the whole inbox. Responses are private and no-store.
+         */
+        get: operations["listMyNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notifications/{notificationId}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one of the signed-in patient's notifications read
+         * @description Idempotent; preserves the first read timestamp. Another patient's item and an unknown ID both return 404. No patient selector is accepted. Responses are private and no-store.
+         */
+        post: operations["markMyNotificationRead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -669,6 +964,10 @@ export interface paths {
          *     (the appointment starts as `CHECKED_IN`). The slot must be open, free and not over yet;
          *     it may already have started. Returns the ticket to print: the patient's place in their
          *     doctor's line here. Only for receptionists assigned to this clinic.
+         *     Ticket positions use the queue board's order, including its appointment-ID tie-breaker
+         *     for simultaneous check-ins and patients moved to the front. Booking, check-in, follow-up
+         *     linking, audit and live events commit together; a failed transaction leaves no partial booking
+         *     or check-in.
          */
         post: operations["createWalkIn"];
         delete?: never;
@@ -745,6 +1044,31 @@ export interface paths {
         };
         /** Where the patient is in their visit and what to do next */
         get: operations["getJourney"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/follow-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in patient's pending follow-up requests
+         * @description Only the caller's pending requests, soonest due first, then creation time and ID.
+         *     Includes the doctor's patient-facing note and an active assigned clinical department
+         *     to preselect in the booking form (or null if the doctor cannot currently be booked).
+         *     Booking uses POST /appointments and fulfils the oldest pending request with that doctor;
+         *     it never accepts another patient's ID or promises to fulfil a newer request first.
+         *     Private/no-store response. No clinical notes, result contents or other patients are returned.
+         */
+        get: operations["listMyFollowUps"];
         put?: never;
         post?: never;
         delete?: never;
@@ -891,7 +1215,8 @@ export interface paths {
         };
         /**
          * Referrals to book
-         * @description Pending referrals to the departments of the calling receptionist's clinics, oldest first.
+         * @description Referrals to book in the departments of the calling receptionist's clinics, oldest first: pending ones,
+         *     and `PATIENT_CANCELLED` ones (the patient cancelled the visit booked for it).
          *     `reason` is always null here: receptionists see no medical details.
          */
         get: operations["listPendingReferrals"];
@@ -917,8 +1242,9 @@ export interface paths {
         /**
          * Book the referred patient a visit
          * @description A receptionist of the slot's clinic books one of the referred department's free future slots for the
-         *     patient. The referral becomes `BOOKED`. If staff later cancel that slot, or the patient is a no-show,
-         *     the referral is pending again. `409 SLOT_TAKEN` when someone else booked the slot first.
+         *     patient, for a pending or `PATIENT_CANCELLED` referral. The referral becomes `BOOKED`. If staff later
+         *     cancel that slot, or the patient is a no-show, the referral is pending again; if the patient cancels the
+         *     visit, it becomes `PATIENT_CANCELLED`. `409 SLOT_TAKEN` when someone else booked the slot first.
          */
         post: operations["bookReferral"];
         delete?: never;
@@ -940,7 +1266,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a referral
-         * @description Only the referring doctor, while nothing is booked for it.
+         * @description Only the referring doctor, while nothing is booked for it or the patient cancelled that visit.
          */
         post: operations["cancelReferral"];
         delete?: never;
@@ -1912,6 +2238,14 @@ export interface components {
             expiresAt: string;
             user: components["schemas"]["User"];
         };
+        DependentProfile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            relationship: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
         User: {
             /** Format: uuid */
             id: string;
@@ -1926,6 +2260,29 @@ export interface components {
             email: string | null;
             /** @description Empty for patients */
             roles: components["schemas"]["StaffRole"][];
+        };
+        ResetCodeRequest: {
+            phone: components["schemas"]["Phone"];
+        };
+        ResetPasswordRequest: {
+            phone: components["schemas"]["Phone"];
+            code: string;
+            password: string;
+        };
+        EmergencyContact: {
+            name: string;
+            phone: components["schemas"]["Phone"];
+        };
+        PatientProfile: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            phone: components["schemas"]["Phone"];
+            emergencyContact: components["schemas"]["EmergencyContact"] | null;
+        };
+        UpdatePatientProfileRequest: {
+            name: string;
+            emergencyContact: components["schemas"]["EmergencyContact"] | null;
         };
         /** @enum {string} */
         DepartmentKind: "CLINICAL" | "LAB" | "RADIOLOGY";
@@ -2065,6 +2422,31 @@ export interface components {
         /** @description Why staff did something to a patient's place in line (no-show, moving up). */
         ReasonRequest: {
             reason: string;
+        };
+        PushDeviceStatus: {
+            enabled: boolean;
+        };
+        Notification: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "BOOKING_CONFIRMED" | "APPOINTMENT_CANCELLED" | "RESULT_READY" | "TURN_CLOSE" | "APPOINTMENT_REMINDER";
+            title: components["schemas"]["LocalizedText"];
+            body: components["schemas"]["LocalizedText"];
+            /** Format: uuid */
+            appointmentId: string;
+            /** Format: uuid */
+            testId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt: string | null;
+        };
+        NotificationPage: {
+            items: components["schemas"]["Notification"][];
+            /** Format: uuid */
+            nextCursor: string | null;
+            unreadCount: number;
         };
         WalkInPatientRequest: {
             name: string;
@@ -2229,10 +2611,11 @@ export interface components {
             reason: string;
         };
         /**
-         * @description Worked out from the referral and the visit booked for it
+         * @description Worked out from the referral and the visit booked for it. `PATIENT_CANCELLED`: the patient cancelled
+         *     the visit booked for it; reception sees it again and can book a new one.
          * @enum {string}
          */
-        ReferralStatus: "PENDING" | "BOOKED" | "COMPLETED" | "CANCELLED";
+        ReferralStatus: "PENDING" | "BOOKED" | "COMPLETED" | "CANCELLED" | "PATIENT_CANCELLED";
         Referral: {
             /** Format: uuid */
             id: string;
@@ -2359,6 +2742,13 @@ export interface components {
                 /** Format: date-time */
                 startsAt: string;
             };
+        };
+        PatientFollowUp: components["schemas"]["FollowUp"] & {
+            /**
+             * Format: uuid
+             * @description An active assigned clinical department to preselect for this doctor; null when unavailable.
+             */
+            bookingDepartmentId: string | null;
         };
         DoctorToDo: {
             resultsToReview: {
@@ -2885,6 +3275,7 @@ export interface components {
         };
     };
     parameters: {
+        DependentId: string;
         AppointmentId: string;
         ClinicId: string;
         DepartmentId: string;
@@ -3174,6 +3565,198 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSent"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    confirmPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Completed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VALIDATION_FAILED for malformed input; CODE_INVALID for any invalid, expired or exhausted code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getPatientProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientProfile"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    updatePatientProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePatientProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientProfile"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    requestPhoneChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodeSent"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description PHONE_TAKEN: this number already belongs to an account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    confirmPhoneChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyPhoneRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientProfile"];
+                };
+            };
+            /** @description VALIDATION_FAILED for malformed input; CODE_INVALID for any invalid, expired or exhausted code. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description PHONE_TAKEN: this number already belongs to an account */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
         };
     };
     listStaff: {
@@ -3480,6 +4063,287 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Session opt-in only, never the destination token; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushDeviceStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    registerPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    /** @enum {string} */
+                    language: "ar" | "en";
+                };
+            };
+        };
+        responses: {
+            /** @description Opt-in saved; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushDeviceStatus"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    unregisterPushDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Opt-out saved; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushDeviceStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listMyDependents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Only the caregiver's profiles; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependentProfile"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createMyDependent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: string;
+                    relationship: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Profile without phone, email or credentials; private/no-store */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DependentProfile"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listDependentAppointments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Appointment history without clinical records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    bookDependentAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    slotId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The owned dependent's appointment; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            /** @description The owned dependent's appointment; private/no-store */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description SLOT_TAKEN, SLOT_UNAVAILABLE or INVALID_TRANSITION; no partial change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancelDependentAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The owned dependent's appointment; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description SLOT_TAKEN, SLOT_UNAVAILABLE or INVALID_TRANSITION; no partial change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rescheduleDependentAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dependentId: components["parameters"]["DependentId"];
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    slotId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The owned dependent's appointment; private/no-store */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description SLOT_TAKEN, SLOT_UNAVAILABLE or INVALID_TRANSITION; no partial change */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     registerWalkInPatient: {
         parameters: {
             query?: never;
@@ -3696,6 +4560,134 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelMyAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The existing appointment, with its current status and slot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description INVALID_TRANSITION: check-in has happened or another change won. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rescheduleMyAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appointmentId: components["parameters"]["AppointmentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    slotId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The existing appointment, with its current status and slot */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Appointment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description INVALID_TRANSITION: check-in has happened or another change won; SLOT_TAKEN or SLOT_UNAVAILABLE: the new slot cannot be booked. The original booking remains intact. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMyNotifications: {
+        parameters: {
+            query?: {
+                /** @description nextCursor from the preceding page; must belong to this patient. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of private notifications */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPage"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    markMyNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notificationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The patient's notification with its first read timestamp */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Notification"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
         };
     };
@@ -4197,6 +5189,28 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listMyFollowUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending requests for the signed-in patient */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PatientFollowUp"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     getFollowUp: {

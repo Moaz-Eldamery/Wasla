@@ -8,12 +8,14 @@ import { SharedModule } from './shared/shared.module.js';
 import { ClinicalModule } from './modules/clinical-care/clinical.module.js';
 import { EventsModule } from './events/events.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 
 @Module({
   imports: [
     SharedModule,
     EventsModule,
     RealtimeModule,
+    NotificationsModule,
     AppointmentsModule,
     QueueModule,
     JourneyModule,

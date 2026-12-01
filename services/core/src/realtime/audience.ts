@@ -22,6 +22,8 @@ export interface LiveMessage {
  */
 export async function audienceOf(prisma: PrismaService, event: LiveEvent): Promise<LiveMessage[]> {
   switch (event.type) {
+    case 'notifications.changed':
+      return [{ room: patientRoom(event.patientId), payload: { type: event.type } }];
     case 'slots.changed':
       return [{ room: clinicRoom(event.clinicId), payload: { type: event.type, clinicId: event.clinicId } }];
 

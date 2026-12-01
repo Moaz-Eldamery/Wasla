@@ -13,10 +13,30 @@ import { SeriesController } from './series.controller.js';
 import { SeriesService } from './series.service.js';
 import { ScheduleController } from './schedule.controller.js';
 import { ScheduleService } from './schedule.service.js';
+import { AppointmentChangesService } from './appointment-changes.service.js';
+import { DependentAppointmentsController } from './dependent-appointments.controller.js';
 
 @Module({
-  controllers: [CatalogController, AppointmentsController, ScheduleController, FollowUpsController, ReferralsController, SeriesController, AbsencesController],
-  providers: [AppointmentsService, ScheduleService, FollowUpsService, ReferralsService, SeriesService, AbsencesService, SymptomCheckerService],
+  controllers: [
+    CatalogController,
+    AppointmentsController,
+    ScheduleController,
+    FollowUpsController,
+    ReferralsController,
+    SeriesController,
+    AbsencesController,
+    DependentAppointmentsController,
+  ],
+  providers: [
+    AppointmentsService,
+    ScheduleService,
+    FollowUpsService,
+    ReferralsService,
+    SeriesService,
+    AbsencesService,
+    SymptomCheckerService,
+    AppointmentChangesService,
+  ],
   exports: [AppointmentsService, FollowUpsService],
 })
 export class AppointmentsModule {}

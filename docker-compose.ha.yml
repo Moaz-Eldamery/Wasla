@@ -1,0 +1,137 @@
+# Local, controlled active/passive HA profile. See HA.md; do not combine with
+# docker-compose.production.yml or point this smoke topology at production data.
+services:
+  gateway:
+    entrypoint: ["/bin/sh", "/etc/wasla/ha-gateway.sh"]
+    command: !reset []
+    environment:
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://localhost:8082}
+    volumes: !override
+      - ./database/ha-gateway.sh:/etc/wasla/ha-gateway.sh:ro
+      - ha-state:/ha-state:ro
+    depends_on: !reset {}
+    networks: [edge, data, ai]
+
+  postgres:
+    entrypoint: ["/bin/bash", "/etc/wasla/ha-primary.sh"]
+    command: ["postgres", "-c", "wal_level=replica", "-c", "max_wal_senders=10", "-c", "max_replication_slots=10", "-c", "wal_keep_size=256MB", "-c", "max_slot_wal_keep_size=1GB"]
+    environment:
+      REPLICATION_DB_PASSWORD: ${REPLICATION_DB_PASSWORD:?Set REPLICATION_DB_PASSWORD}
+    volumes:
+      - ./database/ha-primary.sh:/etc/wasla/ha-primary.sh:ro
+      - ./database/ha-replication.sh:/docker-entrypoint-initdb.d/ha-replication.sh:ro
+      - ha-state:/ha-state:ro
+
+  postgres-standby:
+    image: pgvector/pgvector:pg16
+    entrypoint: ["/bin/bash", "/etc/wasla/ha-standby.sh"]
+    environment:
+      PGDATA: /var/lib/postgresql/data
+      REPLICATION_DB_PASSWORD: ${REPLICATION_DB_PASSWORD:?Set REPLICATION_DB_PASSWORD}
+    volumes:
+      - postgres-standby-data:/var/lib/postgresql/data
+      - ./database/ha-standby.sh:/etc/wasla/ha-standby.sh:ro
+      - ha-state:/ha-state:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d wasla_clinical"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [data, ai]
+    restart: unless-stopped
+
+  auth:
+    image: ${COMPOSE_PROJECT_NAME:-wasla}-ha-auth
+    environment:
+      DATABASE_URL: postgresql://wasla_auth:${AUTH_DB_PASSWORD:?}@gateway:5432/wasla_clinical?schema=auth
+    labels:
+      traefik.enable: "false"
+
+  auth-standby:
+    extends:
+      file: docker-compose.yml
+      service: auth
+    image: ${COMPOSE_PROJECT_NAME:-wasla}-ha-auth
+    environment:
+      DATABASE_URL: postgresql://wasla_auth:${AUTH_DB_PASSWORD:?}@gateway:5432/wasla_clinical?schema=auth
+    labels:
+      traefik.enable: "false"
+
+  core:
+    image: ${COMPOSE_PROJECT_NAME:-wasla}-ha-core
+    entrypoint: ["/bin/sh", "/etc/wasla/ha-core.sh"]
+    command: ["node", "dist/main.js"]
+    environment:
+      DATABASE_URL: postgresql://wasla_core:${CORE_DB_PASSWORD:?}@gateway:5432/wasla_clinical?schema=core
+      HA_NODE: primary
+    volumes:
+      - ./database/ha-core.sh:/etc/wasla/ha-core.sh:ro
+      - ha-state:/ha-state:ro
+    labels:
+      traefik.enable: "false"
+
+  core-standby:
+    extends:
+      file: docker-compose.yml
+      service: core
+    image: ${COMPOSE_PROJECT_NAME:-wasla}-ha-core
+    entrypoint: ["/bin/sh", "/etc/wasla/ha-core.sh"]
+    command: ["node", "dist/main.js"]
+    environment:
+      DATABASE_URL: postgresql://wasla_core:${CORE_DB_PASSWORD:?}@gateway:5432/wasla_clinical?schema=core
+      HA_NODE: standby
+    volumes:
+      - ./database/ha-core.sh:/etc/wasla/ha-core.sh:ro
+      - ha-state:/ha-state:ro
+    labels:
+      traefik.enable: "false"
+
+  migrate:
+    environment:
+      MIGRATOR_DATABASE_URL: postgresql://wasla_migrator:${MIGRATOR_DB_PASSWORD:?}@gateway:5432/wasla_clinical
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+  ai-migrate:
+    environment:
+      AI_MIGRATOR_DATABASE_URL: postgresql://wasla_migrator:${MIGRATOR_DB_PASSWORD:?}@gateway:5432/wasla_ai
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+  seed:
+    environment:
+      MIGRATOR_DATABASE_URL: postgresql://wasla_migrator:${MIGRATOR_DB_PASSWORD:?}@gateway:5432/wasla_clinical
+
+  ai:
+    environment:
+      DATABASE_URL: postgresql://wasla_ai:${AI_DB_PASSWORD:?}@gateway:5432/wasla_ai
+
+  # Short-lived state writer, run only by ha.sh. No network or host paths.
+  ha-control:
+    image: pgvector/pgvector:pg16
+    entrypoint: ["/bin/sh", "/etc/wasla/ha-state.sh"]
+    volumes:
+      - ./database/ha-state.sh:/etc/wasla/ha-state.sh:ro
+      - ha-state:/ha-state
+    network_mode: none
+    profiles: [ha-tools]
+    restart: "no"
+
+networks:
+  edge:
+    name: ${COMPOSE_PROJECT_NAME:-wasla}-ha-edge
+  data:
+    name: ${COMPOSE_PROJECT_NAME:-wasla}-ha-data
+  ai:
+    name: ${COMPOSE_PROJECT_NAME:-wasla}-ha-ai
+  egress:
+    name: ${COMPOSE_PROJECT_NAME:-wasla}-ha-egress
+
+volumes:
+  postgres-standby-data:
+  ha-state:

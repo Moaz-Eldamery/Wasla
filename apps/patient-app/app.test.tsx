@@ -9,6 +9,9 @@ import AssistantScreen from './app/(tabs)/assistant';
 import BookScreen from './app/(tabs)/book';
 import ResultsScreen from './app/(tabs)/results';
 import VisitScreen from './app/(tabs)/visit';
+import NotificationsScreen from './app/(tabs)/notifications';
+import FollowUpsScreen from './app/(tabs)/follow-ups';
+import DependentsScreen from './app/(tabs)/dependents';
 import Index from './app/index';
 import { VISIT_REFRESH_MS, getVisitSteps } from './components/VisitSteps';
 import {
@@ -29,8 +32,11 @@ import en from './translations/en.json';
 import { isRtlLanguage, setAppLanguage } from './translations/i18n';
 
 const mockPush = jest.fn();
+const mockPushAvailable = jest.fn(() => false);
+const mockEnablePush = jest.fn<Promise<string>, [string]>(async () => 'enabled');
+jest.mock('./lib/push', () => ({ isPushAvailable: () => mockPushAvailable(), enablePush: (lang: string) => mockEnablePush(lang), listenForPushOpen: async () => () => {} }));
 const mockReplace = jest.fn();
-const mockParams: { departmentId?: string } = {};
+let mockSearchParams: Record<string, string> = {};
 
 // No test opens a real live connection (KAN-27). Tests push changes with liveSend().
 const mockLiveHandlers = new Set<{ onChange(change: unknown): void; onReconnect(): void }>();
@@ -45,11 +51,11 @@ function liveSend(change: unknown): void {
 }
 
 jest.mock('expo-router', () => ({
+  useLocalSearchParams: () => mockSearchParams,
   useRouter: () => ({
     push: mockPush,
     replace: mockReplace,
   }),
-  useLocalSearchParams: () => mockParams,
   Redirect: ({ href }: { href: string }) => {
     const { Text } = jest.requireActual('react-native');
     return <Text testID="redirect-target">{href}</Text>;
@@ -175,6 +181,7 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
   beforeEach(async () => {
     mockPush.mockClear();
     mockReplace.mockClear();
+    mockSearchParams = {};
     clearSession();
     setPendingVerification(null, null);
     await setAppLanguage('en');
@@ -183,6 +190,300 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
 
   afterAll(() => {
     globalThis.fetch = originalFetch;
+  });
+
+  describe('KAN-61 push opt-in', () => {
+    beforeEach(() => { setSession('push-session', patientUser); mockPushAvailable.mockReturnValue(true); mockEnablePush.mockReset().mockResolvedValue('enabled'); });
+    afterEach(() => mockPushAvailable.mockReturnValue(false));
+    it('allows opt-in and opt-out while keeping the inbox usable', async () => {
+      routeFetch({ 'GET /auth/me/push-device': { enabled: false }, 'DELETE /auth/me/push-device': { enabled: false }, 'GET /me/notifications': { items: [], nextCursor: null, unreadCount: 0 } });
+      await render(<NotificationsScreen />);
+      await fireEvent.press(await screen.findByText(en.push.enable));
+      expect(await screen.findByText(en.push.disable)).toBeTruthy(); expect(mockEnablePush).toHaveBeenCalledWith('en');
+      await fireEvent.press(screen.getByText(en.push.disable));
+      expect(await screen.findByText(en.push.enable)).toBeTruthy(); expect(screen.getByText('You have no notifications yet.')).toBeTruthy();
+    });
+    it('explains denied permission and permits retry', async () => {
+      mockEnablePush.mockResolvedValueOnce('permission').mockResolvedValueOnce('enabled');
+      routeFetch({ 'GET /auth/me/push-device': { enabled: false }, 'GET /me/notifications': { items: [], nextCursor: null, unreadCount: 0 } });
+      await render(<NotificationsScreen />);
+      await fireEvent.press(await screen.findByText(en.push.enable)); expect(await screen.findByText(en.push.permission)).toBeTruthy();
+      await fireEvent.press(screen.getByText(en.push.enable)); expect(await screen.findByText(en.push.disable)).toBeTruthy();
+    });
+  });
+
+  describe('KAN-38 notifications inbox', () => {
+    const item = {
+      id: '10000000-0000-4000-8000-000000000001', kind: 'BOOKING_CONFIRMED',
+      title: { en: 'Appointment confirmed', ar: 'تم تأكيد الموعد' },
+      body: { en: 'Your appointment is saved.', ar: 'تم حفظ موعدك.' },
+      appointmentId: '20000000-0000-4000-8000-000000000001', testId: null,
+      createdAt: '2026-12-01T07:00:00Z', readAt: null,
+    };
+    beforeEach(() => setSession('inbox-test-token', patientUser));
+
+    it('loads the authenticated saved inbox, marks an item read, and opens My Visit', async () => {
+      routeFetch({
+        'GET /me/notifications': { items: [item], nextCursor: null, unreadCount: 1 },
+        [`POST /notifications/${item.id}/read`]: { ...item, readAt: '2026-12-01T07:01:00Z' },
+      });
+      await render(<NotificationsScreen />);
+      expect(await screen.findByText('Your appointment is saved.')).toBeTruthy();
+      expect(screen.getByText('1 unread notification')).toBeTruthy();
+      expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining('/me/notifications'), expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer inbox-test-token' }) }));
+      await fireEvent.press(screen.getByRole('button', { name: 'Mark as read: Appointment confirmed' }));
+      expect(await screen.findByText('Read')).toBeTruthy();
+      expect(screen.getByText('No unread notifications')).toBeTruthy();
+      await fireEvent.press(screen.getByText('Open My Visit'));
+      expect(mockPush).toHaveBeenCalledWith('/(tabs)/visit');
+    });
+    it('shows empty history and updates it live without opening other patients data', async () => {
+      const routes = { 'GET /me/notifications': { items: [] as typeof item[], nextCursor: null, unreadCount: 0 } };
+      routeFetch(routes);
+      const rendered = await render(<NotificationsScreen />);
+      expect(await screen.findByText('You have no notifications yet.')).toBeTruthy();
+      routes['GET /me/notifications'] = { items: [item], nextCursor: null, unreadCount: 1 };
+      await act(async () => liveSend({ type: 'notifications.changed' }));
+      expect(await screen.findByText('Your appointment is saved.')).toBeTruthy();
+      await rendered.unmount();
+      expect(mockLiveHandlers.size).toBe(0);
+    });
+    it('loads older pages without duplicating existing items', async () => {
+      const older = { ...item, id: '10000000-0000-4000-8000-000000000002', body: { en: 'Older message', ar: 'رسالة أقدم' } };
+      routeFetch({
+        'GET /me/notifications': { items: [item], nextCursor: item.id, unreadCount: 2 },
+        [`GET /me/notifications?cursor=${item.id}`]: { items: [older], nextCursor: null, unreadCount: 2 },
+      });
+      await render(<NotificationsScreen />);
+      await fireEvent.press(await screen.findByText('Load older notifications'));
+      expect(await screen.findByText('Older message')).toBeTruthy();
+      expect(screen.getAllByText('Your appointment is saved.')).toHaveLength(1);
+      expect(screen.queryByText('Load older notifications')).toBeNull();
+    });
+    it('retains the unread item on a failed mark-read and allows retry', async () => {
+      const routes: Record<string, unknown> = {
+        'GET /me/notifications': { items: [item], nextCursor: null, unreadCount: 1 },
+        [`POST /notifications/${item.id}/read`]: () => jsonResponse({ error: { code: 'INTERNAL', message: 'Synthetic failure' } }, 500),
+      };
+      routeFetch(routes); await render(<NotificationsScreen />);
+      await fireEvent.press(await screen.findByRole('button', { name: 'Mark as read: Appointment confirmed' }));
+      expect(await screen.findByText(en.errors.INTERNAL)).toBeTruthy();
+      expect(screen.getByText('Unread')).toBeTruthy();
+      routes[`POST /notifications/${item.id}/read`] = { ...item, readAt: '2026-12-01T07:01:00Z' };
+      await fireEvent.press(screen.getByRole('button', { name: 'Mark as read: Appointment confirmed' }));
+      expect(await screen.findByText('Read')).toBeTruthy();
+    });
+    it('discards an old pagination response after a live refresh', async () => {
+      let resolveOlder!: (value: unknown) => void;
+      const slow = new Promise((resolve) => { resolveOlder = resolve; });
+      const routes: Record<string, unknown> = {
+        'GET /me/notifications': { items: [item], nextCursor: item.id, unreadCount: 1 },
+        [`GET /me/notifications?cursor=${item.id}`]: () => slow,
+      };
+      routeFetch(routes); await render(<NotificationsScreen />);
+      await fireEvent.press(await screen.findByText('Load older notifications'));
+      routes['GET /me/notifications'] = { items: [], nextCursor: null, unreadCount: 0 };
+      await act(async () => liveSend({ type: 'notifications.changed' }));
+      expect(await screen.findByText('You have no notifications yet.')).toBeTruthy();
+      await act(async () => resolveOlder(jsonResponse({ items: [item], nextCursor: null, unreadCount: 1 })));
+      expect(screen.queryByText('Your appointment is saved.')).toBeNull();
+    });
+    it('renders Arabic saved messages and sends result notifications to Results', async () => {
+      await setAppLanguage('ar');
+      routeFetch({ 'GET /me/notifications': { items: [{ ...item, kind: 'RESULT_READY' }], nextCursor: null, unreadCount: 1 } });
+      await render(<NotificationsScreen />);
+      expect(await screen.findByText('تم حفظ موعدك.')).toBeTruthy();
+      await fireEvent.press(screen.getByText('فتح النتائج'));
+      expect(mockPush).toHaveBeenCalledWith('/(tabs)/results');
+    });
+    it('expires the local session when the inbox request is unauthorized', async () => {
+      routeFetch({ 'GET /me/notifications': () => jsonResponse({ error: { code: 'UNAUTHENTICATED', message: 'Expired' } }, 401) });
+      await render(<NotificationsScreen />);
+      await screen.findByText(en.errors.UNAUTHENTICATED);
+      expect(getSessionToken()).toBeNull();
+    });
+  });
+
+  describe('KAN-40 patient follow-ups', () => {
+    const follow = {
+      id: 'f0000000-0000-4000-8000-000000000001', appointmentId: 'a0000000-0000-4000-8000-000000000001',
+      patient: { id: patientUser.id, name: patientUser.name }, doctor: { id: 'd0000000-0000-4000-8000-000000000001', name: 'Dr. Synthetic Follow-up' },
+      dueOn: '2026-12-15', note: 'Bring your synthetic visit record', createdAt: '2026-12-01T10:00:00Z', bookedAppointment: null, bookingDepartmentId: clinic.departmentId,
+    };
+    beforeEach(() => setSession('follow-up-token', patientUser));
+    it('shows the doctor note and due day, and hands the same doctor to booking', async () => {
+      routeFetch({ 'GET /me/follow-ups': [follow] });
+      await render(<FollowUpsScreen />);
+      expect(await screen.findByText(follow.note)).toBeTruthy();
+      expect(screen.getByText('Requested return date: 15 Dec 2026')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: `Book with ${follow.doctor.name}` }));
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/book', params: { followUpDoctorId: follow.doctor.id, followUpDepartmentId: follow.bookingDepartmentId } });
+      expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining('/me/follow-ups'), expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer follow-up-token' }) }));
+    });
+    it('retains an unavailable request without offering to book a different doctor', async () => {
+      routeFetch({ 'GET /me/follow-ups': [{ ...follow, bookingDepartmentId: null }] });
+      await render(<FollowUpsScreen />);
+      expect(await screen.findByText(follow.note)).toBeTruthy();
+      const button = screen.getByRole('button', { name: `Book with ${follow.doctor.name}` });
+      expect(button.props.accessibilityState.disabled).toBe(true);
+      await fireEvent.press(button);
+      expect(mockPush).not.toHaveBeenCalled();
+    });
+    it('updates the pending list after a booking event and disconnects when closed', async () => {
+      const routes = { 'GET /me/follow-ups': [follow] };
+      routeFetch(routes); const rendered = await render(<FollowUpsScreen />);
+      await screen.findByText(follow.note);
+      routes['GET /me/follow-ups'] = [];
+      await act(async () => liveSend({ type: 'appointment.changed', appointmentId: follow.appointmentId }));
+      expect(await screen.findByText('You have no pending follow-ups.')).toBeTruthy();
+      await rendered.unmount(); expect(mockLiveHandlers.size).toBe(0);
+    });
+    it('ignores a slow older answer after a newer live refresh', async () => {
+      let finish!: (value: unknown) => void;
+      const slow = new Promise((resolve) => { finish = resolve; });
+      const routes: Record<string, unknown> = { 'GET /me/follow-ups': () => slow };
+      routeFetch(routes); await render(<FollowUpsScreen />);
+      routes['GET /me/follow-ups'] = [];
+      await act(async () => liveSend({ type: 'appointment.changed' }));
+      await screen.findByText('You have no pending follow-ups.');
+      await act(async () => finish(jsonResponse([follow])));
+      expect(screen.queryByText(follow.note)).toBeNull();
+    });
+    it('handles a failed load with retry and renders the Arabic interface', async () => {
+      await setAppLanguage('ar');
+      const routes: Record<string, unknown> = { 'GET /me/follow-ups': () => jsonResponse({ error: { code: 'INTERNAL', message: 'Synthetic failure' } }, 500) };
+      routeFetch(routes); await render(<FollowUpsScreen />);
+      await screen.findByText(ar.errors.INTERNAL);
+      routes['GET /me/follow-ups'] = [{ ...follow, note: 'ملاحظة تجريبية للمريض' }];
+      await fireEvent.press(screen.getByText('حاول مجددًا'));
+      expect(await screen.findByText('ملاحظة تجريبية للمريض')).toBeTruthy();
+      expect(screen.getByText('المتابعات')).toBeTruthy();
+    });
+    it('opens follow-ups from booking without adding another visible tab', async () => {
+      routeFetch({ 'GET /departments?kind=CLINICAL': [] });
+      await render(<BookScreen />);
+      await fireEvent.press(screen.getByText('Follow-ups'));
+      expect(mockPush).toHaveBeenCalledWith('/(tabs)/follow-ups');
+    });
+    it('preselects the requested doctor among multiple options and books only that doctors slot', async () => {
+      const dept = department(clinic.departmentId, 'Synthetic Department', 'قسم تجريبي');
+      const selected = doctorNamed(follow.doctor.id, follow.doctor.name);
+      const other = doctorNamed('d0000000-0000-4000-8000-000000000002', 'Other Synthetic Doctor');
+      const free = slotAt('s-follow-up', selected.id, '2026-12-14T09:00:00Z');
+      mockSearchParams = { followUpDoctorId: selected.id, followUpDepartmentId: dept.id };
+      routeFetch({
+        'GET /departments?kind=CLINICAL': [dept], [`GET /departments/${dept.id}/doctors`]: [other, selected],
+        [`GET /doctors/${selected.id}/slots`]: [free], 'POST /appointments': appointmentWith('booked-follow-up', 'BOOKED', free.startsAt),
+      });
+      await render(<BookScreen />);
+      await waitFor(() => expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(false));
+      await fireEvent.press(screen.getByTestId('book-button'));
+      await screen.findByTestId('booking-success');
+      expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/appointments$/), expect.objectContaining({ method: 'POST', body: JSON.stringify({ slotId: free.id }) }));
+      expect((globalThis.fetch as jest.Mock).mock.calls.some(([url]) => String(url).includes(`/doctors/${other.id}/slots`))).toBe(false);
+    });
+    it('never silently chooses another doctor when the follow-up doctor disappeared', async () => {
+      const dept = department(clinic.departmentId, 'Synthetic Department', 'قسم تجريبي');
+      const other = doctorNamed('d0000000-0000-4000-8000-000000000002', 'Other Synthetic Doctor');
+      mockSearchParams = { followUpDoctorId: follow.doctor.id, followUpDepartmentId: dept.id };
+      routeFetch({ 'GET /departments?kind=CLINICAL': [dept], [`GET /departments/${dept.id}/doctors`]: [other] });
+      await render(<BookScreen />);
+      expect(await screen.findByText(en.followUps.unavailable)).toBeTruthy();
+      expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(true);
+      expect((globalThis.fetch as jest.Mock).mock.calls.some(([url]) => String(url).includes('/slots'))).toBe(false);
+    });
+    it('clears a mounted booking tabs old selections when a new handoff targets an unavailable department', async () => {
+      const dept = department(clinic.departmentId, 'Synthetic Department', 'قسم تجريبي');
+      const doctor = doctorNamed(follow.doctor.id, follow.doctor.name);
+      const free = slotAt('s-before-handoff', doctor.id, '2026-12-14T09:00:00Z');
+      routeFetch({ 'GET /departments?kind=CLINICAL': [dept], [`GET /departments/${dept.id}/doctors`]: [doctor], [`GET /doctors/${doctor.id}/slots`]: [free] });
+      const rendered = await render(<BookScreen />);
+      await waitFor(() => expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(false));
+      mockSearchParams = { followUpDoctorId: 'missing-doctor', followUpDepartmentId: 'missing-department' };
+      await rendered.rerender(<BookScreen />);
+      await screen.findByText(en.followUps.unavailable);
+      expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(true);
+    });
+  });
+
+  describe('KAN-53 managed dependents', () => {
+    const a = { id: 'c0000000-0000-4000-8000-000000000001', name: 'Synthetic Child A', relationship: 'Child', createdAt: '2026-12-01T10:00:00Z' };
+    const b = { ...a, id: 'c0000000-0000-4000-8000-000000000002', name: 'Synthetic Relative B', relationship: 'Relative' };
+    const visit = { ...appointmentWith('dependent-visit', 'BOOKED', '2026-12-14T09:00:00Z'), patient: { id: a.id, name: a.name }, cancelReason: null };
+    beforeEach(() => setSession('caregiver-token', patientUser));
+    it('creates a named profile without login identifiers and opens its appointments', async () => {
+      routeFetch({ 'GET /auth/me/dependents': [], 'POST /auth/me/dependents': a, [`GET /dependents/${a.id}/appointments`]: [] });
+      await render(<DependentsScreen />);
+      await screen.findByText('No dependent profiles yet.');
+      await fireEvent.changeText(screen.getByLabelText('Dependent name'), a.name);
+      await fireEvent.changeText(screen.getByLabelText('Relationship'), a.relationship);
+      await fireEvent.press(screen.getByText('Create profile'));
+      expect(await screen.findByText(`Appointments for ${a.name}`)).toBeTruthy();
+      expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringMatching(/\/auth\/me\/dependents$/), expect.objectContaining({ method: 'POST', body: JSON.stringify({ name: a.name, relationship: a.relationship }) }));
+    });
+    it('keeps a failed profile form available for retry, with Arabic labels', async () => {
+      await setAppLanguage('ar');
+      routeFetch({ 'GET /auth/me/dependents': [], 'POST /auth/me/dependents': () => jsonResponse({ error: { code: 'INTERNAL', message: 'Synthetic outage' } }, 500) });
+      await render(<DependentsScreen />);
+      await fireEvent.changeText(screen.getByLabelText('اسم التابع'), a.name);
+      await fireEvent.changeText(screen.getByLabelText('صلة القرابة'), a.relationship);
+      await fireEvent.press(screen.getByText('إنشاء الملف'));
+      await screen.findByText(ar.errors.INTERNAL);
+      expect(screen.getByLabelText('اسم التابع').props.value).toBe(a.name);
+    });
+    it('ignores an earlier profile response after selecting a different dependent', async () => {
+      let finish!: (value: unknown) => void;
+      const pending = new Promise((resolve) => { finish = resolve; });
+      routeFetch({ 'GET /auth/me/dependents': [a, b], [`GET /dependents/${a.id}/appointments`]: () => pending, [`GET /dependents/${b.id}/appointments`]: [{ ...visit, patient: { id: b.id, name: b.name }, doctor: { id: 'doctor-b', name: 'Doctor B only' } }] });
+      await render(<DependentsScreen />);
+      await fireEvent.press(await screen.findByTestId('dependent-picker'));
+      await fireEvent.press(screen.getByTestId(`dependent-picker-option-${b.id}`));
+      await screen.findByText('Doctor B only');
+      await act(async () => finish(jsonResponse([{ ...visit, doctor: { id: 'doctor-a', name: 'Doctor A stale' } }])));
+      expect(screen.queryByText('Doctor A stale')).toBeNull();
+      expect(screen.getByText(`Appointments for ${b.name}`)).toBeTruthy();
+    });
+    it('cancels and opens rescheduling only for the selected dependent', async () => {
+      const routes: Record<string, unknown> = { 'GET /auth/me/dependents': [a], [`GET /dependents/${a.id}/appointments`]: [visit], [`POST /dependents/${a.id}/appointments/${visit.id}/cancel`]: { ...visit, status: 'CANCELLED' } };
+      routeFetch(routes); await render(<DependentsScreen />);
+      await fireEvent.press(await screen.findByText('Reschedule appointment'));
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/book', params: { dependentId: a.id, changeAppointmentId: visit.id } });
+      routes[`GET /dependents/${a.id}/appointments`] = [{ ...visit, status: 'CANCELLED' }];
+      await fireEvent.press(screen.getByText('Cancel appointment'));
+      await waitFor(() => expect(screen.queryByText('Cancel appointment')).toBeNull());
+    });
+    const catalog = () => {
+      const d = department(clinic.departmentId, 'Synthetic Department', 'تجريبي');
+      const doctor = doctorNamed('d-child', 'Synthetic Doctor'); const free = slotAt('s-child', doctor.id, '2026-12-14T09:00:00Z');
+      return { d, doctor, free, routes: { 'GET /auth/me/dependents': [a], 'GET /departments?kind=CLINICAL': [d], [`GET /departments/${d.id}/doctors`]: [doctor], [`GET /doctors/${doctor.id}/slots`]: [free] } };
+    };
+    it('books for the dependent and links success back to dependent appointments', async () => {
+      const f = catalog(); mockSearchParams = { dependentId: a.id };
+      routeFetch({ ...f.routes, [`POST /dependents/${a.id}/appointments`]: visit });
+      await render(<BookScreen />);
+      await screen.findByText(`Booking for ${a.name}`);
+      await waitFor(() => expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(false));
+      await fireEvent.press(screen.getByTestId('book-button'));
+      await fireEvent.press(await screen.findByText('View dependent appointments'));
+      expect(mockPush).toHaveBeenCalledWith({ pathname: '/(tabs)/dependents', params: { dependentId: a.id } });
+      expect((globalThis.fetch as jest.Mock).mock.calls.some(([url, init]) => String(url).endsWith('/appointments') && !String(url).includes('/dependents/') && init?.method === 'POST')).toBe(false);
+    });
+    it('moves an existing appointment instead of creating a new one during rescheduling', async () => {
+      const f = catalog(); mockSearchParams = { dependentId: a.id, changeAppointmentId: visit.id };
+      routeFetch({ ...f.routes, [`POST /dependents/${a.id}/appointments/${visit.id}/reschedule`]: visit });
+      await render(<BookScreen />);
+      await waitFor(() => expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(false));
+      await fireEvent.press(screen.getByTestId('book-button'));
+      expect(await screen.findByText('Appointment rescheduled.')).toBeTruthy();
+      expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining(`/${visit.id}/reschedule`), expect.objectContaining({ method: 'POST', body: JSON.stringify({ slotId: f.free.id }) }));
+    });
+    it('never falls back to booking for self when the dependent target is unknown', async () => {
+      mockSearchParams = { dependentId: 'missing-dependent' };
+      routeFetch({ 'GET /auth/me/dependents': [a] }); await render(<BookScreen />);
+      await screen.findByText(en.errors.NOT_FOUND);
+      expect(screen.getByTestId('book-button').props.accessibilityState.disabled).toBe(true);
+      expect((globalThis.fetch as jest.Mock).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    });
   });
 
   it('keeps identical translation keys in English and Arabic', () => {
@@ -770,7 +1071,7 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
 
     it("opens the booking tab on the assistant's department", async () => {
       const OTHER = '55555555-5555-5555-5555-555555555555';
-      mockParams.departmentId = DERM;
+      mockSearchParams = { departmentId: DERM };
       routeFetch({
         'GET /departments?kind=CLINICAL': [department(OTHER, 'Cardiology', 'القلب'), dermatology],
         [`GET /departments/${DERM}/doctors`]: [
@@ -788,7 +1089,7 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
           ).toBe(true),
         );
       } finally {
-        delete mockParams.departmentId;
+        mockSearchParams = {};
       }
     });
   });

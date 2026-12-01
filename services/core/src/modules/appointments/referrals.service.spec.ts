@@ -2,6 +2,7 @@ import { ApiError } from '../../shared/api-error.js';
 import type { AuditService } from '../../shared/audit.service.js';
 import type { Caller } from '../../shared/caller.js';
 import type { PrismaService } from '../../shared/prisma.service.js';
+import type { NotificationsService } from '../notifications/notifications.service.js';
 import { ReferralsService, referralStatus } from './referrals.service.js';
 
 const NOW = new Date('2026-11-30T10:00:00Z');
@@ -91,11 +92,18 @@ function setup() {
     },
     followUpRequest: { findFirst: vi.fn().mockResolvedValue(null), updateMany: vi.fn() },
     outboxEvent: { create: vi.fn().mockResolvedValue({}) },
+    // linkFollowUp takes a per-patient/doctor advisory lock (KAN-40).
+    $executeRaw: vi.fn().mockResolvedValue(1),
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
-  const service = new ReferralsService(prisma as unknown as PrismaService, audit as unknown as AuditService);
-  return { prisma, audit, service };
+  const notifications = { confirmed: vi.fn().mockResolvedValue(undefined), cancelled: vi.fn().mockResolvedValue(undefined) };
+  const service = new ReferralsService(
+    prisma as unknown as PrismaService,
+    audit as unknown as AuditService,
+    notifications as unknown as NotificationsService,
+  );
+  return { prisma, audit, notifications, service };
 }
 
 async function apiError(promise: Promise<unknown>): Promise<ApiError> {
@@ -111,6 +119,8 @@ describe('referralStatus (KAN-58)', () => {
     expect(referralStatus({ cancelledAt: null, bookedAppointment: { status: 'CHECKED_IN' } })).toBe('BOOKED');
     expect(referralStatus({ cancelledAt: null, bookedAppointment: { status: 'COMPLETED' } })).toBe('COMPLETED');
     expect(referralStatus({ cancelledAt: NOW, bookedAppointment: null })).toBe('CANCELLED');
+    // Only the patient's own cancellation leaves the visit linked (staff cancels unlink it).
+    expect(referralStatus({ cancelledAt: null, bookedAppointment: { status: 'CANCELLED' } })).toBe('PATIENT_CANCELLED');
   });
 });
 
@@ -152,19 +162,25 @@ describe('ReferralsService.create', () => {
 });
 
 describe('ReferralsService for receptionists', () => {
-  it("lists pending referrals to their departments without the reason", async () => {
+  it("lists pending and patient-cancelled referrals to their departments without the reason", async () => {
     const { prisma, service } = setup();
     const list = await service.pendingForReceptionist(receptionist);
     expect(prisma.referral.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { departmentId: { in: [CARDIO] }, cancelledAt: null, bookedAppointmentId: null } }),
+      expect.objectContaining({
+        where: {
+          departmentId: { in: [CARDIO] },
+          cancelledAt: null,
+          OR: [{ bookedAppointmentId: null }, { bookedAppointment: { status: 'CANCELLED' } }],
+        },
+      }),
     );
     expect(list[0].reason).toBeNull();
     expect(list[0].patient.name).toBe('Mona Adel');
   });
 
   it('books a free slot of the department for the patient and links the referral', async () => {
-    const { prisma, service } = setup();
-    prisma.referral.findUnique.mockResolvedValue({ patientId: 'p1', departmentId: CARDIO, cancelledAt: null, bookedAppointmentId: null });
+    const { prisma, notifications, service } = setup();
+    prisma.referral.findUnique.mockResolvedValue({ patientId: 'p1', departmentId: CARDIO, cancelledAt: null, bookedAppointmentId: null, bookedAppointment: null });
 
     const appointment = await service.book(receptionist, REFERRAL, { slotId: SLOT }, NOW);
 
@@ -174,7 +190,23 @@ describe('ReferralsService for receptionists', () => {
       data: { bookedAppointmentId: 'new-appt' },
     });
     expect(prisma.outboxEvent.create).toHaveBeenCalled();
+    // The patient's inbox (KAN-38), in the same transaction.
+    expect(notifications.confirmed).toHaveBeenCalledWith(prisma, expect.objectContaining({ id: 'new-appt' }));
     expect(appointment.id).toBe('new-appt');
+  });
+
+  it('rebooks a referral whose visit the patient cancelled, replacing the link', async () => {
+    const { prisma, service } = setup();
+    prisma.referral.findUnique.mockResolvedValue({
+      patientId: 'p1', departmentId: CARDIO, cancelledAt: null, bookedAppointmentId: 'cancelled-appt', bookedAppointment: { status: 'CANCELLED' },
+    });
+
+    await service.book(receptionist, REFERRAL, { slotId: SLOT }, NOW);
+
+    expect(prisma.referral.updateMany).toHaveBeenCalledWith({
+      where: { id: REFERRAL, cancelledAt: null, bookedAppointmentId: 'cancelled-appt' },
+      data: { bookedAppointmentId: 'new-appt' },
+    });
   });
 
   it("refuses a slot in another department, and a referral to a department they don't work in", async () => {
@@ -193,7 +225,7 @@ describe('ReferralsService for receptionists', () => {
 
   it('refuses a referral that is already booked, and a taken slot', async () => {
     const { prisma, service } = setup();
-    prisma.referral.findUnique.mockResolvedValue({ patientId: 'p1', departmentId: CARDIO, cancelledAt: null, bookedAppointmentId: 'x' });
+    prisma.referral.findUnique.mockResolvedValue({ patientId: 'p1', departmentId: CARDIO, cancelledAt: null, bookedAppointmentId: 'x', bookedAppointment: { status: 'BOOKED' } });
     expect((await apiError(service.book(receptionist, REFERRAL, { slotId: SLOT }, NOW))).code).toBe('INVALID_TRANSITION');
 
     prisma.referral.findUnique.mockResolvedValue({ patientId: 'p1', departmentId: CARDIO, cancelledAt: null, bookedAppointmentId: null });
@@ -206,12 +238,12 @@ describe('ReferralsService for receptionists', () => {
 });
 
 describe('ReferralsService.cancel', () => {
-  it('lets the referring doctor cancel a pending referral', async () => {
+  it('lets the referring doctor cancel a pending or patient-cancelled referral', async () => {
     const { prisma, service } = setup();
     prisma.referral.findUnique.mockResolvedValue({ doctorId: doctor.id });
     const view = await service.cancel(doctor, REFERRAL, NOW);
     expect(prisma.referral.updateMany).toHaveBeenCalledWith({
-      where: { id: REFERRAL, cancelledAt: null, bookedAppointmentId: null },
+      where: { id: REFERRAL, cancelledAt: null, OR: [{ bookedAppointmentId: null }, { bookedAppointment: { status: 'CANCELLED' } }] },
       data: { cancelledAt: NOW },
     });
     expect(view.status).toBe('CANCELLED');

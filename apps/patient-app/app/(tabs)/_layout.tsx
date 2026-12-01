@@ -1,7 +1,8 @@
-import { Redirect, Tabs } from 'expo-router';
+import { Redirect, Tabs, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, type ColorValue } from 'react-native';
 import { getSessionToken, subscribeAuth } from '../../lib/api';
+import { listenForPushOpen } from '../../lib/push';
 import { useTranslation } from '../../translations/i18n';
 
 function TabIcon({ symbol, color }: { symbol: string; color: ColorValue }) {
@@ -11,6 +12,16 @@ function TabIcon({ symbol, color }: { symbol: string; color: ColorValue }) {
 export default function TabsLayout() {
   const { t } = useTranslation();
   const [token, setToken] = useState<string | null>(getSessionToken);
+  const router = useRouter();
+  useEffect(() => {
+    if (!token) return;
+    let stopped = false;
+    let disconnect: (() => void) | undefined;
+    void listenForPushOpen(() => router.push('/(tabs)/notifications')).then(cleanup => {
+      if (stopped) cleanup(); else disconnect = cleanup;
+    }).catch(() => {});
+    return () => { stopped = true; disconnect?.(); };
+  }, [token, router]);
 
   useEffect(() => {
     return subscribeAuth(() => {
@@ -34,6 +45,8 @@ export default function TabsLayout() {
         },
       }}
     >
+      <Tabs.Screen name="follow-ups" options={{ href: null, title: t('followUps.title') }} />
+      <Tabs.Screen name="dependents" options={{ href: null, title: t('dependents.title') }} />
       <Tabs.Screen
         name="book"
         options={{
@@ -60,6 +73,13 @@ export default function TabsLayout() {
         options={{
           title: t('assistant.tabTitle'),
           tabBarIcon: ({ color }) => <TabIcon symbol="💬" color={color} />,
+        }}
+      />
+      <Tabs.Screen
+        name="notifications"
+        options={{
+          title: t('inbox.tabTitle'),
+          tabBarIcon: ({ color }) => <TabIcon symbol="🔔" color={color} />,
         }}
       />
     </Tabs>

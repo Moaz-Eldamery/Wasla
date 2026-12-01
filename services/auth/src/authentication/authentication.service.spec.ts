@@ -4,6 +4,7 @@ import { AuthenticationService } from './authentication.service.js';
 import type { OtpService } from './otp.service.js';
 import { hashPassword } from './password.js';
 import type { SessionService } from './session.service.js';
+import type { RateLimitService } from './rate-limit.service.js';
 
 const PASSWORD = 'correct horse battery';
 
@@ -24,6 +25,9 @@ async function account(change: object = {}) {
 
 function setup(found: object | null) {
   const prisma = {
+    $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
+    rateLimit: { deleteMany: vi.fn() },
     account: {
       findUnique: vi.fn().mockResolvedValue(found),
       findFirst: vi.fn().mockResolvedValue(found),
@@ -35,18 +39,26 @@ function setup(found: object | null) {
   };
   const otp = { verify: vi.fn(), send: vi.fn() };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
+  prisma.$transaction.mockImplementation((work: (db: unknown) => unknown) =>
+    work(prisma),
+  );
+  const limits = {
+    acquire: vi.fn().mockResolvedValue({ keyHash: 'key' }),
+    increment: vi.fn(),
+  };
   const service = new AuthenticationService(
     prisma as unknown as PrismaService,
     sessions as unknown as SessionService,
     otp as unknown as OtpService,
     audit as unknown as AuditService,
+    limits as unknown as RateLimitService,
   );
   return { prisma, sessions, otp, audit, service };
 }
 
 describe('AuthenticationService.login', () => {
   it('logs in with the right password, without returning the hash', async () => {
-    const { service, sessions, audit } = setup(await account());
+    const { service, sessions, audit, prisma } = setup(await account());
 
     const result = await service.login('+201000000001', PASSWORD);
 
@@ -59,32 +71,51 @@ describe('AuthenticationService.login', () => {
       email: null,
       roles: [],
     });
-    expect(sessions.create).toHaveBeenCalledWith('acc-1');
-    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'SUCCESS' }));
+    expect(sessions.create).toHaveBeenCalledWith(
+      'acc-1',
+      expect.any(Date),
+      prisma,
+    );
+    expect(audit.record).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: 'SUCCESS' }),
+      prisma,
+    );
   });
 
   it.each([
     ['an unknown phone', null, PASSWORD, 'unknown_phone'],
     ['a wrong password', 'account', 'wrong password', 'wrong_password'],
     ['an inactive account', 'inactive', PASSWORD, 'inactive'],
-  ])('gives the same answer for %s, and audits why', async (_name, kind, password, reason) => {
-    const found =
-      kind === null ? null : await account(kind === 'inactive' ? { active: false } : {});
-    const { service, sessions, audit } = setup(found);
+  ])(
+    'gives the same answer for %s, and audits why',
+    async (_name, kind, password, reason) => {
+      const found =
+        kind === null
+          ? null
+          : await account(kind === 'inactive' ? { active: false } : {});
+      const { service, sessions, audit } = setup(found);
 
-    await expect(service.login('+201000000001', password)).rejects.toMatchObject({
-      code: 'INVALID_CREDENTIALS',
-    });
-    expect(sessions.create).not.toHaveBeenCalled();
-    expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'auth.login', details: { reason } }),
-    );
-  });
+      await expect(
+        service.login('+201000000001', password),
+      ).rejects.toMatchObject({
+        code: 'INVALID_CREDENTIALS',
+      });
+      expect(sessions.create).not.toHaveBeenCalled();
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'auth.login', details: { reason } }),
+        expect.anything(),
+      );
+    },
+  );
 
   it('asks unverified patients to confirm their phone first', async () => {
-    const { service, sessions } = setup(await account({ phoneVerifiedAt: null }));
+    const { service, sessions } = setup(
+      await account({ phoneVerifiedAt: null }),
+    );
 
-    await expect(service.login('+201000000001', PASSWORD)).rejects.toMatchObject({
+    await expect(
+      service.login('+201000000001', PASSWORD),
+    ).rejects.toMatchObject({
       code: 'PHONE_NOT_VERIFIED',
     });
     expect(sessions.create).not.toHaveBeenCalled();
@@ -92,15 +123,25 @@ describe('AuthenticationService.login', () => {
 
   it("doesn't let staff log in with a phone number (that's the patient app)", async () => {
     const { service, sessions, audit } = setup(
-      await account({ type: 'STAFF', roles: ['DOCTOR'], email: 'dr@hospital.test' }),
+      await account({
+        type: 'STAFF',
+        roles: ['DOCTOR'],
+        email: 'dr@hospital.test',
+      }),
     );
 
-    await expect(service.login('+201000000001', PASSWORD)).rejects.toMatchObject({
+    await expect(
+      service.login('+201000000001', PASSWORD),
+    ).rejects.toMatchObject({
       code: 'INVALID_CREDENTIALS',
     });
     expect(sessions.create).not.toHaveBeenCalled();
     expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ outcome: 'DENIED', details: { reason: 'wrong_app' } }),
+      expect.objectContaining({
+        outcome: 'DENIED',
+        details: { reason: 'wrong_app' },
+      }),
+      expect.anything(),
     );
   });
 });
@@ -120,7 +161,10 @@ describe('AuthenticationService.staffLogin', () => {
   it('logs staff in with their work email, whatever its case, without a phone', async () => {
     const { service, prisma, sessions } = setup(await staff());
 
-    const result = await service.staffLogin('  Dr.Test@Hospital.TEST ', PASSWORD);
+    const result = await service.staffLogin(
+      '  Dr.Test@Hospital.TEST ',
+      PASSWORD,
+    );
 
     expect(prisma.account.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { email: 'dr.test@hospital.test' } }),
@@ -133,30 +177,49 @@ describe('AuthenticationService.staffLogin', () => {
       email: 'dr.test@hospital.test',
       roles: ['DOCTOR'],
     });
-    expect(sessions.create).toHaveBeenCalledWith('acc-1');
+    expect(sessions.create).toHaveBeenCalledWith(
+      'acc-1',
+      expect.any(Date),
+      prisma,
+    );
   });
 
   it.each([
     ['an unknown email', null, PASSWORD, 'unknown_email'],
     ['a wrong password', {}, 'wrong password', 'wrong_password'],
     ['an inactive account', { active: false }, PASSWORD, 'inactive'],
-  ])('gives the same answer for %s, and audits why', async (_name, change, password, reason) => {
-    const { service, sessions, audit } = setup(change === null ? null : await staff(change));
+  ])(
+    'gives the same answer for %s, and audits why',
+    async (_name, change, password, reason) => {
+      const { service, sessions, audit } = setup(
+        change === null ? null : await staff(change),
+      );
 
-    const error = await service.staffLogin('dr.test@hospital.test', password).catch((e) => e);
-    expect(error.getResponse()).toEqual({
-      error: { code: 'INVALID_CREDENTIALS', message: 'Wrong email or password.' },
-    });
-    expect(sessions.create).not.toHaveBeenCalled();
-    expect(audit.record).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'auth.login', details: { reason } }),
-    );
-  });
+      const error = await service
+        .staffLogin('dr.test@hospital.test', password)
+        .catch((e) => e);
+      expect(error.getResponse()).toEqual({
+        error: {
+          code: 'INVALID_CREDENTIALS',
+          message: 'Wrong email or password.',
+        },
+      });
+      expect(sessions.create).not.toHaveBeenCalled();
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'auth.login', details: { reason } }),
+        expect.anything(),
+      );
+    },
+  );
 });
 
 describe('AuthenticationService.verifyPhone', () => {
   it('marks the phone verified when the code is right', async () => {
-    const { service, prisma, otp } = setup({ id: 'acc-1', type: 'PATIENT', phone: '+201000000001' });
+    const { service, prisma, otp } = setup({
+      id: 'acc-1',
+      type: 'PATIENT',
+      phone: '+201000000001',
+    });
 
     await service.verifyPhone('+201000000001', '123456');
 
@@ -167,7 +230,9 @@ describe('AuthenticationService.verifyPhone', () => {
   it("doesn't reveal whether a number is registered", async () => {
     const { service, otp } = setup(null);
 
-    await expect(service.verifyPhone('+201000000001', '123456')).rejects.toMatchObject({
+    await expect(
+      service.verifyPhone('+201000000001', '123456'),
+    ).rejects.toMatchObject({
       code: 'CODE_INVALID',
     });
     expect(otp.verify).not.toHaveBeenCalled();

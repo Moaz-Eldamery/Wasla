@@ -5,12 +5,14 @@ import type { Caller } from '../../shared/caller.js';
 import type { PrismaService } from '../../shared/prisma.service.js';
 import type { AppointmentsService } from '../appointments/appointments.service.js';
 import { QueueService } from './queue.service.js';
+import type { NotificationsService } from '../notifications/notifications.service.js';
 
 // 12:00 in Cairo on 5 November 2026.
 const NOW = new Date('2026-11-05T10:00:00Z');
 const TODAY_9AM = new Date('2026-11-05T07:00:00Z');
 const TOMORROW = new Date('2026-11-06T07:00:00Z');
 const APPT = 'a0000000-0000-4000-8000-000000000001';
+const SLOT = 'a0000000-0000-4000-8000-000000000002';
 const CLINIC = 'c0000000-0000-4000-8000-000000000001';
 
 const alice: Caller = { id: 'b0000000-0000-4000-8000-000000000001', type: 'PATIENT', roles: [] };
@@ -37,6 +39,7 @@ function setup() {
   const prisma = {
     appointment: {
       findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn().mockResolvedValue({ slot: { clinicId: CLINIC, doctorId: doctor.id } }),
       findFirst: vi.fn(),
       findMany: vi.fn(),
       count: vi.fn(),
@@ -58,6 +61,7 @@ function setup() {
     audit as unknown as AuditService,
     appointments as unknown as AppointmentsService,
     ai as unknown as AiClientService,
+    { queueChanged: vi.fn() } as unknown as NotificationsService,
   );
   return { prisma, audit, appointments, ai, service };
 }
@@ -71,6 +75,7 @@ async function apiError(promise: Promise<unknown>): Promise<ApiError> {
 describe('QueueService.checkIn', () => {
   const booked = (startsAt = TODAY_9AM) => ({
     status: 'BOOKED',
+    slotId: SLOT,
     slot: { clinicId: CLINIC, startsAt },
   });
 
@@ -80,7 +85,7 @@ describe('QueueService.checkIn', () => {
 
     expect(await service.checkIn(receptionist, APPT, NOW)).toBe(VIEW);
     expect(prisma.appointment.updateMany).toHaveBeenCalledWith({
-      where: { id: APPT, status: 'BOOKED' },
+      where: { id: APPT, status: 'BOOKED', slotId: SLOT },
       data: { checkedInAt: NOW, status: 'CHECKED_IN' },
     });
     expect(audit.record).toHaveBeenCalledWith(

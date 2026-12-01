@@ -18,6 +18,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AppShell } from '../../components/AppShell.tsx'
+import { ReferralStatusChip } from '../physician/ReferralsSection.tsx'
 import { bookReferral, listClinicSlots, listPendingReferrals, type Clinic, type Referral } from '../../lib/api.ts'
 import { color } from '../../theme.ts'
 import { cairoDate, formatShortDay, formatTime } from '../../time.ts'
@@ -88,6 +89,7 @@ export function ReferralsPage() {
                         <Typography sx={{ fontWeight: 600 }}>
                           <bdi>{r.patient.name}</bdi> → {localized(r.toDepartment.name)}
                         </Typography>
+                        {r.status === 'PATIENT_CANCELLED' && <ReferralStatusChip status={r.status} />}
                         <Typography variant="body2" sx={{ color: color.muted }}>
                           {t('referrals.from', { doctor: r.fromDoctor.name, department: localized(r.fromDepartment) })} ·{' '}
                           {formatShortDay(cairoDate(new Date(r.createdAt)), lang)}

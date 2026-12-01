@@ -11,17 +11,19 @@ The source of truth for the database. If a table or column isn't listed here, it
 
 ## Databases, schemas and who can access them
 
-One Postgres server, two databases. Each service connects with its own DB user, and the database itself blocks anything outside these grants.
+The default stack uses one Postgres server with two databases. KAN-63's optional HA profile adds a physical streaming hot standby of the entire cluster (both databases and all grants), a private gateway TCP writer endpoint and controlled manual promotion. HA.md covers fencing, asynchronous replication limits and recovery. Each service connects with its own DB user, and the database itself blocks anything outside these grants.
 
 | Database | Schema | Holds | DB users with access |
 |---|---|---|---|
-| `wasla_clinical` | `auth` | Accounts (patients and staff), password hashes, sessions, OTP codes | `wasla_auth`: read/write. `wasla_core`: read-only on `auth.accounts` (id, type, name, phone, roles, active) plus `REFERENCES` for foreign keys; **no access** to password hashes, sessions or OTP codes |
-| `wasla_clinical` | `core` | Appointments, slots, queue, visits, notes, tests, results, notifications, journey, audit log, outbox | `wasla_core`: read/write (audit log: insert and read only). `wasla_auth`: insert-only on the audit log, so login events go into the same log |
+| `wasla_clinical` | `auth` | Accounts (patients and staff), private emergency contacts, password hashes, sessions, OTP codes and request counters | `wasla_auth`: read/write. `wasla_core`: read-only on `auth.accounts` (id, type, name, phone, roles, active) plus `REFERENCES` for foreign keys; **no access** to password hashes, contacts, sessions, OTP codes or request counters |
+| `wasla_clinical` | `core` | Appointments, slots, queue, visits, notes, tests, results, notifications, push destinations/deliveries, dependents, journey, audit log, outbox | `wasla_core`: read/write (audit log: insert/read; dependents: read only; push devices: SELECT and UPDATE enabled only). `wasla_auth`: insert-only audit, SELECT/INSERT on dependents, SELECT/INSERT/UPDATE on push devices |
 | `wasla_ai` | `public` | Knowledge-base entries and embeddings, wait-time model versions (the training history is synthetic and generated in code, not stored). **De-identified data only** | `wasla_ai`: schema usage and per-object runtime privileges; `wasla_migrator`: migration access only. The AI service has **no** user on `wasla_clinical` |
 
 Tables in `core` may reference `auth` tables with foreign keys (same database), so an appointment can't point to a patient that doesn't exist.
 
 ### DB users (created by `database/init.sh`)
+
+HA only: `database/ha-replication.sh` creates/updates `wasla_replicator` with LOGIN and REPLICATION, a dedicated password and physical slot `wasla_standby`. It has no application table grants; physical replication necessarily exposes the whole WAL stream. The slot retains at most 1 GB of WAL with this profile's server settings. Same-network SCRAM replication is allowed in pg_hba.conf. This provisioning is operational (not a Clinical/AI application migration) and also runs explicitly for an existing primary volume. Default single-node startup creates no replication role or slot.
 
 | User | Used by | Can do |
 |---|---|---|
@@ -54,19 +56,23 @@ Every patient and staff account.
 | id | uuid | no | primary key |
 | type | AccountType | no | `PATIENT` or `STAFF` |
 | name | text | no | |
-| phone | text | yes | unique; E.164, e.g. `+201000000001`. Patients: required, their app login. Staff: optional contact number, never a login |
+| phone | text | yes | unique; E.164, e.g. `+201000000001`. Independent patients: required app login. Managed profiles: null. Staff: optional contact number, never a login |
 | email | text | yes | unique, stored lowercase. Staff: required, their website login (work email). Patients: always null |
 | password_hash | text | no | argon2. Only `wasla_auth` can read it |
 | roles | StaffRole[] | no | empty for patients |
 | active | boolean | no | default `true`. `false` = can't log in; sessions are revoked |
-| phone_verified_at | timestamptz | yes | patients can't log in until set. Not used for staff. Walk-in patients registered at the desk stay null until they sign up in the app |
+| managed_only | boolean | no | default false; KAN-53 profiles without independent login, phone or email. Auth-only column; not granted to core |
+| phone_verified_at | timestamptz | yes | independent patients can't log in until set. Managed profiles must keep it null. Walk-in patients registered at the desk stay null until app sign-up |
+| emergency_contact_name | text | yes | patient-editable emergency contact; paired with emergency_contact_phone |
+| emergency_contact_phone | text | yes | Egyptian mobile number, paired with emergency_contact_name; neither column is granted to wasla_core |
 | created_at | timestamptz | no | default now |
 | updated_at | timestamptz | no | |
 
 Indexes / constraints:
 - unique `phone`; unique `email`
 - check: patients have no roles (raw SQL, first migration)
-- check `accounts_login_identifier`: a patient has a phone and no email; a staff account has an email (raw SQL, migration `20261106152244_staff_email_login`)
+- check `accounts_login_identifier`: an independent patient has a phone and no email; a managed patient may have no phone; staff have email (updated by `20261201125400_dependents`)
+- check `accounts_managed_profile`: managed_only implies PATIENT, null phone/email/phone_verified_at (KAN-53). Session validation refuses managed-only accounts even if a session row exists.
 - check `accounts_email_lowercase`: `email = lower(email)` (same migration)
 
 `wasla_core` can't read `email` (its column grant is `id, type, name, phone, roles, active`).
@@ -94,6 +100,7 @@ Phone verification codes. Rate limits for sending and checking codes are counted
 | id | uuid | no | primary key |
 | account_id | uuid | no | → `auth.accounts.id`, cascade delete |
 | purpose | OtpPurpose | no | |
+| target_phone | text | yes | recovery/phone-change destination; null for existing registration codes; codes are bound to this number |
 | code_hash | text | no | the 6-digit code is never stored in plain text |
 | attempts | int | no | default 0; wrong guesses on this code |
 | created_at | timestamptz | no | default now |
@@ -101,6 +108,19 @@ Phone verification codes. Rate limits for sending and checking codes are counted
 | consumed_at | timestamptz | yes | set when the code is used |
 
 Indexes: (`account_id`, `purpose`, `created_at`).
+
+### auth.rate_limits
+Persistent login failure and recovery-send counters (KAN-24). The key is SHA-256 of scope and normalized identifier; raw phone numbers and emails are not stored here. Only `wasla_auth` has runtime access. Updates are serialized by a transaction-level advisory lock on the key.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| key_hash | text | no | primary key; 64 lowercase hex characters |
+| window_started_at | timestamptz(3) | no | start of the current counter window |
+| attempts | int | no | default 0, nonnegative |
+| attempted_at | timestamptz(3)[] | no | default empty array; recent attempt timestamps (at most five); rolling windows discard timestamps outside the period |
+| blocked_until | timestamptz(3) | yes | end of a cooldown; null below the limit |
+
+Migration `20261201030000_account_recovery` adds this table, the emergency-contact pair constraint, the OTP target phone and the two purpose values. Emergency contacts must have both fields set with a nonblank name and an Egyptian mobile number, or both null. Existing rows remain valid. No additional account-column grants are made to core.
 
 ### core.departments
 Hospital departments. Clinical ones are booked; lab and radiology ones receive tests.
@@ -225,6 +245,17 @@ A repeating series of follow-up visits a receptionist booked from a visit (KAN-6
 | cancel_reason | text | yes | the reason, also put on each visit it cancelled |
 
 Index: `source_appointment_id`.
+### core.dependents
+Appointment-only delegation for new managed profiles (KAN-53). Existing independent patient accounts cannot be linked.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key and FK to auth.accounts.id; the managed profile |
+| caregiver_id | uuid | no | FK to auth.accounts.id; the single caregiver |
+| relationship | text | no | trimmed label, 1–100 characters |
+| created_at | timestamptz | no | default now |
+
+Index: (caregiver_id, created_at, id). Checks require distinct accounts and a nonblank bounded relationship. The insert/update trigger requires an active managed-only PATIENT profile and an active independent PATIENT caregiver. Foreign keys restrict deletes and cascade key updates. Auth has SELECT/INSERT only; core has SELECT only (default write grants revoked); AI has no access. Neither runtime service can transfer or delete ownership.
 
 ### core.follow_up_requests
 A doctor asks the patient to come back in about N weeks (KAN-43). Pending until the patient books a visit with the same doctor; then `booked_appointment_id` points to it. Rules are in `business.md`.
@@ -413,14 +444,68 @@ Indexes: `occurred_at`; (`actor_id`, `occurred_at`); (`entity_type`, `entity_id`
 
 Constraints: a trigger refuses every `UPDATE`, `DELETE` and `TRUNCATE` (raw SQL), on top of the grants.
 
+### core.notifications
+The patient-owned bilingual inbox (KAN-38). Notification creation shares the originating visit/result transaction. History has no automatic deletion. Patients may mark only their own items read.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| patient_id | uuid | no | → auth.accounts.id; inbox owner |
+| appointment_id | uuid | no | → core.appointments.id |
+| test_id | uuid | yes | → core.test_orders.id; present exactly for RESULT_READY |
+| kind | NotificationKind | no | booking confirmed, cancellation, released result, turn close or appointment reminder |
+| title_ar, title_en | text | no | saved bilingual title |
+| body_ar, body_en | text | no | saved generic bilingual message; no clinical content |
+| dedupe_key | text | yes | unique when present; one turn-close per appointment and one released-result alert per test |
+| created_at | timestamptz | no | default now |
+| read_at | timestamptz | yes | first read time, preserved by retries |
+| reminder_starts_at | timestamptz(3) | yes | appointment start snapshot for a reminder; worker skips changed starts |
+
+Indexes: unique dedupe_key (multiple nulls allowed); (patient_id, created_at DESC, id DESC) for inbox pagination; (appointment_id, reminder_starts_at) for reminder scans. Foreign keys restrict deletion and cascade key updates. Raw check notifications_result_test requires a test ID exactly for RESULT_READY. Existing default core grants apply; auth/AI receive no access.
+
+### core.push_devices (KAN-61)
+Opt-in destinations bound by Auth to actual patient sessions. Core cannot read auth.sessions and instead checks enabled, expiry and active patient. Session revocation disables destinations atomically through a SECURITY DEFINER trigger owned by the migrator; tokens are never logged or returned. Auth serializes registration with revocation and replaces the token's former owner on a shared device.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| patient_id | uuid | no | FK auth.accounts.id |
+| session_id | uuid | no | FK auth.sessions.id, cascade delete |
+| token | text | no | unique ExpoPushToken/ExponentPushToken, checked pattern and max 256 characters |
+| language | text | no | checked ar/en |
+| enabled | boolean | no | default true; core may update only this column |
+| expires_at | timestamptz(3) | no | mirrored session expiry |
+| created_at | timestamptz(3) | no | default now |
+
+Indexes: unique token; (patient_id, enabled); session_id. Binding trigger rejects inactive/managed/staff accounts and mismatched, expired or revoked sessions. Auth SELECT/INSERT/UPDATE; core SELECT plus UPDATE(enabled), no INSERT/DELETE/TRUNCATE.
+
+### core.push_deliveries (KAN-61)
+Durable jobs created in the inbox transaction, one per new notification and opted-in device. Session snapshots prevent old jobs from reaching a new user or login on a shared device. Provider receipts describe provider acceptance, never guaranteed device display. Delivery is at least once: a crash after provider acceptance can produce a generic duplicate.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| id | uuid | no | primary key |
+| notification_id | uuid | no | FK notifications.id |
+| device_id | uuid | no | FK push_devices.id, cascade delete |
+| session_id | uuid | no | session snapshot, no auth access needed |
+| status | text | no | checked PENDING/RECEIPT/SENT/FAILED/SKIPPED; default PENDING |
+| attempts | integer | no | nonnegative, default 0; reset when awaiting receipt |
+| retry_at | timestamptz(3) | no | next due time, default now |
+| locked_until | timestamptz(3) | yes | recoverable two-minute lease |
+| claim_id | uuid | yes | lease owner; stale workers cannot update a reclaimed job |
+| ticket_id | text | yes | Expo receipt identifier, private |
+| created_at | timestamptz(3) | no | default now |
+
+Indexes: unique(notification_id, device_id); (status, retry_at). Core default grants only; no auth/AI delivery access. No clinical text is copied to jobs.
+
 ### core.outbox_events
 Live-update events (KAN-27). Each is written in the same transaction as the change it describes, with `publishEvent()` (`services/core/src/events/outbox.ts`); the poller in that folder delivers it to `realtime/`. Payloads hold only IDs, never names, phone numbers or medical content. Messages and who hears them: `contracts/events.md`.
 
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | id | bigint | no | primary key, auto-increment; delivery order |
-| type | text | no | `appointment.changed`, `test.changed` or `slots.changed` |
-| payload | jsonb | no | the IDs: `appointmentId`, `testId` or `clinicId` |
+| type | text | no | `appointment.changed`, `test.changed`, `slots.changed` or `notifications.changed` |
+| payload | jsonb | no | the IDs: `appointmentId`, `testId`, `clinicId` or (inbox audience only) `patientId` |
 | created_at | timestamptz | no | default now |
 | published_at | timestamptz | yes | set when the poller delivers it; null while new. Delivered rows are deleted after a day |
 
@@ -500,7 +585,7 @@ The `wasla_ai` runtime role has `SELECT` and `INSERT` on this table only: traini
 |---|---|---|
 | AccountType | auth | `PATIENT`, `STAFF` |
 | StaffRole | auth | `RECEPTIONIST`, `DOCTOR`, `LAB`, `ADMIN` |
-| OtpPurpose | auth | `PHONE_VERIFICATION` |
+| OtpPurpose | auth | `PHONE_VERIFICATION`, `PASSWORD_RESET`, `PHONE_CHANGE` |
 | DepartmentKind | core | `CLINICAL`, `LAB`, `RADIOLOGY` |
 | SlotStatus | core | `OPEN`, `BLOCKED`, `CANCELLED` |
 | AppointmentStatus | core | `BOOKED`, `CHECKED_IN`, `IN_CONSULTATION`, `COMPLETED`, `CANCELLED`, `NO_SHOW` |
@@ -512,6 +597,7 @@ The `wasla_ai` runtime role has `SELECT` and `INSERT` on this table only: traini
 | AuditOutcome | core | `SUCCESS`, `DENIED`, `FAILED` |
 | DocumentKind | core | `PRESCRIPTION`, `MEDICAL_REPORT`, `SICK_NOTE` |
 | ApprovalStatus | core | `PENDING`, `APPROVED`, `REJECTED` |
+| NotificationKind | core | `BOOKING_CONFIRMED`, `APPOINTMENT_CANCELLED`, `RESULT_READY`, `TURN_CLOSE`, `APPOINTMENT_REMINDER` |
 
 ## Raw SQL in the first migration
 
@@ -528,11 +614,12 @@ Prisma can't express these, so they are written by hand at the end of `database/
 
 - `20261106152244_staff_email_login`: checks `accounts_login_identifier` and `accounts_email_lowercase` on `auth.accounts` (see that table). It also gives staff accounts that existed before it a placeholder email, `staff-<id>@wasla.invalid`, to be replaced with the person's real work email.
 - `20261124133000_schedules_walk_ins_follow_ups`: check `slots_status_reason` on `core.slots` (see that table).
+- `20261201030000_account_recovery`: paired optional emergency-contact check on `auth.accounts`; nonnegative attempts and 64-character SHA-256 counter-key checks on `auth.rate_limits`.
 - `20261130233000_doctor_absences`: check `doctor_absences_days` on `core.doctor_absences` (see that table).
 - `20261130231500_appointment_series`: checks `appointment_series_every_weeks` and `appointment_series_visits` on `core.appointment_series` (see that table).
 - `20261130230000_service_approvals`: check `service_approvals_decision` on `core.service_approvals` (see that table).
 - `20261130223000_document_templates`: revokes `UPDATE` and `DELETE` on `core.issued_documents` from `wasla_core`.
 
-## Not drafted yet
-
-These are in the access table but belong to later cards: notifications (KAN-38).
+- `20261201093800_notifications`: check `notifications_result_test` on `core.notifications`; test IDs are present exactly for released-result notifications.
+- `20261201125400_dependents`: managed-only account/login checks, dependency relationship checks and ownership validation trigger; auth SELECT/INSERT and core SELECT-only grants on core.dependents.
+- `20261201132500_push_reminders`: device/delivery checks, grants, session binding and atomic session-revocation trigger. Adds reminder kind and start snapshot.

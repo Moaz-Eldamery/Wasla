@@ -29,6 +29,7 @@ const STATUS_COLOR: Record<ReferralStatus, 'default' | 'info' | 'success' | 'war
   BOOKED: 'info',
   COMPLETED: 'success',
   CANCELLED: 'default',
+  PATIENT_CANCELLED: 'warning',
 }
 
 export function ReferralStatusChip({ status }: { status: ReferralStatus }) {
@@ -95,7 +96,7 @@ export function ReferralsSection({ appointment, onToast }: { appointment: Appoin
                     {t('referrals.bookedFor', { when: bookedLabel(r, lang) })}
                   </Typography>
                 )}
-                {r.status === 'PENDING' && (
+                {(r.status === 'PENDING' || r.status === 'PATIENT_CANCELLED') && (
                   <Box>
                     <Button size="small" color="error" onClick={() => cancel.mutate(r)} disabled={cancel.isPending}
                       aria-label={t('referrals.cancelNamed', { department: localized(r.toDepartment.name) })}>

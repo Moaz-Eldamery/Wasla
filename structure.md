@@ -12,6 +12,8 @@ The architecture, the stack, and where everything lives. This layout is fixed: c
 
 ## Architecture
 
+KAN-61 adds the approved `database/clinical/migrations/20261201132500_push_reminders/` (SQL + README), auth `test/push-device.e2e-spec.ts`, core `test/push-reminders.e2e-spec.ts` and patient `push.test.ts`. Provider unit coverage lives beside `expo-push.service.ts` in the existing notifications module.
+
 ```
 patient-app / hospital-dashboard
         │ HTTPS
@@ -28,7 +30,8 @@ patient-app / hospital-dashboard
 - **Core service:** NestJS + TypeScript, modular monolith (six modules), Socket.IO for live updates (at `/socket.io` through the gateway, long-polling only so the session header is checked like any request; both apps use `socket.io-client`, KAN-27), transactional outbox in Postgres with a poller inside the core for async work. No Redis.
 - **AI service:** Python FastAPI, Claude API for every answer. Google Gemini makes the admin chatbot's knowledge-base embeddings (stored with pgvector) and nothing else. Reachable only from the core, never from the internet. For testing without API credits, `LLM_PROVIDER=ollama` and `EMBEDDING_PROVIDER=ollama` switch both to free local models (Ollama on the host: `qwen3:8b` and `bge-m3`); nothing then leaves the computer.
 - **Database:** PostgreSQL 16 + pgvector, Prisma. One clinical database with `auth` and `core` schemas, plus a separate `wasla_ai` database. Each service has its own DB user (see `schema.md`).
-- **Mobile app:** React Native + Expo (expo-router), i18next. `expo-file-system` and `expo-sharing` open and share released result files. `react-native-web` lets it run in a browser (`expo start --web`).
+- **Optional standby (KAN-63):** `docker-compose.ha.yml`, `ha.sh` and `HA.md` define controlled local active/passive auth/core pairs and a physical PostgreSQL streaming standby. `ha-smoke.sh` tests isolated process failure/promotion. Private named-volume selections/fencing control a Traefik file-provider HTTP/TCP config; passive core workers are disabled. The normal stack stays single-node; multi-host HA and production TLS are separate deployment work.
+- **Mobile app:** React Native + Expo (expo-router), i18next. `expo-file-system` and `expo-sharing` open and share released result files; `expo-notifications` supports optional native generic push (KAN-61). `react-native-web` lets it run in a browser (`expo start --web`).
 - **Website:** React + Vite, MUI, TanStack Query, i18next.
 - **Tooling:** Node 24 LTS (at least 24.18, pinned in `.nvmrc`), pnpm monorepo, Docker Compose, GitHub Actions. Prism 5.16 serves the mock API from `contracts/openapi.yaml` plus the drafts in `contracts/drafts/` (`pnpm mock`, through `contracts/mock.mjs`); it needs Node 24.18 or newer.
 - **Lint and tests:**
@@ -84,6 +87,8 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │   ├── init.sh                  runs once on first Postgres start: databases,
 │   │                            schemas, DB users
 │   ├── Dockerfile               image for the one-off `migrate` and `seed` services in docker-compose.yml
+│   ├── ha-primary.sh, ha-replication.sh, ha-standby.sh   optional physical standby provisioning/fencing
+│   ├── ha-state.sh, ha-gateway.sh, ha-core.sh           optional HA routing and worker selection
 │   ├── clinical/                schema.prisma, prisma.config.ts, migrations/ and the demo
 │   │                            data seed.mts for wasla_clinical (auth + core)
 │   └── ai/                      schema + migrations for wasla_ai
@@ -93,9 +98,11 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
 │   │   ├── app/                 _layout.tsx + one file per screen (index.tsx redirects to (auth) or (tabs))
 │   │   ├── app/(auth)/          screens before login: _layout.tsx, sign-up, verify-code, login
 │   │   ├── app/(tabs)/          screens after login: _layout.tsx, book, visit (My Visit), results, assistant
-│   │   │                        (AI placeholder); profile planned (KAN-29)
+│   │   │                        (AI placeholder), notifications (saved inbox, KAN-38), follow-ups
+│   │   │                        (hidden route from booking, KAN-40); profile planned (KAN-29)
+│   │   │                        dependents.tsx (hidden appointment-management route, KAN-53)
 │   │   ├── components/          UI pieces several screens share: Dropdown, ScreenHeader, VisitSteps
-│   │   ├── lib/                 api.ts, socket.ts, api-types.ts: the ONLY backend calls
+│   │   ├── lib/                 api.ts, socket.ts, push.ts, api-types.ts: the ONLY backend calls
 │   │   └── translations/        ar.json, en.json, i18n.ts
 │   └── hospital-dashboard/      Vite + React, MUI, TanStack Query, i18next
 │       └── src/                 App.tsx (routes), LoginPage, session, theme, time helpers
@@ -112,14 +119,23 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │   └── src/
     │       ├── authentication/  login, OTP + simulated SMS, sessions, logout,
     │       │                    recovery, lockout, rate limits
+    │       │                    recovery.controller.ts, recovery.service.ts,
+    │       │                    rate-limit.service.ts, dto/recovery.dto.ts (KAN-24)
     │       ├── authorization/   the check Traefik calls on every request (fails closed)
     │       └── identity/        registration, walk-in patients (receptionists), profiles,
     │                            staff accounts
+    │                            profile.controller.ts, profile.service.ts,
+    │                            patient.guard.ts, dto/profile.dto.ts (KAN-24)
+    │                            dependents.controller.ts, dependents.service.ts (KAN-53)
+    │                            push-device.controller.ts, push-device.service.ts (KAN-61)
     ├── core/                    the Core Backend (NestJS)
     │   └── src/
     │       ├── modules/         appointments/  queue-checkin/  clinical-care/
     │       │                    patient-journey/  notifications/  admin-reporting/
     │       │                    appointments: also schedule.controller.ts, schedule.service.ts,
+    │       │                    slot-locks.ts (transactional slot locks, KAN-25),
+    │       │                    appointment-changes.service.ts (patient cancel/reschedule, KAN-25),
+    │       │                    dependent-appointments.controller.ts, dependent-access.ts (KAN-53),
     │       │                    schedule.views.ts (KAN-28) and follow-ups.controller.ts,
     │       │                    follow-ups.service.ts (KAN-43), with their dto/ files and tests;
     │       │                    bookWalkIn() for walk-ins (KAN-42); referrals.controller.ts,
@@ -128,6 +144,9 @@ All folders below exist. Files marked **planned** don't exist yet; the card in b
     │       │                    their test (KAN-60); absences.controller.ts, absences.service.ts
     │       │                    and dto/absence.dto.ts with their test (KAN-54)
     │       │                    queue-checkin: the walk-in endpoint and its ticket (KAN-42)
+    │       │                    notifications: notifications.module.ts (global), notifications.controller.ts,
+    │       │                    notifications.service.ts (saved inbox, transactional alerts and Cairo reminders),
+    │       │                    expo-push.service.ts, push-worker.ts (durable generic native push, KAN-61)
     │       │                    clinical-care: clinical.module.ts, clinical.controller.ts,
     │       │                    clinical.service.ts, clinical.dto.ts, clinical.views.ts,
     │       │                    result-upload.ts and their unit tests (KAN-10)
@@ -216,6 +235,13 @@ Each folder we write code in has a `README.md` that says what the folder is for,
 ## Inside each app and service: framework defaults
 Only the folders above are ours. Everything else follows the framework's standard layout, as its generator creates it: Nest CLI for `auth` and `core`, Expo for the patient app, Vite for the dashboard, FastAPI conventions for `ai`.
 - **Inside a NestJS module or area folder:** the Nest defaults (`*.module.ts`, `*.controller.ts`, `*.service.ts`, `dto/`). Unit tests sit next to the code as `*.spec.ts`; end-to-end tests go in the service's `test/` folder.
+- **Authorization regression tests (KAN-23):** `services/auth/test/access.e2e-spec.ts` and `services/core/test/access.e2e-spec.ts` compare registered HTTP endpoints with `contracts/openapi.yaml` and test every role's access. They run in the existing e2e commands without a database; feature ownership and privacy remain covered by the real-database suites. Both services use the `yaml` development dependency to read the contract.
+- **Account recovery (KAN-24):** auth owns all recovery/profile routes. `services/auth/test/recovery.e2e-spec.ts` runs their database/concurrency/privacy checks. The approved `database/clinical/migrations/20261201030000_account_recovery/` migration adds private auth data; migrations remain covered by `database/clinical/README.md`. Patient screens are a separate card (KAN-29); both apps' API types are generated from the updated contract.
+- **Scheduling regressions (KAN-25):** `services/core/test/scheduling.e2e-spec.ts` exercises staff schedules, patient cancellation/rescheduling, ownership, follow-up links, retries, audit/event rollback and concurrent booking/staff/check-in changes against the clinical database. Slot holders and mutations share the appointments module's `slot-locks.ts`. Check-in also requires the originally read slot ID so a concurrent reschedule cannot bypass the clinic/day checks. No database schema change is needed.
+- **Walk-in regressions (KAN-37):** `services/auth/test/walk-in.e2e-spec.ts` covers desk registration, session/phone boundaries, concurrent reuse, atomic auditing and later app sign-up retaining visits. `services/core/test/walk-in.e2e-spec.ts` covers immediate check-in, ticket ordering, clinic/patient/slot boundaries, follow-ups and audit/event rollback. Both use the existing services, response shapes and clinical schema.
+- **Saved notifications (KAN-38):** `services/core/test/notifications.e2e-spec.ts` covers the private paginated inbox, first-read timestamps, business triggers, queue threshold/deduplication, rollback, live audiences and grants. The notifications public service writes inside the originating transaction; outbox events only refresh open inboxes. `database/clinical/migrations/20261201093800_notifications/` creates the inbox. The patient app's `app/(tabs)/notifications.tsx` adds the Inbox tab; its tests live in `app.test.tsx`.
+- **Follow-ups (KAN-40):** `services/core/test/follow-ups.e2e-spec.ts` covers private patient lists, doctor requests/to-do ownership, input/state boundaries, concurrency, oldest linking, cancellation/no-show restoration and audit rollback. The existing appointments public service now serves `GET /me/follow-ups` and serializes requests/claims per patient and doctor. `apps/patient-app/app/(tabs)/follow-ups.tsx` is a hidden route opened from booking; the booking form preselects its doctor/department on focus. No schema or directory changes are needed.
+- **Managed dependents (KAN-53):** `database/clinical/migrations/20261201125400_dependents/` adds managed-only accounts and single-caregiver links. Auth owns creation/session checks; core reads immutable links for appointment-only delegation. `services/auth/test/dependents.e2e-spec.ts` and `services/core/test/dependents.e2e-spec.ts` test session/grant/ownership/privacy/transaction boundaries. The patient app's hidden `dependents.tsx` route manages profiles and appointments, with booking-target tests in `app.test.tsx`.
 - **Frontends:** shared UI pieces go in `components/` (the dashboard has one, added in KAN-17; the patient app has one since its UI was simplified on 2026-11-07). Tests sit next to the code as `*.test.tsx`. The exception is the patient app's `app/` folder: expo-router turns every file there into a screen, so screen tests go in the patient app's root folder instead (for example `app.test.tsx`).
 - **AI service:** tests go in `services/ai/tests/`.
 
@@ -246,13 +272,13 @@ The Milestone 1 design is a logical view. Risk TR-1 says to keep the logical arc
 | Patients App | `apps/patient-app` | No |
 | Hospital Dashboard | `apps/hospital-dashboard` | No. The approval reviewer is an admin, on the admin screens' Approvals section (KAN-59), not a separate role |
 | API Gateway + Rate Limiter + Request Validator | Traefik, configured in `docker-compose.yml`. Per-user/OTP limits in `services/auth/src/authentication`; schema validation in each service | Single copy instead of two |
-| Auth Layer | `services/auth`, forward-auth from Traefik on every request, fails closed | Single copy instead of two |
+| Auth Layer | `services/auth`, forward-auth from Traefik on every request, fails closed | Optional active/passive pair in the KAN-63 local HA profile |
 | Core Backend (6 modules) | `services/core/src/modules` | Single copy instead of two |
 | Realtime Hub | `services/core/src/realtime` (same process) | Yes: inside the core, as TR-1 allows. Still event-driven |
 | Message Queue + outbox | `core.outbox_events` table + a poller in `services/core/src/events` | Yes: a Postgres outbox polled inside the core instead of a separate broker, as TR-1 allows |
-| Notification Worker + push provider | Not built | Push is out of scope; in-app inbox only |
+| Notification Worker + push provider | Core notifications module: durable jobs, Expo Push tickets/receipts and Cairo reminder scheduler (KAN-61) | Opt-in native builds; credentials required; PUSH_ENABLED defaults false |
 | AI subsystem | `services/ai` | No |
-| Clinical Database | Postgres `wasla_clinical`, `auth` + `core` schemas | No hot standby; reports run on the primary |
+| Clinical Database | Postgres `wasla_clinical`, `auth` + `core` schemas | Optional physical streaming standby with fenced manual promotion (KAN-63); reports run on the writer |
 | AI Data Store | Postgres `wasla_ai` (same server, separate database and user) | Same server as the clinical database |
 | Redis Cache | Not built | Yes: no cache. Sessions, OTP codes and rate-limit counts are in Postgres |
 | Private File Storage | MinIO private bucket. The image is `pgsty/minio`, a community build, because MinIO stopped publishing free images in 2025 | No |
