@@ -22,7 +22,7 @@ Tests for the AI service. Run with `uv run pytest` from `services/ai`.
   (CI job `chatbot-eval`).
 - `test_statistics_intent.py`: statistics questions: the keyword check, Claude's query choice
   and its validation, and that the service returns the query without retrieval (KAN-52).
-- `test_symptom_checker.py`: the symptom checker with fakes: referral-only retrieval, redaction, departments limited to the list, Claude's urgent flag, and the route (KAN-49).
+- `test_symptom_checker.py`: the symptom checker with fakes: referral-only retrieval, redaction (also of earlier messages), departments limited to the list and chosen by name, Claude's urgent flag, the route, and the conversation: follow-up questions, `final`, repeated or mislabelled questions, and the reply guardrails (KAN-49).
 - `test_result_explanation.py`: result explanations with a hand-built PDF: identity lines never reach Claude, the number check, scans get no draft, and the route hides errors (KAN-51).
 - `test_knowledge_base_admin.py`: the editable knowledge base's rules with an in-memory repository: published at once vs waiting for a doctor, approval and rejection, superseding, switching off, bad input.
 - `test_knowledge_base_store.py`: the sync seeds once, refreshes embeddings and never overwrites an edited entry.
@@ -33,6 +33,7 @@ Tests for the AI service. Run with `uv run pytest` from `services/ai`.
   clinical departments, and the pass marks (72 routine, 20 urgent). Marked `clinical_review:
   pending` until a doctor reviews the expected answers.
 - `test_symptom_checker_test_set.py`: the set's shape; with `WASLA_LIVE_EVAL=1` the 80 routine
-  cases through the real retrieval and Claude (≥ 72 correct). The 20 urgent cases are checked
+  cases through the real retrieval and Claude, made to decide from the one description
+  (`final=True`, ≥ 72 correct). The 20 urgent cases are checked
   by the core's `urgent-symptoms.test-set.spec.ts`.
 - `test_wait_estimator.py`: the wait-time model and its gate (KAN-47, KAN-48): the test set is the latest ≥ 500 visits, the model beats the simple estimate by ≥ 10% on them, a model that doesn't stays off, runs are saved insert-only, the service and route.

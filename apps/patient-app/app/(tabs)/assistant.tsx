@@ -14,7 +14,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ScreenHeader } from '../../components/ScreenHeader';
-import { ApiClientError, checkSymptoms, type SymptomCheck } from '../../lib/api';
+import { ApiClientError, checkSymptoms, type SymptomCheck, type SymptomTurn } from '../../lib/api';
 import {
   getAppLanguage,
   isRtlLanguage,
@@ -26,18 +26,25 @@ import {
 /** Egypt's ambulance number. */
 const EMERGENCY_NUMBER = '123';
 const MAX_LENGTH = 1000;
+/** The server accepts at most this many earlier messages. */
+const MAX_HISTORY = 12;
 
 type Turn =
   | { id: number; kind: 'question'; text: string }
   | { id: number; kind: 'answer'; result: SymptomCheck }
   | { id: number; kind: 'error'; text: string };
 
+/** What the assistant said, as the patient read it: its own words, or the fixed text. */
+const shownText = (result: SymptomCheck, lang: ReturnType<typeof getAppLanguage>) =>
+  result.reply ?? pickLocalized(result.message, lang);
+
 /**
- * The symptom checker (KAN-46, KAN-49). The patient describes symptoms and is
- * told which department to book, or to get help now. Urgent descriptions are
- * caught by a fixed list on the server even when the AI is down. Every answer
- * says it isn't medical advice. The conversation lives only on this screen:
- * nothing is saved on the phone or on the server.
+ * The symptom checker (KAN-46, KAN-49). The patient describes symptoms, the
+ * assistant may ask a few follow-up questions, then says which department to
+ * book, or to get help now. Urgent descriptions are caught by a fixed list on
+ * the server even when the AI is down. Every answer says it isn't medical
+ * advice. The conversation lives only on this screen (and is sent with each
+ * message): nothing is saved on the phone or on the server.
  */
 export default function AssistantScreen() {
   const { t } = useTranslation();
@@ -48,6 +55,8 @@ export default function AssistantScreen() {
   const [draft, setDraft] = useState('');
   const [turns, setTurns] = useState<Turn[]>([]);
   const [sending, setSending] = useState(false);
+  // The messages since the last final answer, sent with the next one.
+  const [conversation, setConversation] = useState<SymptomTurn[]>([]);
 
   const callEmergency = () => void Linking.openURL(`tel:${EMERGENCY_NUMBER}`);
 
@@ -59,8 +68,18 @@ export default function AssistantScreen() {
     setDraft('');
     setSending(true);
     try {
-      const result = await checkSymptoms(text);
+      const result = await checkSymptoms(text, conversation);
       setTurns((all) => [...all, { id: id + 1, kind: 'answer', result }]);
+      // A question continues the conversation; any other answer ends it.
+      setConversation(
+        result.outcome === 'ASK'
+          ? [
+              ...conversation,
+              { role: 'patient' as const, text },
+              { role: 'assistant' as const, text: shownText(result, lang) },
+            ].slice(-MAX_HISTORY)
+          : [],
+      );
     } catch (err) {
       const message =
         err instanceof ApiClientError && err.code === 'AI_UNAVAILABLE'
@@ -133,7 +152,7 @@ export default function AssistantScreen() {
           editable={!sending}
           multiline
           maxLength={MAX_LENGTH}
-          placeholder={t('assistant.inputPlaceholder')}
+          placeholder={t(conversation.length > 0 ? 'assistant.answerPlaceholder' : 'assistant.inputPlaceholder')}
           placeholderTextColor="#94A3B8"
           accessibilityLabel={t('assistant.inputLabel')}
           style={[styles.input, rtl && styles.textRtl]}
@@ -177,9 +196,24 @@ function Answer({
       <Text style={[styles.bubbleName, rtl && styles.textRtl, urgent && styles.urgentText]}>
         {t('assistant.name')}
       </Text>
-      <Text style={[styles.bubbleText, rtl && styles.textRtl, urgent && styles.urgentText]}>
-        {pickLocalized(result.message, lang)}
-      </Text>
+      {result.reply ? (
+        <Text style={[styles.bubbleText, rtl && styles.textRtl]} testID="assistant-reply">
+          {result.reply}
+        </Text>
+      ) : null}
+      {/* A question shows the fixed one only when the assistant's own didn't pass the checks. */}
+      {result.outcome !== 'ASK' || !result.reply ? (
+        <Text
+          style={[
+            styles.bubbleText,
+            rtl && styles.textRtl,
+            urgent && styles.urgentText,
+            result.reply ? styles.fixedAfterReply : null,
+          ]}
+        >
+          {pickLocalized(result.message, lang)}
+        </Text>
+      ) : null}
       {urgent ? (
         <Pressable accessibilityRole="button" testID="assistant-call" onPress={onCall} style={styles.callButton}>
           <Text style={styles.actionText}>{t('assistant.call', { number: result.emergencyNumber })}</Text>
@@ -197,7 +231,7 @@ function Answer({
           </Text>
         </Pressable>
       ) : null}
-      {result.outcome === 'SUGGESTED' || result.outcome === 'UNSURE' ? (
+      {result.outcome === 'SUGGESTED' || result.outcome === 'UNSURE' || result.outcome === 'ASK' ? (
         <Text style={[styles.disclaimer, rtl && styles.textRtl]}>{t('assistant.notAdvice')}</Text>
       ) : null}
     </View>
@@ -223,6 +257,7 @@ const styles = StyleSheet.create({
   emergencyIcon: { fontSize: 18, color: '#B91C1C' },
   emergencyText: { flex: 1, fontSize: 15, fontWeight: '700', color: '#B91C1C' },
   chat: { flex: 1, marginTop: 16 },
+  fixedAfterReply: { marginTop: 8, fontSize: 14, color: '#475569' },
   bubble: {
     maxWidth: '88%',
     padding: 14,

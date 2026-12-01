@@ -1738,8 +1738,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Which department to book for these symptoms
-         * @description The patient describes symptoms in Arabic or English. Urgent symptoms are caught first by a fixed list in the core, without the AI, and answered `URGENT` (call 123), even when the AI is down. Otherwise only the symptom text and the bookable clinical departments go to the AI service, which suggests one department or says it is unsure. The messages are fixed bilingual text, never AI-written, and never a diagnosis. Nothing is stored.
+         * Which department to book for these symptoms (one turn of a short conversation)
+         * @description The patient describes symptoms in Arabic or English, over a short conversation the app keeps and sends back each time (`history`); nothing is stored. Urgent symptoms are caught first by a fixed list in the core on every patient message, without the AI, and answered `URGENT` (call 123), even when the AI is down. Otherwise only the conversation and the bookable clinical departments go to the AI service, which asks one follow-up question (`ASK`, at most four times), suggests one department or says it is unsure. Its own words (`reply`) pass guardrails first: never a condition, medicine or treatment. Urgent and off-topic answers are fixed bilingual text, and every answer is shown with "this is not a diagnosis".
          */
         post: operations["checkSymptoms"];
         delete?: never;
@@ -2973,10 +2973,13 @@ export interface components {
         };
         SymptomCheck: {
             /**
-             * @description `URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask reception. `NOT_SYMPTOMS`: the message doesn't describe symptoms (a greeting, another question); the patient is asked to describe what they feel.
+             * @description `URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask reception. `NOT_SYMPTOMS`: the message doesn't describe symptoms (a greeting, another question); the patient is asked to describe what they feel. `ASK`: the assistant needs to know more; the patient answers and the conversation goes on.
              * @enum {string}
              */
-            outcome: "URGENT" | "SUGGESTED" | "UNSURE" | "NOT_SYMPTOMS";
+            outcome: "URGENT" | "SUGGESTED" | "UNSURE" | "NOT_SYMPTOMS" | "ASK";
+            /** @description The assistant's own words in the patient's language: the follow-up question (`ASK`), why this department (`SUGGESTED`) or a kind line (`UNSURE`). Already checked by the guardrails. Null for `URGENT` and `NOT_SYMPTOMS`, or when there is none. */
+            reply: string | null;
+            /** @description Fixed bilingual text. Shown after `reply`; for `ASK` it is a fixed follow-up question, shown only when `reply` is null. */
             message: components["schemas"]["LocalizedText"];
             /** @description The department to book, only when `SUGGESTED`. */
             department: components["schemas"]["Department"] | null;
@@ -6420,7 +6423,14 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @description The patient's newest message. */
                     symptoms: string;
+                    /** @description The conversation so far, oldest first, as the app showed it. Start a new one (empty) after an answer that isn't `ASK`. */
+                    history?: {
+                        /** @enum {string} */
+                        role: "patient" | "assistant";
+                        text: string;
+                    }[];
                 };
             };
         };

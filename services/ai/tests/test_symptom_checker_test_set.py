@@ -53,8 +53,12 @@ def test_live_symptom_checker_meets_the_pass_mark() -> None:
     for case in CASES:
         if case["kind"] != "routine":
             continue
+        # final=True: the gate measures the department choice for one description, so the
+        # assistant may not answer with a follow-up question here.
         result = service.check(
-            SymptomCheckRequest(symptoms=case["symptoms"], departments=TEST_SET["departments"])
+            SymptomCheckRequest(
+                symptoms=case["symptoms"], departments=TEST_SET["departments"], final=True
+            )
         )
         if result.outcome != "SUGGESTED" or result.departmentId not in case["departments"]:
             misses.append(case["id"])

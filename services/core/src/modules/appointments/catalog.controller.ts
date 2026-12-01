@@ -17,7 +17,7 @@ export class CatalogController {
   @HttpCode(200)
   @Roles('PATIENT')
   checkSymptoms(@Body() body: SymptomCheckDto) {
-    return this.symptomChecker.check(body.symptoms);
+    return this.symptomChecker.check(body.symptoms, body.history ?? []);
   }
 
   @Get('departments')

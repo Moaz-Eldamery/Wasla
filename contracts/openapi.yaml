@@ -3231,13 +3231,16 @@ paths:
   /assistant/symptom-check:
     post:
       tags: [Assistant]
-      summary: Which department to book for these symptoms
+      summary: Which department to book for these symptoms (one turn of a short conversation)
       description: >-
-        The patient describes symptoms in Arabic or English. Urgent symptoms are caught first by a
-        fixed list in the core, without the AI, and answered `URGENT` (call 123), even when the AI
-        is down. Otherwise only the symptom text and the bookable clinical departments go to the AI
-        service, which suggests one department or says it is unsure. The messages are fixed
-        bilingual text, never AI-written, and never a diagnosis. Nothing is stored.
+        The patient describes symptoms in Arabic or English, over a short conversation the app keeps
+        and sends back each time (`history`); nothing is stored. Urgent symptoms are caught first by
+        a fixed list in the core on every patient message, without the AI, and answered `URGENT`
+        (call 123), even when the AI is down. Otherwise only the conversation and the bookable
+        clinical departments go to the AI service, which asks one follow-up question (`ASK`, at most
+        four times), suggests one department or says it is unsure. Its own words (`reply`) pass
+        guardrails first: never a condition, medicine or treatment. Urgent and off-topic answers are
+        fixed bilingual text, and every answer is shown with "this is not a diagnosis".
       operationId: checkSymptoms
       x-service: core
       x-roles: [PATIENT]
@@ -3250,9 +3253,27 @@ paths:
               required: [symptoms]
               properties:
                 symptoms:
+                  description: The patient's newest message.
                   type: string
                   minLength: 1
                   maxLength: 1000
+                history:
+                  description: >-
+                    The conversation so far, oldest first, as the app showed it. Start a new one
+                    (empty) after an answer that isn't `ASK`.
+                  type: array
+                  maxItems: 12
+                  items:
+                    type: object
+                    required: [role, text]
+                    properties:
+                      role:
+                        type: string
+                        enum: [patient, assistant]
+                      text:
+                        type: string
+                        minLength: 1
+                        maxLength: 1000
       responses:
         '200':
           description: The suggestion
@@ -6218,17 +6239,28 @@ components:
     # ---- patient assistant
     SymptomCheck:
       type: object
-      required: [outcome, message, department, emergencyNumber]
+      required: [outcome, reply, message, department, emergencyNumber]
       properties:
         outcome:
           type: string
-          enum: [URGENT, SUGGESTED, UNSURE, NOT_SYMPTOMS]
+          enum: [URGENT, SUGGESTED, UNSURE, NOT_SYMPTOMS, ASK]
           description: >-
             `URGENT`: get help now, do not book. `SUGGESTED`: book `department`. `UNSURE`: ask
             reception. `NOT_SYMPTOMS`: the message doesn't describe symptoms (a greeting, another
-            question); the patient is asked to describe what they feel.
+            question); the patient is asked to describe what they feel. `ASK`: the assistant needs
+            to know more; the patient answers and the conversation goes on.
+        reply:
+          description: >-
+            The assistant's own words in the patient's language: the follow-up question (`ASK`),
+            why this department (`SUGGESTED`) or a kind line (`UNSURE`). Already checked by the
+            guardrails. Null for `URGENT` and `NOT_SYMPTOMS`, or when there is none.
+          type: [string, 'null']
         message:
-          $ref: '#/components/schemas/LocalizedText'
+          description: >-
+            Fixed bilingual text. Shown after `reply`; for `ASK` it is a fixed follow-up question,
+            shown only when `reply` is null.
+          allOf:
+            - $ref: '#/components/schemas/LocalizedText'
         department:
           description: The department to book, only when `SUGGESTED`.
           oneOf:

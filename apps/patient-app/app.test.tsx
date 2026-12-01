@@ -968,6 +968,7 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
     const dermatology = department(DERM, 'Dermatology', 'الجلدية');
     const answer = (outcome: string, en: string, extra: object = {}) => ({
       outcome,
+      reply: null,
       message: { en, ar: `ع: ${en}` },
       department: null,
       emergencyNumber: '123',
@@ -1066,7 +1067,47 @@ describe('Patient app (KAN-14: sign up, log in and book)', () => {
         await setAppLanguage('ar');
       });
       expect(screen.getByText('حالة طارئة؟ اتصل بـ 123')).toBeTruthy();
-      expect(screen.getByText(/صف أعراضك وسأقترح عليك القسم المناسب/)).toBeTruthy();
+      expect(screen.getByText(/احكيلي إيه اللي تاعبك/)).toBeTruthy();
+    });
+
+    it('holds a conversation: asks, sends what was said, then suggests in its own words', async () => {
+      const replies = [
+        answer('ASK', 'Could you tell me a bit more?', { reply: 'Where on your body is it?' }),
+        answer('SUGGESTED', 'Dermatology is usually the right department for what you describe.', {
+          reply: 'Since the itching is on your skin, Dermatology is the right place to start.',
+          department: dermatology,
+        }),
+        answer('ASK', 'Could you tell me a bit more?', { reply: 'Since when?' }),
+      ];
+      routeFetch({ 'POST /assistant/symptom-check': () => jsonResponse(replies.shift()) });
+      await render(<AssistantScreen />);
+
+      await ask('It itches a lot');
+      expect(await screen.findByText('Where on your body is it?')).toBeTruthy();
+      // Its own question replaces the fixed one.
+      expect(screen.queryByText('Could you tell me a bit more?')).toBeNull();
+      expect(screen.getByPlaceholderText('Type your answer')).toBeTruthy();
+
+      await ask('On my arm');
+      expect(
+        await screen.findByText('Since the itching is on your skin, Dermatology is the right place to start.'),
+      ).toBeTruthy();
+      expect(screen.getByText('Dermatology is usually the right department for what you describe.')).toBeTruthy();
+      expect(screen.getByText('Book Dermatology')).toBeTruthy();
+
+      // After a suggestion a new message starts a new conversation.
+      await ask('Now my ear hurts');
+      await screen.findByText('Since when?');
+      const bodies = (globalThis.fetch as jest.Mock).mock.calls.map(([, init]) => JSON.parse(init.body));
+      expect(bodies[0]).toEqual({ symptoms: 'It itches a lot' });
+      expect(bodies[1]).toEqual({
+        symptoms: 'On my arm',
+        history: [
+          { role: 'patient', text: 'It itches a lot' },
+          { role: 'assistant', text: 'Where on your body is it?' },
+        ],
+      });
+      expect(bodies[2]).toEqual({ symptoms: 'Now my ear hurts' });
     });
 
     it("opens the booking tab on the assistant's department", async () => {

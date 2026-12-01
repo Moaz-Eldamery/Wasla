@@ -353,11 +353,18 @@ export async function listMyAppointments(
   });
 }
 
-/** Symptom checker (KAN-49): which department to book. Nothing is stored. */
-export async function checkSymptoms(symptoms: string): Promise<SymptomCheck> {
+/** An earlier message of the symptom-checker conversation, as the screen showed it. */
+export type SymptomTurn = { role: 'patient' | 'assistant'; text: string };
+
+/**
+ * Symptom checker (KAN-49): one turn of a short conversation that ends with which
+ * department to book. The screen keeps the conversation and sends it each time;
+ * nothing is stored.
+ */
+export async function checkSymptoms(symptoms: string, history: SymptomTurn[] = []): Promise<SymptomCheck> {
   return request<SymptomCheck>('/assistant/symptom-check', {
     method: 'POST',
-    body: { symptoms },
+    body: history.length > 0 ? { symptoms, history } : { symptoms },
     authenticated: true,
   });
 }

@@ -7,12 +7,31 @@ import { isUrgent } from './urgent-symptoms.js';
 
 const AI_PATH = '/internal/patient/symptom-check';
 const EMERGENCY_NUMBER = '123';
+/** After this many follow-up questions the assistant must decide. */
+export const MAX_QUESTIONS = 4;
 
-export type SymptomOutcome = 'URGENT' | 'SUGGESTED' | 'UNSURE' | 'NOT_SYMPTOMS';
+export type SymptomOutcome =
+  | 'URGENT'
+  | 'SUGGESTED'
+  | 'UNSURE'
+  | 'NOT_SYMPTOMS'
+  | 'ASK';
+
+/** An earlier message of the conversation (the app keeps it; nothing is stored). */
+export interface ConversationTurn {
+  role: 'patient' | 'assistant';
+  text: string;
+}
 
 /** The contract's `SymptomCheck`. */
 export interface SymptomCheckView {
   outcome: SymptomOutcome;
+  /**
+   * The assistant's own words, in the patient's language: a follow-up question
+   * (`ASK`), why this department (`SUGGESTED`) or a kind line (`UNSURE`). Checked
+   * by the AI service's guardrails; null when there is none or it failed them.
+   */
+  reply: string | null;
   /** Fixed text in both languages; the app shows the one it's in. */
   message: LocalizedText;
   /** The bookable department, only when `SUGGESTED`. */
@@ -23,17 +42,19 @@ export interface SymptomCheckView {
 interface AiResult {
   outcome: SymptomOutcome;
   departmentId?: string;
+  reply?: string;
 }
 
 const isAiResult = (value: unknown): value is AiResult => {
   if (typeof value !== 'object' || value === null) return false;
   const result = value as Partial<AiResult>;
   return (
-    ['URGENT', 'SUGGESTED', 'UNSURE', 'NOT_SYMPTOMS'].includes(
+    ['URGENT', 'SUGGESTED', 'UNSURE', 'NOT_SYMPTOMS', 'ASK'].includes(
       result.outcome ?? '',
     ) &&
     (result.departmentId === undefined ||
-      typeof result.departmentId === 'string')
+      typeof result.departmentId === 'string') &&
+    (result.reply === undefined || typeof result.reply === 'string')
   );
 };
 
@@ -46,8 +67,13 @@ const UNSURE: LocalizedText = {
   ar: `لست متأكدًا من القسم المناسب لما وصفته. من فضلك اسأل مكتب الاستقبال. يبدأ البالغون عادةً بقسم الباطنة والأطفال الأقل من 18 عامًا بقسم طب الأطفال. إذا شعرت أن الحالة طارئة اتصل بالرقم ${EMERGENCY_NUMBER}.`,
 };
 const NOT_SYMPTOMS: LocalizedText = {
-  en: `I can only suggest which department to book from your symptoms. Tell me what you feel, for example "a rash on my arm for a week" or "my child has a fever". For anything else, please ask the reception desk. In an emergency, call ${EMERGENCY_NUMBER}.`,
-  ar: `أستطيع فقط اقتراح القسم المناسب للحجز بناءً على أعراضك. صف ما تشعر به، مثلًا "طفح جلدي في ذراعي منذ أسبوع" أو "طفلي عنده سخونية". لأي شيء آخر من فضلك اسأل مكتب الاستقبال. في حالات الطوارئ اتصل بالرقم ${EMERGENCY_NUMBER}.`,
+  en: `Hi! I'm here to help you find the right department to book. Tell me what you're feeling, for example "a rash on my arm for a week" or "my child has a fever". For anything else, the reception desk will be happy to help. In an emergency, call ${EMERGENCY_NUMBER}.`,
+  ar: `أهلًا! أنا هنا علشان أساعدك تلاقي القسم المناسب للحجز. احكيلي بتحس بإيه، مثلًا "طفح جلدي في دراعي من أسبوع" أو "ابني عنده سخونية". لأي حاجة تانية، مكتب الاستقبال هيساعدك بكل سرور. في الطوارئ اتصل بالرقم ${EMERGENCY_NUMBER}.`,
+};
+/** Shown with an `ASK` only when the assistant's own question didn't pass the guardrails. */
+const ASK: LocalizedText = {
+  en: `Could you tell me a bit more? For example where it is, since when, how bad it is, and whether it's for an adult or a child under 18.`,
+  ar: `ممكن تحكيلي أكتر شوية؟ مثلًا فين بالظبط، ومن امتى، وقد إيه شديد، وهل هو لشخص بالغ ولا لطفل أقل من 18 سنة؟`,
 };
 const suggested = (name: LocalizedText): LocalizedText => ({
   en: `${name.en} is usually the right department for what you describe. This is not a diagnosis: the doctor will assess you. If your symptoms get worse, call ${EMERGENCY_NUMBER}.`,
@@ -55,10 +81,13 @@ const suggested = (name: LocalizedText): LocalizedText => ({
 });
 
 /**
- * The symptom checker (KAN-49): which department to book. The fixed urgent list
- * runs here first, without the AI. Otherwise only the symptom text and the
- * bookable clinical departments go to the AI service, and the patient sees fixed
- * messages, never AI-written text. Nothing is stored or logged.
+ * The symptom checker (KAN-49): a short conversation that ends with which
+ * department to book. The fixed urgent list runs here first on everything the
+ * patient said, without the AI. Otherwise only the conversation and the bookable
+ * clinical departments go to the AI service, which may ask up to MAX_QUESTIONS
+ * follow-up questions. Its own words reach the patient only after its guardrails
+ * (never a condition, medicine or treatment); urgent and off-topic answers are
+ * fixed text. Nothing is stored or logged.
  */
 @Injectable()
 export class SymptomCheckerService {
@@ -67,24 +96,46 @@ export class SymptomCheckerService {
     private readonly appointments: AppointmentsService,
   ) {}
 
-  async check(symptoms: string): Promise<SymptomCheckView> {
-    if (isUrgent(symptoms)) return this.urgent();
+  async check(
+    symptoms: string,
+    history: ConversationTurn[] = [],
+  ): Promise<SymptomCheckView> {
+    const said = [
+      ...history.filter((t) => t.role === 'patient').map((t) => t.text),
+      symptoms,
+    ];
+    // Each message alone, and together: "my chest" + "it's a crushing pain".
+    if (said.some((text) => isUrgent(text)) || isUrgent(said.join(' ')))
+      return this.urgent();
 
     const departments = await this.appointments.listDepartments('CLINICAL');
-    if (departments.length === 0) return this.unsure();
+    if (departments.length === 0) return this.unsure(null);
+    const asked = history.filter((t) => t.role === 'assistant').length;
     const result = await this.ai.post(
       AI_PATH,
       {
         symptoms,
+        history,
         departments: departments.map((d) => ({ id: d.id, name: d.name })),
+        final: asked >= MAX_QUESTIONS,
       },
       isAiResult,
     );
+    const reply = result.reply ?? null;
     if (result.outcome === 'URGENT') return this.urgent();
     if (result.outcome === 'NOT_SYMPTOMS')
       return {
         outcome: 'NOT_SYMPTOMS',
+        reply: null,
         message: NOT_SYMPTOMS,
+        department: null,
+        emergencyNumber: EMERGENCY_NUMBER,
+      };
+    if (result.outcome === 'ASK' && asked < MAX_QUESTIONS)
+      return {
+        outcome: 'ASK',
+        reply,
+        message: ASK,
         department: null,
         emergencyNumber: EMERGENCY_NUMBER,
       };
@@ -92,25 +143,28 @@ export class SymptomCheckerService {
     if (result.outcome === 'SUGGESTED' && department)
       return {
         outcome: 'SUGGESTED',
+        reply,
         message: suggested(department.name),
         department,
         emergencyNumber: EMERGENCY_NUMBER,
       };
-    return this.unsure();
+    return this.unsure(result.outcome === 'UNSURE' ? reply : null);
   }
 
   private urgent(): SymptomCheckView {
     return {
       outcome: 'URGENT',
+      reply: null,
       message: URGENT,
       department: null,
       emergencyNumber: EMERGENCY_NUMBER,
     };
   }
 
-  private unsure(): SymptomCheckView {
+  private unsure(reply: string | null): SymptomCheckView {
     return {
       outcome: 'UNSURE',
+      reply,
       message: UNSURE,
       department: null,
       emergencyNumber: EMERGENCY_NUMBER,

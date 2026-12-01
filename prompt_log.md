@@ -1,3 +1,8 @@
+## 2026-12-01 17:12 +0200 · NourElghaly
+Changes: 2026-12-01 17:27
+
+> interanl medicie always seems to be the defualt, what you should do is you should try to get as much info from the patient as possible, this doens't feel like an ai bardo, it just feels like its closet pair matching, like it should be very pleseant and should sound like its conversating
+
 ## 2026-12-01 17:03 +0200 · NourElghaly
 Changes: 2026-12-01 17:06
 
