@@ -1,7 +1,8 @@
 """Check that every number and unit in a draft appears in the original result (KAN-51).
 
 Every number in the English and Arabic drafts must appear in the report; a number written
-with a unit must appear in the report with that same unit. Arabic-Indic digits and the
+with a unit must appear on a report line that also has that unit (so "17.5 g/dL" is right
+for "Hemoglobin 11.2 g/dL (13.5 - 17.5)", and "11.2 mmol/L" is not). Arabic-Indic digits and the
 Arabic decimal mark are read as their Latin equivalents. Anything that doesn't match is
 flagged, and a draft with flags cannot be approved until the doctor fixes it.
 """
@@ -37,9 +38,14 @@ def _pairs(text: str) -> list[tuple[str, str | None]]:
 
 def flag_mismatches(report: str, drafts: dict[str, str]) -> list[dict[str, str]]:
     """Return each number (with its unit) in a draft that the report doesn't support."""
-    source = _pairs(report)
-    numbers = {value for value, _ in source}
-    with_units = {(value, unit) for value, unit in source if unit}
+    numbers: set[str] = set()
+    with_units: set[tuple[str, str]] = set()
+    for line in report.splitlines():
+        pairs = _pairs(line)
+        values = {value for value, _ in pairs}
+        units = {unit for _, unit in pairs if unit}
+        numbers |= values
+        with_units |= {(value, unit) for value in values for unit in units}
     flags: list[dict[str, str]] = []
     for language, draft in drafts.items():
         for value, unit in _pairs(draft):

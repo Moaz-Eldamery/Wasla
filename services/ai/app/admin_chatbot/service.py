@@ -8,6 +8,7 @@ from typing import Protocol
 
 import psycopg
 
+from app.admin_chatbot.embeddings import DEFAULT_MINIMUM_RELEVANCE
 from app.admin_chatbot.retrieval import (
     KnowledgeBaseMatch,
     QueryEmbeddingProvider,
@@ -31,7 +32,7 @@ NO_INFORMATION = {
     "en": "I don't have that information",
     "ar": "ليست لدي هذه المعلومات",
 }
-MINIMUM_RELEVANCE = 0.65
+MINIMUM_RELEVANCE = float(os.getenv("CHATBOT_MIN_RELEVANCE", DEFAULT_MINIMUM_RELEVANCE))
 RETRIEVAL_LIMIT = 5
 
 
@@ -165,12 +166,12 @@ class ChatbotService:
 def configured_chatbot_service() -> ChatbotService:
     """Build providers lazily so importing the FastAPI app needs no API calls."""
     from app.admin_chatbot.answer_generator import ClaudeAnswerGenerator
-    from app.admin_chatbot.embeddings import GeminiEmbeddingProvider
+    from app.admin_chatbot.embeddings import configured_embedding_provider
     from app.admin_chatbot.statistics_intent import ClaudeStatisticsIntent
 
     return ChatbotService(
         database_url=os.environ["DATABASE_URL"],
-        embedding_provider=GeminiEmbeddingProvider(),
+        embedding_provider=configured_embedding_provider(),
         answer_generator=ClaudeAnswerGenerator(),
         statistics_intent=ClaudeStatisticsIntent(),
     )

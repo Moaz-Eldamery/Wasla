@@ -5,7 +5,8 @@ Tests for the AI service. Run with `uv run pytest` from `services/ai`.
 ## Files
 
 - `test_health.py`: `GET /health` answers ok.
-- `test_llm.py`: the shared Claude client forces the tool and rejects replies without it.
+- `test_llm.py`: the shared Claude client forces the tool and rejects replies without it; the local Ollama client sends the schema as the reply format and rejects non-JSON; a fake Anthropic client always gets Claude.
+- `test_embeddings.py`: Gemini embeddings, and local ones normalized and padded to 1536 without changing their similarity.
 - `test_answer_generator.py`: the chatbot's grounded answer: forced tool, sources limited to the retrieved entries.
 - `test_chatbot_mock_integration.py`: the FastAPI chatbot route, retrieval orchestration,
   source attribution, language handling, and no-information fallback with test-only mocks.

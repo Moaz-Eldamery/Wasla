@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../generated/prisma/client.js';
-import { AiClientService } from '../../shared/ai-client.service.js';
+import { AiClientService, defaultAiTimeoutMs } from '../../shared/ai-client.service.js';
 import { ApiError, notFound } from '../../shared/api-error.js';
 import { AuditService } from '../../shared/audit.service.js';
 import type { Caller } from '../../shared/caller.js';
@@ -90,7 +90,7 @@ export class ResultExplanationsService {
       AI_PATH,
       { testName: file.testOrder.testName, pdfBase64: pdf.toString('base64') },
       isAiDraft,
-      AI_TIMEOUT_MS,
+      Math.max(AI_TIMEOUT_MS, 2 * defaultAiTimeoutMs()),
     );
     if (draft.status === 'UNREADABLE') throw needsPdf();
 

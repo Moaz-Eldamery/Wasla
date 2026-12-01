@@ -78,3 +78,33 @@ def test_gemini_rejects_wrong_vector_dimensions() -> None:
 
     with pytest.raises(ValueError, match="1536 values"):
         provider.embed_documents(["short vector"])
+
+
+def test_local_embeddings_are_normalized_and_padded_without_changing_similarity() -> None:
+    from math import isclose
+
+    from app.admin_chatbot.embeddings import OllamaEmbeddingProvider
+
+    sent: dict = {}
+
+    def post(url: str, body: dict) -> dict:
+        sent.update(url=url, body=body)
+        return {"embeddings": [[3.0, 4.0] + [0.0] * 1022, [4.0, 3.0] + [0.0] * 1022]}
+
+    provider = OllamaEmbeddingProvider(url="http://local:11434", model="bge-m3", post=post)
+    first, second = provider.embed_documents(["English", "العربية"])
+
+    assert sent["url"] == "http://local:11434/api/embed"
+    assert sent["body"] == {"model": "bge-m3", "input": ["English", "العربية"]}
+    assert len(first) == EMBEDDING_DIMENSIONS
+    assert first[:2] == [0.6, 0.8] and set(first[1024:]) == {0.0}
+    assert isclose(sum(a * b for a, b in zip(first, second, strict=True)), 0.96)
+
+
+def test_local_embeddings_reject_a_wrong_count_or_a_zero_vector() -> None:
+    from app.admin_chatbot.embeddings import OllamaEmbeddingProvider
+
+    with pytest.raises(ValueError, match="unexpected number"):
+        OllamaEmbeddingProvider(post=lambda _u, _b: {"embeddings": []}).embed_query("x")
+    with pytest.raises(ValueError, match="magnitude"):
+        OllamaEmbeddingProvider(post=lambda _u, _b: {"embeddings": [[0.0, 0.0]]}).embed_query("x")

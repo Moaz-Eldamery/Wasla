@@ -4,9 +4,8 @@ import logging
 import os
 
 import psycopg
-from google import genai
 
-from app.admin_chatbot.embeddings import GeminiEmbeddingProvider
+from app.admin_chatbot.embeddings import configured_embedding_provider
 from app.admin_chatbot.knowledge_base import load_knowledge_base
 from app.admin_chatbot.knowledge_base_store import sync_knowledge_base
 
@@ -15,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 def main() -> None:
     entries = load_knowledge_base()
-    provider = GeminiEmbeddingProvider(genai.Client())
+    provider = configured_embedding_provider()
     with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
         result = sync_knowledge_base(connection, entries, provider)
     logger.info(

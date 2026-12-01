@@ -450,7 +450,7 @@ One normalized Gemini document vector per active source entry and language. The 
 |---|---|---|---|
 | entry_id | uuid | no | primary key part; foreign key to `public.knowledge_base_entries.id`, cascade delete |
 | language | varchar(2) | no | primary key part; `en` or `ar` |
-| model | varchar(128) | no | currently `gemini-embedding-2` |
+| model | varchar(128) | no | `gemini-embedding-2`, or `ollama/bge-m3` with local models (padded to 1536). Search only uses the configured model's rows |
 | content_hash | char(64) | no | SHA-256 of model, language, title and content |
 | embedding | vector(1536) | no | pgvector; HNSW cosine index |
 | created_at, updated_at | timestamptz(3) | no | UTC; defaults to now |

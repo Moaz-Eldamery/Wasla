@@ -12,7 +12,7 @@ The Python FastAPI AI service, managed with uv. This README also covers its own 
 - `Dockerfile`: the service image. Builds from the repo root.
 - `app/__init__.py`: makes `app` a package.
 - `app/main.py`: the FastAPI app; health and the internal admin-chatbot, symptom-checker, result-explanation and wait-estimate routes.
-- `app/llm.py`: `ClaudeClient`, the only code that calls Claude. One forced tool call per request, so every answer comes back structured. Every feature uses it.
+- `app/llm.py`: the only code that calls a language model. `make_llm()` gives every feature `ClaudeClient` (one forced tool call per request) or, with `LLM_PROVIDER=ollama`, `OllamaClient` (the same JSON schema as the reply format, thinking off, one retry while a model loads). Either way every answer comes back structured.
 - `app/privacy.py`: `redact_direct_identifiers()`, removes emails, phone numbers (9+ digits, never decimals such as reference ranges), national IDs, UUIDs and labelled patient names before anything reaches an embedding model or Claude.
 - `app/admin_chatbot/`: the knowledge base, bilingual retrieval, Claude grounding,
   source attribution, and `POST /internal/admin/chatbot/answer` (KAN-21/KAN-22).
@@ -21,7 +21,18 @@ The Python FastAPI AI service, managed with uv. This README also covers its own 
 - `app/result_explanation/`: drafts of lab-result explanations from a PDF's text, with the number check, `POST /internal/results/explanation` (KAN-51).
 
 Set `ANTHROPIC_API_KEY` and optionally `ANTHROPIC_MODEL` (defaults to
-`claude-sonnet-5-5`), and `GEMINI_API_KEY` for the knowledge-base embeddings (Gemini is used for embeddings only). Chatbot requests are not logged. Common direct identifiers are
+`claude-sonnet-5-5`), and `GEMINI_API_KEY` for the knowledge-base embeddings (Gemini is used for embeddings only).
+
+**Free local models (no API credits).** Set `LLM_PROVIDER=ollama` and `EMBEDDING_PROVIDER=ollama`
+(as `.env.example` does for now). Install [Ollama](https://ollama.com) on the computer running
+Docker, then `ollama pull qwen3:8b` and `ollama pull bge-m3`. The AI container reaches it at
+`OLLAMA_URL` (`http://host.docker.internal:11434`). Every feature works the same: the tool's
+JSON schema becomes the model's reply format (`app/llm.py`), and `bge-m3`'s 1024-number vectors
+are padded to 1536 (`app/admin_chatbot/embeddings.py`), which keeps their similarity. The
+chatbot's relevance threshold drops from 0.65 to 0.45 for `bge-m3` (`CHATBOT_MIN_RELEVANCE`
+overrides it). Set `AI_TIMEOUT_MS=60000` for the core. After switching provider either way, run
+the knowledge-base sync again. A local model is weaker than Claude: use it to test the flows, not
+to judge quality (the CI test sets always use Claude and Gemini). Chatbot requests are not logged. Common direct identifiers are
 redacted before query embedding and answer generation. The AI endpoint is internal to
 the core/AI Docker network.
 

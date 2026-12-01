@@ -5,7 +5,7 @@ from typing import Any
 
 from app.admin_chatbot.retrieval import KnowledgeBaseMatch
 from app.admin_chatbot.schemas import ChatLanguage, ClaudeDecision
-from app.llm import MODEL, ClaudeClient
+from app.llm import MODEL, make_llm
 
 MAX_TOKENS = 700
 TOOL_NAME = "submit_grounded_answer"
@@ -30,7 +30,7 @@ class ClaudeAnswerGenerator:
     """Ask Claude for a validated decision grounded in the retrieved entries only."""
 
     def __init__(self, client: Any | None = None, model: str = MODEL) -> None:
-        self.claude = ClaudeClient(client, model)
+        self.claude = make_llm(client, model)
 
     def generate(
         self,

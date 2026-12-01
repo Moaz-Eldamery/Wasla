@@ -1,3 +1,18 @@
+## 2026-12-01 11:52 +0200 · NourElghaly
+Changes: 2026-12-01 12:07
+
+> ok, now there is an issue with the api keys, we don't have any funding, so just for now (for the testing) let us just use a local model in the meantime
+
+## 2026-12-01 11:49 +0200 · NourElghaly
+Changes: none
+
+> also, move all the completed tasks to the in review column on jira
+
+## 2026-12-01 11:49 +0200 · NourElghaly
+Changes: none
+
+> ok, now tell me exactly how to manually test all of the ai features
+
 ## 2026-12-01 11:43 +0200 · NourElghaly
 Changes: 2026-12-01 11:45
 

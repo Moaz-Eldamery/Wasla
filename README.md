@@ -33,6 +33,20 @@ docker compose up --build
 
 `database/init.sh` only runs on an empty database. The `migrate` service then applies the migrations before auth and core start. To start over, run `docker compose down -v`.
 
+## AI features with free local models
+
+Until there are API credits, `.env.example` points the AI service at local models through
+[Ollama](https://ollama.com). Install it, then:
+
+```sh
+ollama pull qwen3:8b     # answers (chatbot, symptom checker, explanations)
+ollama pull bge-m3       # knowledge-base search, English and Arabic
+docker compose exec ai python -m app.admin_chatbot.sync_knowledge_base   # once the stack is up
+```
+
+With real keys, set `LLM_PROVIDER=anthropic` and `EMBEDDING_PROVIDER=gemini` in `.env` and sync again.
+Details in `services/ai/README.md`.
+
 ## Demo data
 
 ```sh

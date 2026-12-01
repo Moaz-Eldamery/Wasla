@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError } from './api-error.js';
 
-const DEFAULT_TIMEOUT_MS = 15_000;
+/** How long to wait for the AI service: AI_TIMEOUT_MS (a local model needs longer), else 15 s. */
+export function defaultAiTimeoutMs(): number {
+  const configured = Number(process.env.AI_TIMEOUT_MS);
+  return Number.isFinite(configured) && configured > 0 ? configured : 15_000;
+}
 
 /**
  * The only code in the core that calls the AI service, which is reachable only
@@ -18,7 +22,7 @@ export class AiClientService {
     path: string,
     body: unknown,
     isValid: (value: unknown) => value is T,
-    timeoutMs = DEFAULT_TIMEOUT_MS,
+    timeoutMs = defaultAiTimeoutMs(),
   ): Promise<T> {
     const baseUrl = (process.env.AI_SERVICE_URL ?? 'http://ai:8000').replace(
       /\/+$/,

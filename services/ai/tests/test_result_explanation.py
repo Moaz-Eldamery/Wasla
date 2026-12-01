@@ -148,3 +148,14 @@ def test_the_route_hides_provider_errors() -> None:
         assert "secret" not in response.text
     finally:
         app.dependency_overrides.clear()
+
+
+def test_a_unit_counts_for_every_number_on_its_report_line() -> None:
+    report = "Hemoglobin 11.2 g/dL (13.5 - 17.5)\nGlucose 98 mg/dL (70 - 100)"
+
+    assert (
+        flag_mismatches(report, {"en": "Range 13.5 to 17.5 g/dL; glucose 70 to 100 mg/dL."}) == []
+    )
+    assert flag_mismatches(report, {"en": "Glucose range up to 100 g/dL."}) == [
+        {"value": "100 g/dl", "language": "en"}
+    ]

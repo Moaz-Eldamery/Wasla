@@ -8,7 +8,7 @@ The admin assistant answers from the approved hospital-information knowledge bas
   structure and metadata, and rejects mismatched or duplicate entries (KAN-21).
 - `knowledge_base_store.py`: upserts validated records and normalized language-specific
   vectors into the AI database, refreshing embeddings when their source changes.
-- `embeddings.py`: creates English/Arabic document and query embeddings with Gemini.
+- `embeddings.py`: English/Arabic document and query embeddings with Gemini, or a local Ollama model (`EMBEDDING_PROVIDER=ollama`, padded to 1536 numbers); sets the matching relevance threshold.
 - `sync_knowledge_base.py`: explicit import command, run after applying the AI migration.
 - `retrieval.py`: embeds a question and searches active entries by cosine distance in
   the requested language (KAN-21).

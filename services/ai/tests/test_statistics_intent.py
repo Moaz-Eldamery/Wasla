@@ -50,7 +50,6 @@ def test_hint_spots_statistics_questions_in_both_languages() -> None:
 def test_a_valid_choice_becomes_a_query_and_claude_sees_only_allowed_departments() -> None:
     query, messages = choose(
         {
-            "kind": "STATISTICS",
             "metric": "NO_SHOW_RATE",
             "department_id": "dep-cardio",
             "date_from": "2026-11-21",
@@ -70,8 +69,8 @@ def test_a_valid_choice_becomes_a_query_and_claude_sees_only_allowed_departments
 
 
 def test_invalid_choices_are_dropped() -> None:
-    base = {"kind": "STATISTICS", "metric": "VISITS", "department_id": None}
-    assert choose({"kind": "NOT_STATISTICS"})[0] is None
+    base = {"metric": "VISITS", "department_id": None}
+    assert choose({"metric": "NONE"})[0] is None
     assert choose({**base, "date_from": "2026-11-27", "date_to": "2026-11-21"})[0] is None
     assert choose({**base, "date_from": "2026-01-01", "date_to": "2026-11-27"})[0] is None
     assert choose({**base, "date_from": "not-a-date", "date_to": "2026-11-27"})[0] is None
