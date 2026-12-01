@@ -1,3 +1,8 @@
+## 2026-12-01 08:21 +0200 · Moaz Mohamed
+Changes: none
+
+> I am talking for the staff dashboard
+
 ## 2026-12-01 08:20 +0200 · Moaz Mohamed
 Changes: none
 
