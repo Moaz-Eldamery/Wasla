@@ -1,3 +1,8 @@
+## 2026-12-01 11:43 +0200 · NourElghaly
+Changes: (pending)
+
+> can you push all my changes and see if you can maange all conflicts when pushing to main? make sure to pull and see if any branches are not mereged yet
+
 ## 2026-12-01 11:40 +0200 · NourElghaly
 Changes: 2026-12-01 11:42
 
